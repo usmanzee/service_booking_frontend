@@ -1,15 +1,31 @@
 import { Row, Col, Layout, Divider, Typography, Avatar, Spin } from "antd";
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useNavigate } from "react-router-dom";
 import aliSonsLogo from "../../assets/images/ali_sons_plain_logo.png";
 import { AppSidebar, AppFooter, AppHeader } from "../../components";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
+import { useEffect } from "react";
+import { getProfileAction } from "../../redux/AuthActions.js";
 
 const { Title } = Typography;
 const { Sider, Content } = Layout;
 
-const ProtectedRoutes = ({ auth, profileLoading, profile }) => {
+const ProtectedRoutes = () => {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const isAuthenticated = localStorage.getItem("token") ? true : false;
+  const profileLoading = useSelector((state) => state.profile.loading);
+  const profile = useSelector((state) => state.profile.data);
+
   const { loading: spinning } = useSelector((state) => state.screenLoader);
-  return auth === true ? (
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      console.log("isAuthenticated");
+      dispatch(getProfileAction(navigate));
+    }
+  }, [isAuthenticated]);
+
+  return isAuthenticated === true ? (
     <Layout hasSider>
       <Sider
         style={{

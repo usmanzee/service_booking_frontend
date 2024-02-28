@@ -20,13 +20,11 @@ import ServiceCenters from "../../Pages/service_centers";
 import VehicleModels from "../../Pages/vehicle_models";
 import StaffManagement from "../../Pages/saff_management";
 import Services from "../../Pages/services";
+import UserBooking from "../../Pages/user_booking";
 
 export const Main = ({ children }) => {
-  const dispatch = useDispatch();
   const navigate = useNavigate();
   const isAuthenticated = localStorage.getItem("token") ? true : false;
-  const profileLoading = useSelector((state) => state.profile.loading);
-  const profile = useSelector((state) => state.profile.data);
 
   const location = useLocation();
   const search = location.search;
@@ -44,12 +42,6 @@ export const Main = ({ children }) => {
     }
   }, []);
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      dispatch(getProfileAction(navigate));
-    }
-  }, [isAuthenticated]);
-
   return (
     <Routes>
       <Route
@@ -59,15 +51,7 @@ export const Main = ({ children }) => {
       <Route path="/auth" element={<Auth />} />
       <Route path="/unauthorized" element={<Unauthorized />} />
       <Route path="/login" element={<Login />} />
-      <Route
-        element={
-          <ProtectedRoutes
-            auth={isAuthenticated}
-            profileLoading={profileLoading}
-            profile={profile}
-          />
-        }
-      >
+      <Route element={<ProtectedRoutes />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="users" element={<AddUser />} />
         <Route path="service-centers" element={<ServiceCenters />} />
@@ -77,6 +61,7 @@ export const Main = ({ children }) => {
         <Route path="bookings" element={<Bookings />} />
         <Route path="services" element={<Services />} />
       </Route>
+      <Route path="/book-service" element={<UserBooking />} />
     </Routes>
   );
 };

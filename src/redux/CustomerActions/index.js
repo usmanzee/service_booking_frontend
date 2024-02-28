@@ -5,28 +5,35 @@ import { getToken } from "../../utils/common";
 
 import { handleError } from "../actions";
 
-export const searchCustomersByMobileNumber =
-  (navigate, mobileNumber) => async (dispatch) => {
+export const searchCustomersByMobileNumberOrRegNumber =
+  (navigate, mobileNumber = null, regNumber = null) =>
+  async (dispatch) => {
     try {
       dispatch({
-        type: types.SEARCH_CUSTOMERS_BY_MOBILE_FETCH,
+        type: types.GET_CUSTOMER_FETCH,
       });
       const config = {
         apiVersion: "baseUrl",
         headers: { Authorization: "Bearer " + getToken() },
       };
-      const url = `/api/customer/mobile-number?mobileNumber=${mobileNumber}`;
+      let queryPrams = "";
+      if (mobileNumber) {
+        queryPrams = `?mobileNumber=${mobileNumber}`;
+      } else if (regNumber) {
+        queryPrams = `?regNumber=${regNumber}`;
+      }
+      const url = `/api/customer/mobile-reg-number${queryPrams}`;
 
       const response = await API.get(config)(url);
       const data = response.data;
       dispatch({
-        type: types.SEARCH_CUSTOMERS_BY_MOBILE_DATA,
+        type: types.GET_CUSTOMER_DATA,
         payload: data,
       });
     } catch (error) {
       handleError(error, navigate, dispatch);
       dispatch({
-        type: types.SEARCH_CUSTOMERS_BY_MOBILE_ERROR,
+        type: types.GET_CUSTOMER_ERROR,
       });
     }
   };

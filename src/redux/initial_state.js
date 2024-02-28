@@ -91,6 +91,10 @@ const bookingTransactionsState = {
     loading: false,
     list: [],
   },
+  byDateAndServiceCenter: {
+    loading: false,
+    list: [],
+  },
   addLoading: false,
   addSuccess: false,
   addError: false,
@@ -104,9 +108,9 @@ const serviceCenterStaffState = {
   list: [],
 };
 
-const customersByMobileState = {
+const customerDetailState = {
   loading: false,
-  list: [],
+  data: null,
 };
 
 const staffHolidaysState = {
@@ -139,7 +143,7 @@ const initialState = {
   availableTimeSlots: availableTimeSlotsState,
   bookingTransactions: bookingTransactionsState,
   serviceCenterStaff: serviceCenterStaffState,
-  customersByMobile: customersByMobileState,
+  customerDetail: customerDetailState,
   staffHolidays: staffHolidaysState,
   vehicleOperations: vehicleOperationsState,
 };

@@ -12,7 +12,7 @@ import {
 } from "@ant-design/icons";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { getBookingTransactionsByDateAndServiceCenter } from "../../redux/BookingTransactionActions";
+import { getBookingTransactionsByTodayAndServiceCenter } from "../../redux/BookingTransactionActions";
 import { getBookingStatusesFetch } from "../../redux/actions";
 import { FullScreen, useFullScreenHandle } from "react-full-screen";
 import processGIF from "../../assets/images/process_1.gif";
@@ -54,7 +54,7 @@ const Services = () => {
   React.useEffect(() => {
     if (todayDate && selectedServiceCenter) {
       dispatch(
-        getBookingTransactionsByDateAndServiceCenter(
+        getBookingTransactionsByTodayAndServiceCenter(
           navigate,
           todayDate,
           selectedServiceCenter.code
@@ -66,7 +66,7 @@ const Services = () => {
   React.useEffect(() => {
     const intervalCall = setInterval(() => {
       dispatch(
-        getBookingTransactionsByDateAndServiceCenter(
+        getBookingTransactionsByTodayAndServiceCenter(
           navigate,
           todayDate,
           selectedServiceCenter.code,

@@ -34,7 +34,7 @@ import { useNavigate } from "react-router-dom";
 import {
   createNewBooking,
   getAvailableSlotsFetch,
-  searchCustomersByMobileNumber,
+  searchCustomersByMobileNumberOrRegNumber,
   updateBooking,
 } from "../../redux/actions";
 import ReactDatePicker, { CalendarContainer } from "react-datepicker";
@@ -111,17 +111,18 @@ export const AppointmentBookingModal = (props) => {
     bookingTransactions,
   } = props;
 
-  const { loading: customersLoading, list: customers } = useSelector(
-    (state) => state.customersByMobile
+  const { loading: customerLoading, data: customer } = useSelector(
+    (state) => state.customerDetail
   );
 
   const [selectedVehicleModel, setSelectedVehicleModel] = React.useState(null);
   const [selectedBookingStatus, setSelectedBookingStatus] =
     React.useState(null);
-  const [customerOptions, setCustomerOptions] = React.useState([]);
+  // const [customerOptions, setCustomerOptions] = React.useState([]);
   const [selectedCustomer, setSelectedCustomer] = React.useState(null);
   const [remainingHours, setRemainingHours] = React.useState(0);
   const [selectedHours, setSelectedHours] = React.useState(0);
+  const [searchBy, setSearchBy] = React.useState("");
 
   React.useEffect(() => {
     if (bookingStatuses.length) {
@@ -130,14 +131,24 @@ export const AppointmentBookingModal = (props) => {
   }, [bookingStatuses]);
 
   React.useEffect(() => {
-    const options = customers.map((customer) => {
-      return {
-        customerId: customer.id,
-        value: customer.name,
-      };
-    });
-    setCustomerOptions(options);
-  }, [customers]);
+    if (customer) {
+      form.setFieldsValue({
+        customerName: customer.customerName,
+        ...(searchBy === "MOBILE_NUMBER" && {
+          vehicleRegNo: customer.vehicleRegNo,
+        }),
+        ...(searchBy === "REG_NUMBER" && {
+          customerMobile: customer.customerMobile,
+        }),
+        customerEmail: customer.customerEmail,
+        vehicleModel: customer.vehicleModelCode
+          ? Number(customer.vehicleModelCode)
+          : "",
+        vehicleModelYear: customer.vehicleModelYear,
+        KmReading: customer.kmReading,
+      });
+    }
+  }, [form, searchBy, customer]);
 
   React.useEffect(() => {
     if (selectedDate && serviceTechnicians.length) {
@@ -172,7 +183,6 @@ export const AppointmentBookingModal = (props) => {
   }, [selectedDate, staffHolidays, serviceTechnicians, bookingTransactions]);
 
   React.useEffect(() => {
-    console.log("setSelectedHours");
     setSelectedHours(0);
 
     if (
@@ -180,8 +190,6 @@ export const AppointmentBookingModal = (props) => {
       selectedAppointment.vehicleOperations &&
       selectedAppointment.vehicleOperations.length
     ) {
-      console.log("setSelectedHours IF");
-
       const selectedHours = selectedAppointment.vehicleOperations.reduce(
         (accumulator, item) => {
           return (accumulator += item.timeHours);
@@ -639,16 +647,19 @@ export const AppointmentBookingModal = (props) => {
                         show: true,
                         len: 9,
                       }}
-                      disabled={customersLoading}
-                      onBlur={(e) => {
-                        setSelectedCustomer(null);
+                      disabled={customerLoading}
+                      onPressEnter={(e) => {
+                        setSearchBy("MOBILE_NUMBER");
                         const value = e.target.value;
                         if (
                           form.getFieldError("customerMobile")?.length === 0 &&
                           value !== ""
                         ) {
                           dispatch(
-                            searchCustomersByMobileNumber(navigate, value)
+                            searchCustomersByMobileNumberOrRegNumber(
+                              navigate,
+                              value
+                            )
                           );
                         }
                       }}
@@ -669,22 +680,7 @@ export const AppointmentBookingModal = (props) => {
                       },
                     ]}
                   >
-                    <AutoComplete
-                      options={customerOptions}
-                      placeholder="Customer Name"
-                      filterOption={(inputValue, option) =>
-                        option.value
-                          .toUpperCase()
-                          .indexOf(inputValue.toUpperCase()) !== -1
-                      }
-                      onSelect={(value, option) => {
-                        const customer = customers.find(
-                          (item) => item.id === option.customerId
-                        );
-                        setSelectedCustomer(customer);
-                        form.setFieldValue("customerEmail", customer.email);
-                      }}
-                    />
+                    <Input placeholder="Customer Name" />
                   </Form.Item>
                 </Col>
               </Row>
@@ -722,7 +718,25 @@ export const AppointmentBookingModal = (props) => {
                       },
                     ]}
                   >
-                    <Input placeholder="Vehicle Registeration Number" />
+                    <Input
+                      placeholder="Vehicle Registeration Number"
+                      onPressEnter={(e) => {
+                        setSearchBy("REG_NUMBER");
+                        const value = e.target.value;
+                        if (
+                          form.getFieldError("vehicleRegNo")?.length === 0 &&
+                          value !== ""
+                        ) {
+                          dispatch(
+                            searchCustomersByMobileNumberOrRegNumber(
+                              navigate,
+                              null,
+                              value
+                            )
+                          );
+                        }
+                      }}
+                    />
                   </Form.Item>
                 </Col>
               </Row>

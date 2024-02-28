@@ -5,7 +5,7 @@ import { getToken } from "../../utils/common";
 
 import { handleError } from "../actions";
 
-export const getBookingTransactionsByDateAndServiceCenter =
+export const getBookingTransactionsByTodayAndServiceCenter =
   (navigate, date, serviceCenterCode, isUpdate = false) =>
   async (dispatch) => {
     try {
@@ -31,6 +31,37 @@ export const getBookingTransactionsByDateAndServiceCenter =
         handleError(error, navigate, dispatch);
         dispatch({
           type: types.BOOKING_TRANSACTIONS_BY_TODAY_SERVICE_CENTER_ERROR,
+        });
+      }
+    }
+  };
+
+export const getBookingTransactionsByDateAndServiceCenter =
+  (navigate, date, serviceCenterCode, isUpdate = false) =>
+  async (dispatch) => {
+    try {
+      if (!isUpdate) {
+        dispatch({
+          type: types.BOOKING_TRANSACTIONS_BY_DATE_SERVICE_CENTER_FETCH,
+        });
+      }
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken() },
+      };
+      const url = `/api/bookingtransaction/by-date-servicecenter?date=${date}&serviceCenterCode=${serviceCenterCode}`;
+
+      const response = await API.get(config)(url);
+      const data = response.data;
+      dispatch({
+        type: types.BOOKING_TRANSACTIONS_BY_DATE_SERVICE_CENTER_DATA,
+        payload: data.length ? data : [],
+      });
+    } catch (error) {
+      if (!isUpdate) {
+        handleError(error, navigate, dispatch);
+        dispatch({
+          type: types.BOOKING_TRANSACTIONS_BY_DATE_SERVICE_CENTER_ERROR,
         });
       }
     }

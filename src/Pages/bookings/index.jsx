@@ -82,6 +82,7 @@ const BookAppointment = () => {
     updateSuccess: updateBookingSuccess,
     byMonthAndServiceCenter: byMonthAndServiceCenterBookings,
   } = useSelector((state) => state.bookingTransactions);
+
   const { loading: bookingTransactionsLoading, list: bookingTransactions } =
     byMonthAndServiceCenterBookings;
 
