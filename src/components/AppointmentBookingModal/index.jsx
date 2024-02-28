@@ -123,6 +123,7 @@ export const AppointmentBookingModal = (props) => {
   const [remainingHours, setRemainingHours] = React.useState(0);
   const [selectedHours, setSelectedHours] = React.useState(0);
   const [searchBy, setSearchBy] = React.useState("");
+  const [whatsappChanged, setWhatsappChanged] = React.useState(false);
 
   React.useEffect(() => {
     if (bookingStatuses.length) {
@@ -141,6 +142,7 @@ export const AppointmentBookingModal = (props) => {
           customerMobile: customer.customerMobile,
         }),
         customerEmail: customer.customerEmail,
+        customerWhatsappNumber: customer.customerWhatsappNumber,
         vehicleModel: customer.vehicleModelCode
           ? Number(customer.vehicleModelCode)
           : "",
@@ -291,18 +293,16 @@ export const AppointmentBookingModal = (props) => {
       }
       requestData["vehicleOperationIds"] = operationsIdsToAdd;
       requestData["deleteVehicleOperationIds"] = operationsIdsToDelete;
-
       await dispatch(updateBooking(navigate, requestData));
     }
     setSelectedDate(null);
     setSelectedSlot(null);
-
     setSelectedAppointment(null);
     setSelectedVehicleModel(null);
+    setWhatsappChanged(false);
     if (bookingStatuses.length) {
       setSelectedBookingStatus(bookingStatuses[0]);
     }
-
     setCurrentStep(0);
     form.resetFields();
     onOk();
@@ -623,16 +623,11 @@ export const AppointmentBookingModal = (props) => {
                   <Form.Item
                     label="Customer Mobile"
                     name="customerMobile"
-                    type="text"
                     rules={[
                       {
                         required: true,
                         message: "Please input Customer Mobile!",
                       },
-                      // {
-                      //   len: 9,
-                      //   message: "Please enter a valid 9 digits Mobile number",
-                      // },
                       {
                         pattern: /^(?:2|3|4|6|7|9|50|51|52|55|56)[0-9]{7}$/,
                         message: "Please enter a valid Mobile number",
@@ -648,6 +643,13 @@ export const AppointmentBookingModal = (props) => {
                         len: 9,
                       }}
                       disabled={customerLoading}
+                      onChange={(e) => {
+                        if (!whatsappChanged) {
+                          form.setFieldsValue({
+                            customerWhatsappNumber: e.target.value,
+                          });
+                        }
+                      }}
                       onPressEnter={(e) => {
                         setSearchBy("MOBILE_NUMBER");
                         const value = e.target.value;
@@ -662,6 +664,37 @@ export const AppointmentBookingModal = (props) => {
                             )
                           );
                         }
+                      }}
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
+              <Row>
+                <Col span={24}>
+                  <Form.Item
+                    label="Customer Whatsapp Number"
+                    name="customerWhatsappNumber"
+                    rules={[
+                      {
+                        required: true,
+                        message: "Please input Whatsapp number!",
+                      },
+                      {
+                        pattern: /^(?:2|3|4|6|7|9|50|51|52|55|56)[0-9]{7}$/,
+                        message: "Please enter a valid Whatsapp number",
+                      },
+                    ]}
+                  >
+                    <Input
+                      addonBefore="+971"
+                      type="number"
+                      placeholder="Customer Whatsapp Number(9 Digits) e.g; 503817063"
+                      count={{
+                        show: true,
+                        len: 9,
+                      }}
+                      onChange={(e) => {
+                        setWhatsappChanged(true);
                       }}
                     />
                   </Form.Item>
@@ -1169,6 +1202,7 @@ export const AppointmentBookingModal = (props) => {
           setSelectedSlot(null);
           setSelectedAppointment(null);
           setSelectedVehicleModel(null);
+          setWhatsappChanged(false);
           if (bookingStatuses.length) {
             setSelectedBookingStatus(bookingStatuses[0]);
           }
