@@ -1,6 +1,8 @@
 import { Row, Col, Layout, Divider, Typography, Avatar, Spin } from "antd";
 import { Navigate, Outlet, useNavigate } from "react-router-dom";
-import aliSonsLogo from "../../assets/images/ali_sons_plain_logo.png";
+// import appLogo from "../../assets/images/ali_sons_plain_logo.png";
+// import appLogo from "../../assets/images/app_logo.png";
+import appLogo from "../../assets/images/app_logo1.png";
 import { AppSidebar, AppFooter, AppHeader } from "../../components";
 import { useDispatch, useSelector } from "react-redux";
 import { useEffect } from "react";
@@ -47,7 +49,7 @@ const ProtectedRoutes = () => {
           justify="center"
         >
           <Col>
-            <Avatar size={45} shape="square" src={aliSonsLogo} />
+            <Avatar size={50} shape="square" src={appLogo} />
           </Col>
           <Col>
             <Title level={5} style={{ marginTop: "12px", marginLeft: "5px" }}>

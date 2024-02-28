@@ -14,7 +14,8 @@
 }
 
 .react-datepicker__day--selected {
-  background: #00b96b !important;
+  /* background: #00b96b !important; */
+  background: #a03232 !important;
   color: #fff !important;
 }
 .react-datepicker__day--keyboard-selected:hover {
@@ -22,12 +23,14 @@
 }
 
 .react-datepicker__day--today {
-  border: 1.5px dotted #00b96b;
+  /* border: 1.5px dotted #00b96b; */
+  border: 1.5px dotted #a03232;
   border-radius: 5px;
 }
 
 .react-datepicker__day--keyboard-selected {
-  background: #98c7b2 !important;
+  /* background: #98c7b2 !important; */
+  background: #cb6167 !important;
   color: #000 !important;
 }
 

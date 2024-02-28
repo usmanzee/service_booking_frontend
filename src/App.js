@@ -5,7 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import { Main } from "./components";
 
 const App = () => (
-  <ConfigProvider theme={{ token: { colorPrimary: "#00b96b" } }}>
+  <ConfigProvider theme={{ token: { colorPrimary: "#A03232" } }}>
     <BrowserRouter>
       <Main />
     </BrowserRouter>
