@@ -161,27 +161,31 @@ export const AppointmentBookingModal = (props) => {
   }, [form, searchBy, customer]);
 
   React.useEffect(() => {
-    if (
-      selectedVehicleModel &&
-      kmReading !== "" &&
-      vehicleOperationsByMillage.length &&
-      !isEditing
-    ) {
-      console.log("SET SERVICE!!!");
-      const vehicleOperationIds = vehicleOperationsByMillage
-        .filter((item) => {
-          return (
-            item.vehicleModelType === selectedVehicleModel.type &&
-            kmReading >= item.fromKmMillage &&
-            kmReading <= item.toKmMillage
-          );
-        })
-        .map((item1) => {
-          return item1.operationId;
+    if (!isEditing) {
+      if (
+        selectedVehicleModel &&
+        kmReading !== "" &&
+        vehicleOperationsByMillage.length
+      ) {
+        const vehicleOperationIds = vehicleOperationsByMillage
+          .filter((item) => {
+            return (
+              item.vehicleModelType === selectedVehicleModel.type &&
+              kmReading >= item.fromKmMillage &&
+              kmReading <= item.toKmMillage
+            );
+          })
+          .map((item1) => {
+            return item1.operationId;
+          });
+        form.setFieldsValue({
+          vehicleOperationIds: vehicleOperationIds,
         });
-      form.setFieldsValue({
-        vehicleOperationIds: vehicleOperationIds,
-      });
+      } else {
+        form.setFieldsValue({
+          vehicleOperationIds: [],
+        });
+      }
     }
   }, [
     form,
