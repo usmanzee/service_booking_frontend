@@ -42,6 +42,7 @@ import {
   getBookingStatusesFetch,
   getVehicleOprationsAction,
   getStaffHolidatByMonthAndServiceCenter,
+  getVehicleOprationsByMillageAction,
 } from "../../redux/actions";
 import { useNavigate } from "react-router-dom";
 
@@ -104,6 +105,11 @@ const BookAppointment = () => {
   const { loading: vehicleOperationsLoading, list: vehicleOperations } =
     useSelector((state) => state.vehicleOperations);
 
+  const {
+    loading: vehicleOperationsByMillageLoading,
+    list: vehicleOperationsByMillage,
+  } = useSelector((state) => state.vehicleOperationsByMillage);
+
   const [selectedYear, setSelectedYear] = React.useState(moment().year());
   const [selectedMonth, setSelectedMonth] = React.useState(
     moment().month() + 1
@@ -156,6 +162,7 @@ const BookAppointment = () => {
     dispatch(getBookingStatusesFetch(navigate));
     dispatch(getVehicleModelsFetch(navigate));
     dispatch(getVehicleOprationsAction(navigate));
+    dispatch(getVehicleOprationsByMillageAction(navigate));
   }, []);
 
   React.useEffect(() => {
@@ -811,6 +818,8 @@ const BookAppointment = () => {
         bookingStatuses={bookingStatuses}
         vehicleOperationsLoading={vehicleOperationsLoading}
         vehicleOperations={vehicleOperations}
+        vehicleOperationsByMillageLoading={vehicleOperationsByMillageLoading}
+        vehicleOperationsByMillage={vehicleOperationsByMillage}
         selectedAppointmentOperationIds={selectedAppointmentOperationIds}
         setSelectedAppointmentOperationIds={setSelectedAppointmentOperationIds}
         serviceTechnicians={serviceTechnicians}

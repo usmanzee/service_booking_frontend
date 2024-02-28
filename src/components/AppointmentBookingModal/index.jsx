@@ -104,6 +104,8 @@ export const AppointmentBookingModal = (props) => {
     bookingStatuses,
     vehicleOperationsLoading,
     vehicleOperations,
+    vehicleOperationsByMillageLoading,
+    vehicleOperationsByMillage,
     selectedAppointmentOperationIds,
     setSelectedAppointmentOperationIds,
     serviceTechnicians,
@@ -124,6 +126,7 @@ export const AppointmentBookingModal = (props) => {
   const [selectedHours, setSelectedHours] = React.useState(0);
   const [searchBy, setSearchBy] = React.useState("");
   const [whatsappChanged, setWhatsappChanged] = React.useState(false);
+  const [kmReading, setkmReading] = React.useState("");
 
   React.useEffect(() => {
     if (bookingStatuses.length) {
@@ -133,6 +136,13 @@ export const AppointmentBookingModal = (props) => {
 
   React.useEffect(() => {
     if (customer) {
+      const vehicleModelCode = customer.vehicleModelCode
+        ? Number(customer.vehicleModelCode)
+        : "";
+      const model = vehicleModels.find((item) => item.id === vehicleModelCode);
+      setSelectedVehicleModel(model);
+      setkmReading(customer.kmReading);
+
       form.setFieldsValue({
         customerName: customer.customerName,
         ...(searchBy === "MOBILE_NUMBER" && {
@@ -143,14 +153,43 @@ export const AppointmentBookingModal = (props) => {
         }),
         customerEmail: customer.customerEmail,
         customerWhatsappNumber: customer.customerWhatsappNumber,
-        vehicleModel: customer.vehicleModelCode
-          ? Number(customer.vehicleModelCode)
-          : "",
+        vehicleModel: vehicleModelCode,
         vehicleModelYear: customer.vehicleModelYear,
         KmReading: customer.kmReading,
       });
     }
   }, [form, searchBy, customer]);
+
+  React.useEffect(() => {
+    if (
+      selectedVehicleModel &&
+      kmReading !== "" &&
+      vehicleOperationsByMillage.length &&
+      !isEditing
+    ) {
+      console.log("SET SERVICE!!!");
+      const vehicleOperationIds = vehicleOperationsByMillage
+        .filter((item) => {
+          return (
+            item.vehicleModelType === selectedVehicleModel.type &&
+            kmReading >= item.fromKmMillage &&
+            kmReading <= item.toKmMillage
+          );
+        })
+        .map((item1) => {
+          return item1.operationId;
+        });
+      form.setFieldsValue({
+        vehicleOperationIds: vehicleOperationIds,
+      });
+    }
+  }, [
+    form,
+    isEditing,
+    selectedVehicleModel,
+    kmReading,
+    vehicleOperationsByMillage,
+  ]);
 
   React.useEffect(() => {
     if (selectedDate && serviceTechnicians.length) {
@@ -307,6 +346,7 @@ export const AppointmentBookingModal = (props) => {
     form.resetFields();
     onOk();
   };
+
   const items = steps.map((item) => ({
     key: item.title,
     title: item.title,
@@ -839,6 +879,9 @@ export const AppointmentBookingModal = (props) => {
                       addonAfter="KM"
                       type="number"
                       placeholder="Vehicle Milage(KM)"
+                      onChange={(e) => {
+                        setkmReading(e.target.value);
+                      }}
                     />
                   </Form.Item>
                 </Col>
@@ -933,78 +976,6 @@ export const AppointmentBookingModal = (props) => {
                       })}
                     </Select>
                   </Form.Item>
-                  {/* <Form.Item
-                    name="vehicleOperationIds"
-                    label="Service Operations"
-                    rules={[
-                      {
-                        required: true,
-                        message: "Please select Vehicle Service Operations",
-                      },
-                    ]}
-                    // rules={[
-                    //   {
-                    //     required: true,
-                    //     message: "Please select Vehicle Service Operations",
-                    //   },
-
-                    //   // {
-                    //   //   validator: async (rule, value, cb) => {
-                    //   //     // if (data && data.data.isAvailable) {
-                    //   //     //     return Promise.resolve();
-                    //   //     // }
-                    //   //     console.log("value: ", rule, value, cb);
-
-                    //   //     return Promise.reject(
-                    //   //       new Error("'title' is must be unique")
-                    //   //     );
-                    //   //   },
-                    //   // },
-                    // ]}
-                    // validateStatus="error"
-                  >
-                    <Select
-                      mode="multiple"
-                      placeholder="Select Vehicle Service Operations"
-                      showSearch
-                      optionFilterProp="children"
-                      // value={formValues.vehicleOperationIds}
-                      // onChange={handleOperationValuesSelect}
-                      filterOption={(input, option) => {
-                        return (
-                          option.children
-                            .toLowerCase()
-                            .indexOf(input.toLowerCase()) >= 0
-                        );
-                      }}
-                      style={{ width: "100%" }}
-                      disabled={
-                        selectedAppointment &&
-                        selectedAppointment.statusId === 5
-                      }
-                    >
-                      {vehicleOperations.map((operation) => {
-                        return (
-                          <Select.Option value={operation.id}>
-                            <div
-                              style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                              }}
-                            >
-                              <Text>{operation.name}</Text>
-                              <Text type="secondary" italic>
-                                {`${operation.timeHours} Hours`}
-                              </Text>
-                            </div>
-                          </Select.Option>
-                        );
-                      })}
-                    </Select>
-                    <Text type="secondary" italic style={{ fontSize: "12px" }}>
-                      Available Hours: {remainingHours} Hr(s)
-                    </Text>
-                  </Form.Item> */}
                 </Col>
               </Row>
               <Row>

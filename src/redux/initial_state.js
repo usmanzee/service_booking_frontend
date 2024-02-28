@@ -127,6 +127,11 @@ const vehicleOperationsState = {
   list: [],
 };
 
+const vehicleOperationsByMillageState = {
+  loading: false,
+  list: [],
+};
+
 const initialState = {
   auth: authState,
   screenLoader: screenLoaderState,
@@ -146,6 +151,7 @@ const initialState = {
   customerDetail: customerDetailState,
   staffHolidays: staffHolidaysState,
   vehicleOperations: vehicleOperationsState,
+  vehicleOperationsByMillage: vehicleOperationsByMillageState,
 };
 
 export { initialState };

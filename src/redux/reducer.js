@@ -746,6 +746,32 @@ const vehicleOperationsReducer = (
   }
 };
 
+const vehicleOperationsByMillageReducer = (
+  state = initialState.vehicleOperationsByMillage,
+  action
+) => {
+  switch (action.type) {
+    case types.VEHICLE_OPERATIONS_BY_MILLAGE_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.VEHICLE_OPERATIONS_BY_MILLAGE_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+      };
+    case types.VEHICLE_OPERATIONS_BY_MILLAGE_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    default:
+      return state;
+  }
+};
+
 const rootReducer = combineReducers({
   auth: authReducer,
   login: loginReducer,
@@ -765,6 +791,7 @@ const rootReducer = combineReducers({
   customerDetail: customerDetailReducer,
   staffHolidays: staffHolidaysReducer,
   vehicleOperations: vehicleOperationsReducer,
+  vehicleOperationsByMillage: vehicleOperationsByMillageReducer,
 });
 
 export default rootReducer;
