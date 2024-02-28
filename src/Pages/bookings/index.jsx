@@ -42,6 +42,7 @@ import {
   getBookingStatusesFetch,
   getVehicleOprationsAction,
   getStaffHolidatByMonthAndServiceCenter,
+  getVehicleOprationsByMillageAction,
 } from "../../redux/actions";
 import { useNavigate } from "react-router-dom";
 
@@ -82,6 +83,7 @@ const BookAppointment = () => {
     updateSuccess: updateBookingSuccess,
     byMonthAndServiceCenter: byMonthAndServiceCenterBookings,
   } = useSelector((state) => state.bookingTransactions);
+
   const { loading: bookingTransactionsLoading, list: bookingTransactions } =
     byMonthAndServiceCenterBookings;
 
@@ -102,6 +104,11 @@ const BookAppointment = () => {
 
   const { loading: vehicleOperationsLoading, list: vehicleOperations } =
     useSelector((state) => state.vehicleOperations);
+
+  const {
+    loading: vehicleOperationsByMillageLoading,
+    list: vehicleOperationsByMillage,
+  } = useSelector((state) => state.vehicleOperationsByMillage);
 
   const [selectedYear, setSelectedYear] = React.useState(moment().year());
   const [selectedMonth, setSelectedMonth] = React.useState(
@@ -137,6 +144,7 @@ const BookAppointment = () => {
   const [customerFormValues, setCustomerFormValues] = React.useState({
     customerName: "",
     customerMobile: "",
+    customerWhatsappNumber: "",
     customerEmail: "",
     vehicleRegNo: "",
     vehicleModel: "",
@@ -154,6 +162,7 @@ const BookAppointment = () => {
     dispatch(getBookingStatusesFetch(navigate));
     dispatch(getVehicleModelsFetch(navigate));
     dispatch(getVehicleOprationsAction(navigate));
+    dispatch(getVehicleOprationsByMillageAction(navigate));
   }, []);
 
   React.useEffect(() => {
@@ -256,8 +265,8 @@ const BookAppointment = () => {
     var operationMinHours = Math.min(
       ...vehicleOperations.map((item) => item.timeHours)
     );
-    const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
-    // const allDatesInMonth = getDaysInWeek(new Date());
+    // const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
+    const allDatesInMonth = getDaysInWeek(new Date());
     const formatedDatesInMonth = allDatesInMonth.map((date) => {
       const dateKey = `${padTo2Digits(date.getFullYear())}-${padTo2Digits(
         date.getMonth() + 1
@@ -566,6 +575,8 @@ const BookAppointment = () => {
           : null,
         customerName: selectedAppointmentToUpdate.customerName,
         customerMobile: selectedAppointmentToUpdate.customerMobile,
+        customerWhatsappNumber:
+          selectedAppointmentToUpdate.customerWhatsAppNumber,
         customerEmail: selectedAppointmentToUpdate.customerEmail,
         vehicleRegNo: selectedAppointmentToUpdate.vehicleRegNumber,
         vehicleModel: Number(selectedAppointmentToUpdate.vehicleModelCode),
@@ -807,6 +818,8 @@ const BookAppointment = () => {
         bookingStatuses={bookingStatuses}
         vehicleOperationsLoading={vehicleOperationsLoading}
         vehicleOperations={vehicleOperations}
+        vehicleOperationsByMillageLoading={vehicleOperationsByMillageLoading}
+        vehicleOperationsByMillage={vehicleOperationsByMillage}
         selectedAppointmentOperationIds={selectedAppointmentOperationIds}
         setSelectedAppointmentOperationIds={setSelectedAppointmentOperationIds}
         serviceTechnicians={serviceTechnicians}

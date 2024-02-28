@@ -336,3 +336,29 @@ export const getVehicleOprationsAction = (navigate) => async (dispatch) => {
     });
   }
 };
+
+export const getVehicleOprationsByMillageAction =
+  (navigate) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.VEHICLE_OPERATIONS_BY_MILLAGE_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken() },
+      };
+      const response = await API.get(config)(
+        "/api/vehicleoperation/operations-by-millage"
+      );
+      const data = response.data;
+      dispatch({
+        type: types.VEHICLE_OPERATIONS_BY_MILLAGE_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.VEHICLE_OPERATIONS_BY_MILLAGE_ERROR,
+      });
+    }
+  };

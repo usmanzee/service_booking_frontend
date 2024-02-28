@@ -513,6 +513,35 @@ const bookingTransactionsReducer = (
           loading: false,
         },
       };
+    case types.BOOKING_TRANSACTIONS_BY_DATE_SERVICE_CENTER_FETCH:
+      return {
+        ...state,
+        loading: true,
+        byDateAndServiceCenter: {
+          ...state.byDateAndServiceCenter,
+          loading: true,
+        },
+      };
+    case types.BOOKING_TRANSACTIONS_BY_DATE_SERVICE_CENTER_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+        byDateAndServiceCenter: {
+          ...state.byDateAndServiceCenter,
+          loading: false,
+          list: action.payload,
+        },
+      };
+    case types.BOOKING_TRANSACTIONS_BY_DATE_SERVICE_CENTER_ERROR:
+      return {
+        ...state,
+        loading: false,
+        byDateAndServiceCenter: {
+          ...state.byDateAndServiceCenter,
+          loading: false,
+        },
+      };
     case types.BOOKING_TRANSACTION_CREATE_FETCH:
       return {
         ...state,
@@ -606,28 +635,25 @@ const serviceCenterStaffReducer = (
   }
 };
 
-const customersByMobileReducer = (
-  state = initialState.customersByMobile,
-  action
-) => {
+const customerDetailReducer = (state = initialState.customerDetail, action) => {
   switch (action.type) {
-    case types.SEARCH_CUSTOMERS_BY_MOBILE_FETCH:
+    case types.GET_CUSTOMER_FETCH:
       return {
         ...state,
         loading: true,
       };
-    case types.SEARCH_CUSTOMERS_BY_MOBILE_DATA:
+    case types.GET_CUSTOMER_DATA:
       return {
         ...state,
         loading: false,
-        list: action.payload,
+        data: action.payload,
       };
-    case types.SEARCH_CUSTOMERS_BY_MOBILE_ERROR:
+    case types.GET_CUSTOMER_ERROR:
       return {
         ...state,
         loading: false,
       };
-    case types.SEARCH_CUSTOMERS_BY_MOBILE_RESET:
+    case types.GET_CUSTOMER_RESET:
       return initialState;
     default:
       return state;
@@ -720,6 +746,32 @@ const vehicleOperationsReducer = (
   }
 };
 
+const vehicleOperationsByMillageReducer = (
+  state = initialState.vehicleOperationsByMillage,
+  action
+) => {
+  switch (action.type) {
+    case types.VEHICLE_OPERATIONS_BY_MILLAGE_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.VEHICLE_OPERATIONS_BY_MILLAGE_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+      };
+    case types.VEHICLE_OPERATIONS_BY_MILLAGE_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    default:
+      return state;
+  }
+};
+
 const rootReducer = combineReducers({
   auth: authReducer,
   login: loginReducer,
@@ -736,9 +788,10 @@ const rootReducer = combineReducers({
   bookingTransactions: bookingTransactionsReducer,
   screenLoader: screenLoaderReducer,
   serviceCenterStaff: serviceCenterStaffReducer,
-  customersByMobile: customersByMobileReducer,
+  customerDetail: customerDetailReducer,
   staffHolidays: staffHolidaysReducer,
   vehicleOperations: vehicleOperationsReducer,
+  vehicleOperationsByMillage: vehicleOperationsByMillageReducer,
 });
 
 export default rootReducer;
