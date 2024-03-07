@@ -113,12 +113,7 @@ const StaffManagement = () => {
   }, [selectedServiceCenter, users]);
 
   React.useEffect(() => {
-    if (
-      serviceAdvisors.length &&
-      monthDates.length &&
-      selectedServiceCenter &&
-      staffHolidays.length
-    ) {
+    if (serviceAdvisors.length && monthDates.length && selectedServiceCenter) {
       const todayDate = moment().format("YYYY-MM-DD");
       const td = serviceAdvisors.map((serviceAdvisor) => {
         let dataObject = {

@@ -22,6 +22,7 @@ import {
   Skeleton,
   AutoComplete,
   Tag,
+  Table,
 } from "antd";
 import moment from "moment/moment";
 import {
@@ -34,12 +35,14 @@ import { useNavigate } from "react-router-dom";
 import {
   createNewBooking,
   getAvailableSlotsFetch,
-  searchCustomersByMobileNumberOrRegNumber,
+  getCustomerHistory,
+  searchCustomersByMobileRegOrVinNumber,
   updateBooking,
 } from "../../redux/actions";
 import ReactDatePicker, { CalendarContainer } from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { ArrowRightOutlined } from "@ant-design/icons";
+import types from "../../redux/types";
 dayjs.extend(dayLocaleData);
 
 const { Text } = Typography;
@@ -116,6 +119,8 @@ export const AppointmentBookingModal = (props) => {
   const { loading: customerLoading, data: customer } = useSelector(
     (state) => state.customerDetail
   );
+  const { loading: customerHistoryLoading, list: customerHistory } =
+    useSelector((state) => state.customerHistory);
 
   const [selectedVehicleModel, setSelectedVehicleModel] = React.useState(null);
   const [selectedBookingStatus, setSelectedBookingStatus] =
@@ -147,18 +152,25 @@ export const AppointmentBookingModal = (props) => {
         customerName: customer.customerName,
         ...(searchBy === "MOBILE_NUMBER" && {
           vehicleRegNo: customer.vehicleRegNo,
+          vinNumber: customer.vinNumber,
         }),
         ...(searchBy === "REG_NUMBER" && {
           customerMobile: customer.customerMobile,
+          vinNumber: customer.vinNumber,
+        }),
+        ...(searchBy === "VIN_NUMBER" && {
+          customerMobile: customer.customerMobile,
+          vehicleRegNo: customer.vehicleRegNo,
         }),
         customerEmail: customer.customerEmail,
         customerWhatsappNumber: customer.customerWhatsappNumber,
         vehicleModel: vehicleModelCode,
         vehicleModelYear: customer.vehicleModelYear,
         KmReading: customer.kmReading,
+        vinNumber: customer.vinNumber,
       });
     }
-  }, [form, searchBy, customer]);
+  }, [form, searchBy, customer, vehicleModels]);
 
   React.useEffect(() => {
     if (!isEditing) {
@@ -343,6 +355,9 @@ export const AppointmentBookingModal = (props) => {
     setSelectedAppointment(null);
     setSelectedVehicleModel(null);
     setWhatsappChanged(false);
+    dispatch({
+      type: types.CUSTOMER_HISTORY_RESET,
+    });
     if (bookingStatuses.length) {
       setSelectedBookingStatus(bookingStatuses[0]);
     }
@@ -378,6 +393,22 @@ export const AppointmentBookingModal = (props) => {
     const fdate = moment(date).format("MMM,DD YYYY");
     dispatch(getAvailableSlotsFetch(navigate, fdate, code));
   };
+
+  const columns = [
+    {
+      title: "Visit Date",
+      dataIndex: "visitDate",
+      key: "visitDate",
+      render: (value) => {
+        return moment(value, "DD/MM/YYYY").format("MMMM, Do YYYY");
+      },
+    },
+    {
+      title: "Millage(KM)",
+      dataIndex: "kmReading",
+      key: "kmReading",
+    },
+  ];
 
   const renderSlotsLoading = () => {
     return (
@@ -608,6 +639,24 @@ export const AppointmentBookingModal = (props) => {
             </Descriptions>
           </Col>
         </Row>
+        {customerHistory.length && (
+          <Row style={{ marginTop: "16px" }} justify="center">
+            <Col span={24}>
+              <Divider>Customer Booking History</Divider>
+              <Table
+                bordered
+                rowKey="id"
+                size="middle"
+                scroll={{ x: "fit-content" }}
+                columns={columns}
+                dataSource={customerHistory}
+                pagination={false}
+                loading={bookingStatusesLoading || updateBookingLoading}
+              />
+            </Col>
+          </Row>
+        )}
+
         <Form
           form={form}
           layout="vertical"
@@ -702,11 +751,12 @@ export const AppointmentBookingModal = (props) => {
                           value !== ""
                         ) {
                           dispatch(
-                            searchCustomersByMobileNumberOrRegNumber(
+                            searchCustomersByMobileRegOrVinNumber(
                               navigate,
                               value
                             )
                           );
+                          dispatch(getCustomerHistory(navigate, value));
                         }
                       }}
                     />
@@ -785,6 +835,46 @@ export const AppointmentBookingModal = (props) => {
               <Row>
                 <Col span={24}>
                   <Form.Item
+                    label="Vehicle Identification Number(VIN NUMBER)"
+                    name="vinNumber"
+                    type="text"
+                    rules={[
+                      {
+                        required: true,
+                        message: "Please input Vehicle Identification Number!",
+                      },
+                    ]}
+                  >
+                    <Input
+                      placeholder="Vehicle Identification Number"
+                      disabled={customerLoading}
+                      onPressEnter={(e) => {
+                        setSearchBy("VIN_NUMBER");
+                        const value = e.target.value;
+                        if (
+                          form.getFieldError("vinNumber")?.length === 0 &&
+                          value !== ""
+                        ) {
+                          dispatch(
+                            searchCustomersByMobileRegOrVinNumber(
+                              navigate,
+                              null,
+                              null,
+                              value
+                            )
+                          );
+                          dispatch(
+                            getCustomerHistory(navigate, null, null, value)
+                          );
+                        }
+                      }}
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
+              <Row>
+                <Col span={24}>
+                  <Form.Item
                     label="Vehicle Registeration Number"
                     name="vehicleRegNo"
                     type="text"
@@ -797,6 +887,7 @@ export const AppointmentBookingModal = (props) => {
                   >
                     <Input
                       placeholder="Vehicle Registeration Number"
+                      disabled={customerLoading}
                       onPressEnter={(e) => {
                         setSearchBy("REG_NUMBER");
                         const value = e.target.value;
@@ -805,12 +896,13 @@ export const AppointmentBookingModal = (props) => {
                           value !== ""
                         ) {
                           dispatch(
-                            searchCustomersByMobileNumberOrRegNumber(
+                            searchCustomersByMobileRegOrVinNumber(
                               navigate,
                               null,
                               value
                             )
                           );
+                          dispatch(getCustomerHistory(navigate, null, value));
                         }
                       }}
                     />
@@ -1178,6 +1270,9 @@ export const AppointmentBookingModal = (props) => {
           setSelectedAppointment(null);
           setSelectedVehicleModel(null);
           setWhatsappChanged(false);
+          dispatch({
+            type: types.CUSTOMER_HISTORY_RESET,
+          });
           if (bookingStatuses.length) {
             setSelectedBookingStatus(bookingStatuses[0]);
           }

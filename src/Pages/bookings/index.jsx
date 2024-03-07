@@ -30,7 +30,11 @@ import {
 /**
  * STATIC DATA IMPORTS
  */
-import { AppointmentBookingModal, AppointmentsModal } from "../../components";
+import {
+  AppointmentBookingModal,
+  AppointmentsModal,
+  AppointmentsSearchModal,
+} from "../../components";
 import { useDispatch, useSelector } from "react-redux";
 import {
   getSlotsFetch,
@@ -121,6 +125,9 @@ const BookAppointment = () => {
     React.useState(false);
   const [appointmentsModalOpen, setAppointmentsModalOpen] =
     React.useState(false);
+
+  const [searchModalOpen, setSearchModalOpen] = React.useState(false);
+
   const [monthDates, setMonthDates] = React.useState([]);
   const [selectedDate, setSelectedDate] = React.useState(null);
   const [selectedTimeSlot, setSelectedTimeSlot] = React.useState(null);
@@ -146,6 +153,7 @@ const BookAppointment = () => {
     customerMobile: "",
     customerWhatsappNumber: "",
     customerEmail: "",
+    vinNumber: "",
     vehicleRegNo: "",
     vehicleModel: "",
     vehicleModelYear: "",
@@ -265,8 +273,8 @@ const BookAppointment = () => {
     var operationMinHours = Math.min(
       ...vehicleOperations.map((item) => item.timeHours)
     );
-    const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
-    // const allDatesInMonth = getDaysInWeek(new Date());
+    // const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
+    const allDatesInMonth = getDaysInWeek(new Date());
     const formatedDatesInMonth = allDatesInMonth.map((date) => {
       const dateKey = `${padTo2Digits(date.getFullYear())}-${padTo2Digits(
         date.getMonth() + 1
@@ -578,6 +586,7 @@ const BookAppointment = () => {
         customerWhatsappNumber:
           selectedAppointmentToUpdate.customerWhatsAppNumber,
         customerEmail: selectedAppointmentToUpdate.customerEmail,
+        vinNumber: selectedAppointmentToUpdate.vinNumber,
         vehicleRegNo: selectedAppointmentToUpdate.vehicleRegNumber,
         vehicleModel: Number(selectedAppointmentToUpdate.vehicleModelCode),
         vehicleModelYear: Number(selectedAppointmentToUpdate.vehicleModelYear),
@@ -643,15 +652,45 @@ const BookAppointment = () => {
   const handleAppointmentsCancel = () => {
     setAppointmentsModalOpen(false);
   };
+  const showSearchModal = () => {
+    setSearchModalOpen(true);
+  };
+
+  const handleSearchModalOk = () => {
+    setSearchModalOpen(false);
+  };
+
+  const handleSearchCancel = () => {
+    setSearchModalOpen(false);
+  };
   return (
     <>
       <Row>
         <Col span={24}>
           <Card
             title={
-              <Title level={3} style={{ marginTop: "0.5em" }}>
-                Bookings
-              </Title>
+              <Row
+                justify="space-between"
+                style={{
+                  alignItems: "center",
+                }}
+              >
+                <Col>
+                  <Title level={3} style={{ marginTop: "0.5em" }}>
+                    Bookings
+                  </Title>
+                </Col>
+                <Col>
+                  <Button
+                    type="dashed"
+                    onClick={() => {
+                      showSearchModal();
+                    }}
+                  >
+                    Search Bookings
+                  </Button>
+                </Col>
+              </Row>
             }
             style={{ borderRadius: "8px" }}
           >
@@ -838,6 +877,14 @@ const BookAppointment = () => {
         bookingStatuses={bookingStatuses}
         updateBookingLoading={updateBookingLoading}
         updateBookingSuccess={updateBookingSuccess}
+      />
+
+      <AppointmentsSearchModal
+        open={searchModalOpen}
+        onOk={handleSearchModalOk}
+        onCancel={handleSearchCancel}
+        selectedAppointment={selectedAppointmentToUpdate}
+        setSelectedAppointment={setSelectedAppointmentToUpdate}
       />
     </>
   );

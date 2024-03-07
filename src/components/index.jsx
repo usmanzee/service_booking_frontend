@@ -17,3 +17,4 @@ export * from "./PageNoData";
 
 export * from "./AppointmentBookingModal";
 export * from "./AppointmentsModal";
+export * from "./AppointmentsSearchModal";
