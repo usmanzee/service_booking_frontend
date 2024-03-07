@@ -126,8 +126,11 @@ const UserBooking = () => {
   React.useEffect(() => {
     if (serviceCenters.length) {
       setSelectedServiceCenter(serviceCenters[0]);
+      userForm.setFieldsValue({
+        serviceCenterCode: serviceCenters[0].code,
+      });
     }
-  }, [serviceCenters]);
+  }, [userForm, serviceCenters]);
 
   React.useEffect(() => {
     if (selectedServiceCenter) {
@@ -210,14 +213,18 @@ const UserBooking = () => {
       setSelectedVehicleModel(model);
       setkmReading(customer.kmReading);
       const formDataValues = {
-        customerMobile: customer.customerMobile,
+        customerMobile: customer.customerMobile
+          ? customer.customerMobile
+          : userPhoneNumber,
         customerName: customer.customerName,
         vehicleRegNo: customer.vehicleRegNo,
         vinNumber: customer.vinNumber,
         customerEmail: customer.customerEmail,
         customerWhatsappNumber: customer.customerWhatsappNumber
           ? customer.customerWhatsappNumber
-          : customer.mobileNumber,
+          : customer.mobileNumber
+          ? customer.mobileNumber
+          : userPhoneNumber,
         vehicleModelId: vehicleModelCode,
         vehicleModelYear: customer.vehicleModelYear,
         KmReading: customer.kmReading,
@@ -437,10 +444,10 @@ const UserBooking = () => {
         autoComplete="off"
         scrollToFirstError={true}
         initialValues={{
-          date: dayjs(selectedDate, dateFormat),
           // ...(serviceCenters.length && {
           //   serviceCenterCode: serviceCenters[0].code,
           // }),
+          date: dayjs(selectedDate, dateFormat),
         }}
         onFinish={submitForm}
       >
@@ -802,7 +809,7 @@ const UserBooking = () => {
                       </g>
                     </svg>
                     <div class="ant-empty-description">
-                      {`No available slot found at ${
+                      {`No available slot available at ${
                         selectedServiceCenter && selectedServiceCenter.name
                       } on ${dayjs(selectedDate).format("MMM, DD YYYY")}.`}
                     </div>

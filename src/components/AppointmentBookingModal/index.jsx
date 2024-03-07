@@ -132,6 +132,7 @@ export const AppointmentBookingModal = (props) => {
   const [searchBy, setSearchBy] = React.useState("");
   const [whatsappChanged, setWhatsappChanged] = React.useState(false);
   const [kmReading, setkmReading] = React.useState("");
+  const [customerFilledMobile, setCustomerFilledMobile] = React.useState("");
 
   React.useEffect(() => {
     if (bookingStatuses.length) {
@@ -163,7 +164,11 @@ export const AppointmentBookingModal = (props) => {
           vehicleRegNo: customer.vehicleRegNo,
         }),
         customerEmail: customer.customerEmail,
-        customerWhatsappNumber: customer.customerWhatsappNumber,
+        customerWhatsappNumber: customer.customerWhatsappNumber
+          ? customer.customerWhatsappNumber
+          : customer.customerMobile
+          ? customer.customerMobile
+          : customerFilledMobile,
         vehicleModel: vehicleModelCode,
         vehicleModelYear: customer.vehicleModelYear,
         KmReading: customer.kmReading,
@@ -392,6 +397,32 @@ export const AppointmentBookingModal = (props) => {
   const fetchAvailableSlot = (date, code) => {
     const fdate = moment(date).format("MMM,DD YYYY");
     dispatch(getAvailableSlotsFetch(navigate, fdate, code));
+  };
+
+  const searchByMobileNumber = (value) => {
+    setSearchBy("MOBILE_NUMBER");
+    if (form.getFieldError("customerMobile")?.length === 0 && value !== "") {
+      dispatch(searchCustomersByMobileRegOrVinNumber(navigate, value));
+      dispatch(getCustomerHistory(navigate, value));
+    }
+  };
+
+  const searchByVinNumber = (value) => {
+    setSearchBy("VIN_NUMBER");
+    if (form.getFieldError("vinNumber")?.length === 0 && value !== "") {
+      dispatch(
+        searchCustomersByMobileRegOrVinNumber(navigate, null, null, value)
+      );
+      dispatch(getCustomerHistory(navigate, null, null, value));
+    }
+  };
+
+  const searchByRegisterationNumber = (value) => {
+    setSearchBy("REG_NUMBER");
+    if (form.getFieldError("vehicleRegNo")?.length === 0 && value !== "") {
+      dispatch(searchCustomersByMobileRegOrVinNumber(navigate, null, value));
+      dispatch(getCustomerHistory(navigate, null, value));
+    }
   };
 
   const columns = [
@@ -726,8 +757,9 @@ export const AppointmentBookingModal = (props) => {
                         message: "Please enter a valid Mobile number",
                       },
                     ]}
+                    extra="Enter mobile number and press enter KEY to auto-fill the details"
                   >
-                    <Input
+                    <Input.Search
                       addonBefore="+971"
                       type="number"
                       placeholder="Customer Mobile(9 Digits) e.g; 503817063"
@@ -737,27 +769,18 @@ export const AppointmentBookingModal = (props) => {
                       }}
                       disabled={customerLoading}
                       onChange={(e) => {
+                        setCustomerFilledMobile(e.target.value);
                         if (!whatsappChanged) {
                           form.setFieldsValue({
                             customerWhatsappNumber: e.target.value,
                           });
                         }
                       }}
+                      onSearch={(value) => {
+                        searchByMobileNumber(value);
+                      }}
                       onPressEnter={(e) => {
-                        setSearchBy("MOBILE_NUMBER");
-                        const value = e.target.value;
-                        if (
-                          form.getFieldError("customerMobile")?.length === 0 &&
-                          value !== ""
-                        ) {
-                          dispatch(
-                            searchCustomersByMobileRegOrVinNumber(
-                              navigate,
-                              value
-                            )
-                          );
-                          dispatch(getCustomerHistory(navigate, value));
-                        }
+                        searchByMobileNumber(e.target.value);
                       }}
                     />
                   </Form.Item>
@@ -844,29 +867,16 @@ export const AppointmentBookingModal = (props) => {
                         message: "Please input Vehicle Identification Number!",
                       },
                     ]}
+                    extra="Enter VIN number and press enter KEY to auto-fill the details"
                   >
-                    <Input
+                    <Input.Search
                       placeholder="Vehicle Identification Number"
                       disabled={customerLoading}
                       onPressEnter={(e) => {
-                        setSearchBy("VIN_NUMBER");
-                        const value = e.target.value;
-                        if (
-                          form.getFieldError("vinNumber")?.length === 0 &&
-                          value !== ""
-                        ) {
-                          dispatch(
-                            searchCustomersByMobileRegOrVinNumber(
-                              navigate,
-                              null,
-                              null,
-                              value
-                            )
-                          );
-                          dispatch(
-                            getCustomerHistory(navigate, null, null, value)
-                          );
-                        }
+                        searchByVinNumber(e.target.value);
+                      }}
+                      onSearch={(value) => {
+                        searchByVinNumber(value);
                       }}
                     />
                   </Form.Item>
@@ -884,26 +894,16 @@ export const AppointmentBookingModal = (props) => {
                         message: "Please input Vehicle Registeration Number!",
                       },
                     ]}
+                    extra="Enter registeration number and press enter KEY to auto-fill the details"
                   >
-                    <Input
+                    <Input.Search
                       placeholder="Vehicle Registeration Number"
                       disabled={customerLoading}
                       onPressEnter={(e) => {
-                        setSearchBy("REG_NUMBER");
-                        const value = e.target.value;
-                        if (
-                          form.getFieldError("vehicleRegNo")?.length === 0 &&
-                          value !== ""
-                        ) {
-                          dispatch(
-                            searchCustomersByMobileRegOrVinNumber(
-                              navigate,
-                              null,
-                              value
-                            )
-                          );
-                          dispatch(getCustomerHistory(navigate, null, value));
-                        }
+                        searchByRegisterationNumber(e.target.value);
+                      }}
+                      onSearch={(value) => {
+                        searchByRegisterationNumber(value);
                       }}
                     />
                   </Form.Item>
