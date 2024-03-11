@@ -16,20 +16,15 @@ import {
   padTo2Digits,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
-import {
-  ClockCircleOutlined,
-  DatabaseOutlined,
-  FileDoneOutlined,
-  UsergroupAddOutlined,
-} from "@ant-design/icons";
+import { DatabaseOutlined } from "@ant-design/icons";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import moment from "moment";
+import { getBookingTransactionsByMonth } from "../../redux/BookingTransactionActions";
 import {
-  getBookingTransactions,
-  getBookingTransactionsByMonth,
-} from "../../redux/BookingTransactionActions";
-import { getBookingStatusesFetch } from "../../redux/actions";
+  getBookingStatusesFetch,
+  getServiceCentersFetch,
+} from "../../redux/actions";
 
 const { Title, Text } = Typography;
 
@@ -42,11 +37,20 @@ const Dashboard = () => {
   const { loading: profileLoading, data: profile } = useSelector(
     (state) => state.profile
   );
-  const { byMonthAndServiceCenter: byMonthAndServiceCenterBookings } =
-    useSelector((state) => state.bookingTransactions);
-  const { loading: bookingTransactionsLoading, list: bookingTransactions } =
-    byMonthAndServiceCenterBookings;
 
+  const { loading: serviceCentersLoading, list: serviceCenters } = useSelector(
+    (state) => state.serviceCenters
+  );
+
+  const { byMonth: byMonthBookings } = useSelector(
+    (state) => state.bookingTransactions
+  );
+
+  const { loading: bookingTransactionsLoading, list: bookingTransactions } =
+    byMonthBookings;
+
+  const [filterBookingTransactions, setFilterBookingTransactions] =
+    React.useState([]);
   const [selectedYear, setSelectedYear] = React.useState(moment().year());
   const [selectedMonth, setSelectedMonth] = React.useState(
     moment().month() + 1
@@ -59,34 +63,42 @@ const Dashboard = () => {
 
   React.useEffect(() => {
     dispatch(getBookingStatusesFetch(navigate));
+    dispatch(getServiceCentersFetch(navigate));
   }, []);
 
   React.useEffect(() => {
-    if (profile && profile.serviceCenters.length) {
-      setSelectedServiceCenter(profile.serviceCenters[0]);
+    if (selectedMonth && selectedYear) {
+      const date = `${padTo2Digits(selectedMonth)}-${selectedYear}`;
+      dispatch(getBookingTransactionsByMonth(navigate, date));
     }
-  }, [profile]);
+  }, [dispatch, navigate, selectedMonth, selectedYear]);
+
+  // React.useEffect(() => {
+  //   const intervalCall = setInterval(() => {
+  //     const date = `${padTo2Digits(selectedMonth)}-${selectedYear}`;
+  //     dispatch(getBookingTransactionsByMonth(navigate, date, true));
+  //   }, 5000);
+  //   return () => {
+  //     clearInterval(intervalCall);
+  //   };
+  // }, [dispatch, navigate, selectedMonth, selectedYear]);
 
   React.useEffect(() => {
-    if (selectedMonth && selectedYear && selectedServiceCenter) {
-      const date = `${padTo2Digits(selectedMonth)}-${selectedYear}`;
-      dispatch(
-        getBookingTransactions(navigate, date, selectedServiceCenter.code)
-      );
+    if (bookingTransactions.length) {
+      setFilterBookingTransactions(bookingTransactions);
     }
-  }, [dispatch, navigate, selectedMonth, selectedYear, selectedServiceCenter]);
+  }, [bookingTransactions]);
 
   React.useEffect(() => {
-    const intervalCall = setInterval(() => {
-      const date = `${padTo2Digits(selectedMonth)}-${selectedYear}`;
-      dispatch(
-        getBookingTransactions(navigate, date, selectedServiceCenter.code, true)
+    if (selectedServiceCenter) {
+      const filterBookings = bookingTransactions.filter(
+        (item) => item.locationCode === selectedServiceCenter.code
       );
-    }, 5000);
-    return () => {
-      clearInterval(intervalCall);
-    };
-  }, [dispatch, navigate, selectedMonth, selectedYear, selectedServiceCenter]);
+      setFilterBookingTransactions(filterBookings);
+    } else {
+      setFilterBookingTransactions(bookingTransactions);
+    }
+  }, [bookingTransactions, selectedServiceCenter]);
 
   const columns = [
     {
@@ -187,25 +199,28 @@ const Dashboard = () => {
           />
         </Col>
         <Col span={6}>
-          {selectedServiceCenter && (
+          {serviceCenters.length && (
             <Select
+              allowClear={true}
+              placeholder="Select Service Center"
               style={{ width: "100%" }}
-              defaultValue={selectedServiceCenter.code}
+              // defaultValue={selectedServiceCenter.code}
               onChange={(value) => {
-                const selected = profile.serviceCenters.find(
-                  (item) => item.code === value
-                );
-                setSelectedServiceCenter(selected);
+                if (value) {
+                  const selected = serviceCenters.find(
+                    (item) => item.code === value
+                  );
+                  setSelectedServiceCenter(selected);
+                } else {
+                  setSelectedServiceCenter(null);
+                }
               }}
-              options={
-                profile &&
-                profile.serviceCenters.map((serviceCenter) => {
-                  return {
-                    value: serviceCenter.code,
-                    label: serviceCenter.name,
-                  };
-                })
-              }
+              options={serviceCenters.map((serviceCenter) => {
+                return {
+                  value: serviceCenter.code,
+                  label: serviceCenter.name,
+                };
+              })}
             />
           )}
         </Col>
@@ -213,7 +228,7 @@ const Dashboard = () => {
       <Row>
         <Col span={24}>
           <Row gutter={8}>
-            {bookingTransactionsLoading ? (
+            {bookingTransactionsLoading || bookingStatusesLoading ? (
               [1, 2, 3, 4, 5, 6].map(() => {
                 return <Col span={4}>{cardLoader()}</Col>;
               })
@@ -248,14 +263,14 @@ const Dashboard = () => {
                           color: token.colorPrimary,
                         }}
                       >
-                        {bookingTransactions.length}
+                        {filterBookingTransactions.length}
                       </Title>
                       <Text type="secondary">Total Bookings</Text>
                     </div>
                   </Card>
                 </Col>
                 {bookingStatuses.map((item) => {
-                  const bookings = bookingTransactions.filter(
+                  const bookings = filterBookingTransactions.filter(
                     (transaction) => transaction.statusId === item.id
                   );
                   return (
@@ -299,76 +314,6 @@ const Dashboard = () => {
                 })}
               </>
             )}
-
-            {/* <Col span={6}>
-              <Card
-                title={
-                  <>
-                    <FileDoneOutlined
-                      style={{ color: token.colorSuccessText }}
-                    />
-                    <Text strong style={{ marginLeft: "5px", fontSize: 16 }}>
-                      Scheduled
-                    </Text>
-                  </>
-                }
-                bordered={false}
-              >
-                <Title
-                  level={3}
-                  style={{
-                    marginTop: "0px",
-                    marginBottom: "2px",
-                    color: token.colorSuccessText,
-                  }}
-                >
-                  59
-                </Title>
-                <Text type="secondary">Scheduled</Text>
-              </Card>
-            </Col>
-            <Col span={6}>
-              <Card
-                title={
-                  <>
-                    <UsergroupAddOutlined
-                      style={{ color: token.colorInfoText }}
-                    />
-                    <Text strong style={{ marginLeft: "5px", fontSize: 16 }}>
-                      New Customers
-                    </Text>
-                  </>
-                }
-                bordered={false}
-              >
-                <Title
-                  level={3}
-                  style={{
-                    marginTop: "0px",
-                    marginBottom: "2px",
-                    color: token.colorInfoText,
-                  }}
-                >
-                  10
-                </Title>
-                <Text type="secondary">Customers</Text>
-              </Card>
-            </Col> */}
-            {/* <Col span={6}>
-              <Card title="Follow Up Customers" bordered={false}>
-                <Title
-                  level={3}
-                  style={{
-                    marginTop: "0px",
-                    marginBottom: "2px",
-                    color: token.colorInfoText,
-                  }}
-                >
-                  41
-                </Title>
-                <Text type="secondary">Follow Ups</Text>
-              </Card>
-            </Col> */}
           </Row>
         </Col>
       </Row>
@@ -387,7 +332,7 @@ const Dashboard = () => {
               rowKey="id"
               size="middle"
               columns={columns}
-              dataSource={bookingTransactions}
+              dataSource={filterBookingTransactions}
               loading={bookingTransactionsLoading}
               pagination={false}
             />

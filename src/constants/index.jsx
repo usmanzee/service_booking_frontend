@@ -18,7 +18,6 @@ export const roles = [
 
 export const pgRoutes = (roleId) => {
   const userRoutes = [
-    { name: "Dashboard", path: "/", icon: <HomeOutlined /> },
     {
       name: "Services",
       path: "/services",

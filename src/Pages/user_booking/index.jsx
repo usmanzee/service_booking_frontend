@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import "./index.css";
+import "./user_booking.css";
 import {
   Button,
   Card,
@@ -1051,7 +1051,7 @@ const UserBooking = () => {
         <Row justify="center">
           <Col span={16}>
             <div
-              className="header"
+              className="public-header"
               style={{
                 // position: "sticky",
                 // top: 0,

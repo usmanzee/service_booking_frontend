@@ -98,11 +98,14 @@ export const getBookingTransactions =
     }
   };
 export const getBookingTransactionsByMonth =
-  (navigate, date) => async (dispatch) => {
+  (navigate, date, isUpdate = false) =>
+  async (dispatch) => {
     try {
-      dispatch({
-        type: types.BOOKING_TRANSACTIONS_FETCH,
-      });
+      if (!isUpdate) {
+        dispatch({
+          type: types.BOOKING_TRANSACTIONS_BY_MONTH_FETCH,
+        });
+      }
       const config = {
         apiVersion: "baseUrl",
         headers: { Authorization: "Bearer " + getToken() },
@@ -112,14 +115,16 @@ export const getBookingTransactionsByMonth =
       const response = await API.get(config)(url);
       const data = response.data;
       dispatch({
-        type: types.BOOKING_TRANSACTIONS_DATA,
+        type: types.BOOKING_TRANSACTIONS_BY_MONTH_DATA,
         payload: data,
       });
     } catch (error) {
-      handleError(error, navigate, dispatch);
-      dispatch({
-        type: types.BOOKING_TRANSACTIONS_ERROR,
-      });
+      if (!isUpdate) {
+        handleError(error, navigate, dispatch);
+        dispatch({
+          type: types.BOOKING_TRANSACTIONS_BY_MONTH_ERROR,
+        });
+      }
     }
   };
 

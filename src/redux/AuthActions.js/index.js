@@ -32,9 +32,10 @@ export const authAction = (authToken, navigate) => async (dispatch) => {
         : localStorage.getItem("redirectUrl") || null;
     if (redirectUrl) {
       localStorage.removeItem("redirectUrl");
-      navigate(decodeURIComponent(redirectUrl));
+      // navigate(decodeURIComponent(redirectUrl));
+      navigate("/bookings");
     } else {
-      navigate("/");
+      navigate("/bookings");
     }
     message.success("Logged In.");
   } catch (error) {
@@ -58,7 +59,7 @@ export const loginAction = (requestData, navigate) => async (dispatch) => {
     dispatch({
       type: types.USER_LOGIN_SUCCESS,
     });
-    navigate("/");
+    navigate("/bookings");
     message.success("Logged In.");
   } catch (error) {
     dispatch({

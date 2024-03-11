@@ -119,6 +119,7 @@ export const AppointmentBookingModal = (props) => {
   const { loading: customerLoading, data: customer } = useSelector(
     (state) => state.customerDetail
   );
+
   const { loading: customerHistoryLoading, list: customerHistory } =
     useSelector((state) => state.customerHistory);
 
@@ -139,6 +140,25 @@ export const AppointmentBookingModal = (props) => {
       setSelectedBookingStatus(bookingStatuses[0]);
     }
   }, [bookingStatuses]);
+
+  React.useEffect(() => {
+    if (createBookingSuccess) {
+      setSelectedDate(null);
+      setSelectedSlot(null);
+      setSelectedAppointment(null);
+      setSelectedVehicleModel(null);
+      setWhatsappChanged(false);
+      dispatch({
+        type: types.CUSTOMER_HISTORY_RESET,
+      });
+      if (bookingStatuses.length) {
+        setSelectedBookingStatus(bookingStatuses[0]);
+      }
+      setCurrentStep(0);
+      form.resetFields();
+      onOk();
+    }
+  }, [createBookingSuccess]);
 
   React.useEffect(() => {
     if (customer) {
@@ -355,20 +375,6 @@ export const AppointmentBookingModal = (props) => {
       requestData["deleteVehicleOperationIds"] = operationsIdsToDelete;
       await dispatch(updateBooking(navigate, requestData));
     }
-    setSelectedDate(null);
-    setSelectedSlot(null);
-    setSelectedAppointment(null);
-    setSelectedVehicleModel(null);
-    setWhatsappChanged(false);
-    dispatch({
-      type: types.CUSTOMER_HISTORY_RESET,
-    });
-    if (bookingStatuses.length) {
-      setSelectedBookingStatus(bookingStatuses[0]);
-    }
-    setCurrentStep(0);
-    form.resetFields();
-    onOk();
   };
 
   const items = steps.map((item) => ({
