@@ -362,3 +362,67 @@ export const getVehicleOprationsByMillageAction =
       });
     }
   };
+
+export const customerSendOTP = (navigate, requestData) => async (dispatch) => {
+  try {
+    dispatch({
+      type: types.CUSTOMER_SEND_OTP_FETCH,
+    });
+    const config = {
+      apiVersion: "baseUrl",
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    };
+    const response = await API.post(config)("/api/otp/send", requestData);
+    if (response.message === "success") {
+      dispatch({
+        type: types.CUSTOMER_SEND_OTP_SUCCESS,
+        payload: requestData,
+      });
+      message.success("OTP has been send successfully!");
+    } else {
+      dispatch({
+        type: types.CUSTOMER_SEND_OTP_ERROR,
+      });
+      message.success("Could not send OTP, please try again!");
+    }
+  } catch (error) {
+    handleError(error, navigate, dispatch);
+    dispatch({
+      type: types.CUSTOMER_SEND_OTP_ERROR,
+    });
+  }
+};
+export const customerOTPVerify =
+  (navigate, requestData) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.CUSTOMER_VERIFY_OTP_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      };
+      const response = await API.post(config)("/api/otp/verify", requestData);
+      if (response.message === "success") {
+        dispatch({
+          type: types.CUSTOMER_VERIFY_OTP_SUCCESS,
+          payload: requestData,
+        });
+        message.success("OTP has been send verified!");
+      } else {
+        dispatch({
+          type: types.CUSTOMER_VERIFY_OTP_ERROR,
+        });
+        message.success("Could not verify OTP, please try again!");
+      }
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.CUSTOMER_VERIFY_OTP_ERROR,
+      });
+    }
+  };

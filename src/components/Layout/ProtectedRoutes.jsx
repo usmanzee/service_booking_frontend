@@ -27,6 +27,12 @@ const ProtectedRoutes = () => {
     }
   }, [isAuthenticated]);
 
+  // useEffect(() => {
+  //   if (profile && profile.roleId !== 1) {
+  //     navigate("/bookings");
+  //   }
+  // }, [navigate, profile]);
+
   return isAuthenticated === true ? (
     <Layout hasSider>
       <Sider

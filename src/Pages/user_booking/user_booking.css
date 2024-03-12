@@ -1,0 +1,29 @@
+.content-row {
+  padding: 40px 0px;
+}
+
+@media (max-width: 768px) {
+  .content-row {
+    padding: 0px;
+    text-align: center;
+    padding: 8px;
+  }
+  .web-forms {
+    display: none;
+  }
+  .mobile-forms {
+    margin-bottom: 16px;
+  }
+  .terms-row {
+    text-align: left;
+  }
+}
+
+@media (min-width: 768px) {
+  .mobile-forms {
+    display: none;
+  }
+  .public-header {
+    height: 100px;
+  }
+}

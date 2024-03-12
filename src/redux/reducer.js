@@ -415,6 +415,8 @@ const availableSlotsReducer = (
         ...state,
         loading: false,
       };
+    case types.AVAILABLE_SLOTS_RESET:
+      return initialState.availableTimeSlots;
     default:
       return state;
   }
@@ -654,7 +656,7 @@ const customerDetailReducer = (state = initialState.customerDetail, action) => {
         loading: false,
       };
     case types.GET_CUSTOMER_RESET:
-      return initialState;
+      return initialState.customerDetail;
     default:
       return state;
   }
@@ -772,6 +774,118 @@ const vehicleOperationsByMillageReducer = (
   }
 };
 
+const customerHistoryReducer = (
+  state = initialState.customerHistory,
+  action
+) => {
+  switch (action.type) {
+    case types.CUSTOMER_HISTORY_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.CUSTOMER_HISTORY_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+      };
+    case types.CUSTOMER_HISTORY_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    case types.CUSTOMER_HISTORY_RESET:
+      return initialState.customerHistory;
+    default:
+      return state;
+  }
+};
+
+const customerSendOTPReducer = (state = initialState.customerOTP, action) => {
+  switch (action.type) {
+    case types.CUSTOMER_SEND_OTP_FETCH:
+      return {
+        ...state,
+        sentLoading: true,
+        sent: false,
+      };
+    case types.CUSTOMER_SEND_OTP_SUCCESS:
+      return {
+        ...state,
+        sentLoading: false,
+        sent: true,
+      };
+    case types.CUSTOMER_SEND_OTP_ERROR:
+      return {
+        ...state,
+        sentLoading: false,
+        sent: false,
+      };
+    case types.CUSTOMER_SEND_OTP_RESET:
+      return {
+        ...state,
+        sentLoading: false,
+        sent: false,
+      };
+
+    case types.CUSTOMER_VERIFY_OTP_FETCH:
+      return {
+        ...state,
+        verifiedLoading: true,
+        verified: false,
+      };
+    case types.CUSTOMER_VERIFY_OTP_SUCCESS:
+      return {
+        ...state,
+        verifiedLoading: false,
+        verified: true,
+      };
+    case types.CUSTOMER_VERIFY_OTP_ERROR:
+      return {
+        ...state,
+        verifiedLoading: false,
+        verified: false,
+      };
+    case types.CUSTOMER_VERIFY_OTP_RESET:
+      return {
+        ...state,
+        verifiedLoading: false,
+        verified: false,
+      };
+    default:
+      return state;
+  }
+};
+
+const searchAppointmentsReducer = (
+  state = initialState.searchAppointments,
+  action
+) => {
+  switch (action.type) {
+    case types.SEARCH_APPOINTMENTS_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.SEARCH_APPOINTMENTS_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+      };
+    case types.SEARCH_APPOINTMENTS_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    case types.SEARCH_APPOINTMENTS_RESET:
+      return initialState.searchAppointments;
+    default:
+      return state;
+  }
+};
+
 const rootReducer = combineReducers({
   auth: authReducer,
   login: loginReducer,
@@ -792,6 +906,9 @@ const rootReducer = combineReducers({
   staffHolidays: staffHolidaysReducer,
   vehicleOperations: vehicleOperationsReducer,
   vehicleOperationsByMillage: vehicleOperationsByMillageReducer,
+  customerHistory: customerHistoryReducer,
+  customerOTP: customerSendOTPReducer,
+  searchAppointments: searchAppointmentsReducer,
 });
 
 export default rootReducer;

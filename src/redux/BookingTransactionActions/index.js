@@ -98,11 +98,14 @@ export const getBookingTransactions =
     }
   };
 export const getBookingTransactionsByMonth =
-  (navigate, date) => async (dispatch) => {
+  (navigate, date, isUpdate = false) =>
+  async (dispatch) => {
     try {
-      dispatch({
-        type: types.BOOKING_TRANSACTIONS_FETCH,
-      });
+      if (!isUpdate) {
+        dispatch({
+          type: types.BOOKING_TRANSACTIONS_BY_MONTH_FETCH,
+        });
+      }
       const config = {
         apiVersion: "baseUrl",
         headers: { Authorization: "Bearer " + getToken() },
@@ -112,13 +115,77 @@ export const getBookingTransactionsByMonth =
       const response = await API.get(config)(url);
       const data = response.data;
       dispatch({
-        type: types.BOOKING_TRANSACTIONS_DATA,
+        type: types.BOOKING_TRANSACTIONS_BY_MONTH_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      if (!isUpdate) {
+        handleError(error, navigate, dispatch);
+        dispatch({
+          type: types.BOOKING_TRANSACTIONS_BY_MONTH_ERROR,
+        });
+      }
+    }
+  };
+
+export const searchAppointments =
+  (
+    navigate,
+    date = null,
+    vehicleRegNumber = null,
+    customerMobileNumber = null,
+    customerName = null
+  ) =>
+  async (dispatch) => {
+    try {
+      dispatch({
+        type: types.SEARCH_APPOINTMENTS_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken() },
+      };
+      let query = "";
+      if (date) {
+        if (query) {
+          query += `&date=${date}`;
+        } else {
+          query += `?date=${date}`;
+        }
+      }
+      if (vehicleRegNumber) {
+        if (query) {
+          query += `&vehicleRegNumber=${vehicleRegNumber}`;
+        } else {
+          query += `?vehicleRegNumber=${vehicleRegNumber}`;
+        }
+      }
+      if (customerMobileNumber) {
+        if (query) {
+          query += `&customerMobileNumber=${customerMobileNumber}`;
+        } else {
+          query += `?customerMobileNumber=${customerMobileNumber}`;
+        }
+      }
+      if (customerName) {
+        if (query) {
+          query += `&customerName=${customerName}`;
+        } else {
+          query += `?customerName=${customerName}`;
+        }
+      }
+      const url = `/api/bookingtransaction/search${query}`;
+
+      const response = await API.get(config)(url);
+      const data = response.data;
+      dispatch({
+        type: types.SEARCH_APPOINTMENTS_DATA,
         payload: data,
       });
     } catch (error) {
       handleError(error, navigate, dispatch);
       dispatch({
-        type: types.BOOKING_TRANSACTIONS_ERROR,
+        type: types.SEARCH_APPOINTMENTS_ERROR,
       });
     }
   };

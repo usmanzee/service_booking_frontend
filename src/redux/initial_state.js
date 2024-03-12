@@ -132,6 +132,23 @@ const vehicleOperationsByMillageState = {
   list: [],
 };
 
+const customerHistoryState = {
+  loading: false,
+  list: [],
+};
+
+const customerOTPState = {
+  sentLoading: false,
+  sent: false,
+  verified: false,
+  verifiedLoading: false,
+};
+
+const searchAppointmentsState = {
+  loading: false,
+  list: [],
+};
+
 const initialState = {
   auth: authState,
   screenLoader: screenLoaderState,
@@ -152,6 +169,9 @@ const initialState = {
   staffHolidays: staffHolidaysState,
   vehicleOperations: vehicleOperationsState,
   vehicleOperationsByMillage: vehicleOperationsByMillageState,
+  customerHistory: customerHistoryState,
+  customerOTP: customerOTPState,
+  searchAppointments: searchAppointmentsState,
 };
 
 export { initialState };

@@ -5,8 +5,8 @@ import { getToken } from "../../utils/common";
 
 import { handleError } from "../actions";
 
-export const searchCustomersByMobileNumberOrRegNumber =
-  (navigate, mobileNumber = null, regNumber = null) =>
+export const searchCustomersByMobileRegOrVinNumber =
+  (navigate, mobileNumber = null, regNumber = null, vinNumber = null) =>
   async (dispatch) => {
     try {
       dispatch({
@@ -21,8 +21,10 @@ export const searchCustomersByMobileNumberOrRegNumber =
         queryPrams = `?mobileNumber=${mobileNumber}`;
       } else if (regNumber) {
         queryPrams = `?regNumber=${regNumber}`;
+      } else if (vinNumber) {
+        queryPrams = `?vinNumber=${vinNumber}`;
       }
-      const url = `/api/customer/mobile-reg-number${queryPrams}`;
+      const url = `/api/customer/search${queryPrams}`;
 
       const response = await API.get(config)(url);
       const data = response.data;
@@ -34,6 +36,41 @@ export const searchCustomersByMobileNumberOrRegNumber =
       handleError(error, navigate, dispatch);
       dispatch({
         type: types.GET_CUSTOMER_ERROR,
+      });
+    }
+  };
+
+export const getCustomerHistory =
+  (navigate, mobileNumber = null, regNumber = null, vinNumber = null) =>
+  async (dispatch) => {
+    try {
+      dispatch({
+        type: types.CUSTOMER_HISTORY_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken() },
+      };
+      let queryPrams = "";
+      if (mobileNumber) {
+        queryPrams = `?mobileNumber=${mobileNumber}`;
+      } else if (regNumber) {
+        queryPrams = `?regNumber=${regNumber}`;
+      } else if (vinNumber) {
+        queryPrams = `?vinNumber=${vinNumber}`;
+      }
+      const url = `/api/customer/history${queryPrams}`;
+
+      const response = await API.get(config)(url);
+      const data = response.data;
+      dispatch({
+        type: types.CUSTOMER_HISTORY_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.CUSTOMER_HISTORY_ERROR,
       });
     }
   };
