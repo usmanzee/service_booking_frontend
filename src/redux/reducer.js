@@ -886,6 +886,32 @@ const searchAppointmentsReducer = (
   }
 };
 
+const serviceCentersNextAvailableDatesReducer = (
+  state = initialState.serviceCentersNextAvailableDates,
+  action
+) => {
+  switch (action.type) {
+    case types.SERVICE_CENTERS_NEXT_AVAILABLE_DATES_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.SERVICE_CENTERS_NEXT_AVAILABLE_DATES_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+      };
+    case types.SERVICE_CENTERS_NEXT_AVAILABLE_DATES_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    default:
+      return state;
+  }
+};
+
 const rootReducer = combineReducers({
   auth: authReducer,
   login: loginReducer,
@@ -909,6 +935,7 @@ const rootReducer = combineReducers({
   customerHistory: customerHistoryReducer,
   customerOTP: customerSendOTPReducer,
   searchAppointments: searchAppointmentsReducer,
+  serviceCentersNextAvailableDates: serviceCentersNextAvailableDatesReducer,
 });
 
 export default rootReducer;

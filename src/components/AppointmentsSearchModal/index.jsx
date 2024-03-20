@@ -134,27 +134,27 @@ export const AppointmentsSearchModal = (props) => {
       //   );
       // },
     },
-    // {
-    //   title: "Action",
-    //   key: "action",
-    //   fixed: "right",
-    //   render: (row, value) => {
-    //     return (
-    //       <Space size="middle">
-    //         <Button
-    //           type="link"
-    //           onClick={() => {
-    //             var now = new Date().getTime();
-    //             setSelectedAppointment({ ...row, uuid: now });
-    //             onOk();
-    //           }}
-    //         >
-    //           Update
-    //         </Button>
-    //       </Space>
-    //     );
-    //   },
-    // },
+    {
+      title: "Action",
+      key: "action",
+      fixed: "right",
+      render: (row, value) => {
+        return (
+          <Space size="middle">
+            <Button
+              type="link"
+              onClick={() => {
+                var now = new Date().getTime();
+                setSelectedAppointment({ ...row, uuid: now });
+                onOk();
+              }}
+            >
+              Update
+            </Button>
+          </Space>
+        );
+      },
+    },
   ];
 
   const resetFormAndData = () => {

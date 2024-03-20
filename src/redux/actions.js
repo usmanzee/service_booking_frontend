@@ -426,3 +426,29 @@ export const customerOTPVerify =
       });
     }
   };
+
+export const getServiceCentersNextAvailableDateFetch =
+  (navigate) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.SERVICE_CENTERS_NEXT_AVAILABLE_DATES_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken() },
+      };
+      const response = await API.get(config)(
+        "/api/common/service-centers-next-available-dates"
+      );
+      const data = response.data;
+      dispatch({
+        type: types.SERVICE_CENTERS_NEXT_AVAILABLE_DATES_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.SERVICE_CENTERS_NEXT_AVAILABLE_DATES_ERROR,
+      });
+    }
+  };

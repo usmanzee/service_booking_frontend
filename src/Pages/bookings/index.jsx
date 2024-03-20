@@ -6,23 +6,26 @@ import {
   Card,
   Col,
   DatePicker,
-  Divider,
   Form,
   Popover,
   Row,
   Select,
   Spin,
   Table,
-  Tooltip,
   Typography,
+  message,
   theme,
 } from "antd";
 import moment from "moment/moment";
 import { PlusOutlined } from "@ant-design/icons";
 import {
+  convertFloatToHoursMinutes,
   getAllDaysInMonth,
+  getAvailableTechniciansByDate,
+  getBookedHoursByDate,
   getDaysInWeek,
   getTechniciansTotalAvailableTime,
+  getTransactionsByDate,
   padTo2Digits,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
@@ -39,7 +42,6 @@ import { useDispatch, useSelector } from "react-redux";
 import {
   getSlotsFetch,
   getBookingTransactions,
-  setScreenLoader,
   getServiceStaff,
   getVehicleModelsFetch,
   getAvailableSlotsFetch,
@@ -47,19 +49,15 @@ import {
   getVehicleOprationsAction,
   getStaffHolidatByMonthAndServiceCenter,
   getVehicleOprationsByMillageAction,
+  createNewBooking,
+  updateBooking,
+  searchCustomersByMobileRegOrVinNumber,
+  getCustomerHistory,
 } from "../../redux/actions";
 import { useNavigate } from "react-router-dom";
+import types from "../../redux/types";
 
 const { Title, Text } = Typography;
-
-const CustomTableCell = (props, context) => {
-  console.log(props);
-  return (
-    <Tooltip title="Row Tooptip">
-      <td {...props} />
-    </Tooltip>
-  );
-};
 
 const BookAppointment = () => {
   const dispatch = useDispatch();
@@ -114,6 +112,13 @@ const BookAppointment = () => {
     list: vehicleOperationsByMillage,
   } = useSelector((state) => state.vehicleOperationsByMillage);
 
+  const { loading: customerLoading, data: customer } = useSelector(
+    (state) => state.customerDetail
+  );
+
+  const { loading: customerHistoryLoading, list: customerHistory } =
+    useSelector((state) => state.customerHistory);
+
   const [selectedYear, setSelectedYear] = React.useState(moment().year());
   const [selectedMonth, setSelectedMonth] = React.useState(
     moment().month() + 1
@@ -164,6 +169,17 @@ const BookAppointment = () => {
   });
 
   const [isEditing, setisEditing] = React.useState(false);
+  const [selectedVehicleModel, setSelectedVehicleModel] = React.useState(null);
+  const [selectedBookingStatus, setSelectedBookingStatus] =
+    React.useState(null);
+
+  const [remainingHours, setRemainingHours] = React.useState(0);
+  const [initialDateRemainingHours, setInitialDateRemainingHours] =
+    React.useState(0);
+  const [searchBy, setSearchBy] = React.useState("");
+  const [whatsappChanged, setWhatsappChanged] = React.useState(false);
+  const [kmReading, setkmReading] = React.useState("");
+  const [customerFilledMobile, setCustomerFilledMobile] = React.useState("");
 
   React.useEffect(() => {
     dispatch(getSlotsFetch(navigate));
@@ -171,7 +187,7 @@ const BookAppointment = () => {
     dispatch(getVehicleModelsFetch(navigate));
     dispatch(getVehicleOprationsAction(navigate));
     dispatch(getVehicleOprationsByMillageAction(navigate));
-  }, []);
+  }, [dispatch, navigate]);
 
   React.useEffect(() => {
     if (profile && profile.serviceCenters.length) {
@@ -183,7 +199,7 @@ const BookAppointment = () => {
     if (selectedServiceCenter) {
       dispatch(getServiceStaff(navigate, selectedServiceCenter.code));
     }
-  }, [selectedServiceCenter]);
+  }, [dispatch, navigate, selectedServiceCenter]);
 
   React.useEffect(() => {
     if (serviceCenterStaff.length) {
@@ -237,7 +253,13 @@ const BookAppointment = () => {
       const fdate = moment(selectedDate).format("MMM,DD YYYY");
       dispatch(getAvailableSlotsFetch(navigate, fdate, code));
     }
-  }, [appointmentBookingModalOpen, selectedDate, selectedServiceCenter]);
+  }, [
+    dispatch,
+    navigate,
+    appointmentBookingModalOpen,
+    selectedDate,
+    selectedServiceCenter,
+  ]);
 
   React.useEffect(() => {
     if (timeSlots.length) {
@@ -263,89 +285,76 @@ const BookAppointment = () => {
   }, [timeSlots]);
 
   React.useEffect(() => {
-    setLoadingMonthsDates(true);
-    const operationTotalHours = vehicleOperations.reduce(
-      (accumulator, operationItem) => {
-        return (accumulator += operationItem.timeHours);
-      },
-      0
-    );
-    var operationMinHours = Math.min(
-      ...vehicleOperations.map((item) => item.timeHours)
-    );
-    const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
-    // const allDatesInMonth = getDaysInWeek(new Date());
-    const formatedDatesInMonth = allDatesInMonth.map((date) => {
-      const dateKey = `${padTo2Digits(date.getFullYear())}-${padTo2Digits(
-        date.getMonth() + 1
-      )}-${padTo2Digits(date.getDate())}`;
-      const dateValue = date.toLocaleDateString([], {
-        month: "short",
-        day: "numeric",
-      });
+    if (
+      selectedMonth &&
+      selectedYear &&
+      vehicleOperations.length &&
+      !serviceCenterStaffLoading &&
+      !bookingTransactionsLoading
+    ) {
+      setLoadingMonthsDates(true);
+      var operationMinHours = Math.min(
+        ...vehicleOperations.map((item) => item.timeHours)
+      );
+      // const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
+      const allDatesInMonth = getDaysInWeek(new Date());
+      const formatedDatesInMonth = allDatesInMonth.map((date) => {
+        const dateKey = `${padTo2Digits(date.getFullYear())}-${padTo2Digits(
+          date.getMonth() + 1
+        )}-${padTo2Digits(date.getDate())}`;
+        const dateValue = date.toLocaleDateString([], {
+          month: "short",
+          day: "numeric",
+        });
 
-      const todayDate = moment().format("YYYY-MM-DD");
-      const dayValue = date.getDay();
-      const dayName = date.toLocaleDateString("en-us", { weekday: "short" });
-      const isSunday = date.getDay() === 0;
-      const isSameOfFutureDate = moment(todayDate).isSameOrBefore(
-        moment(dateKey)
-      );
-      const transactions = bookingTransactions.filter(
-        (bookingTransaction) => bookingTransaction.bookingDate === dateKey
-      );
-      const availableTechnicians = serviceTechnicians.filter((technician) => {
-        return !staffHolidays.find(
-          (holiday) =>
-            holiday.userId === technician.userId && holiday.date === dateKey
+        const todayDate = moment().format("YYYY-MM-DD");
+        const dayValue = date.getDay();
+        const dayName = date.toLocaleDateString("en-us", {
+          weekday: "short",
+        });
+        const isSunday = date.getDay() === 0;
+        const isSameOfFutureDate = moment(todayDate).isSameOrBefore(
+          moment(dateKey)
         );
-      });
-      const availableAdvisors = serviceAdvisors.filter((advisor) => {
-        return !staffHolidays.find(
-          (holiday) =>
-            holiday.userId === advisor.userId && holiday.date === dateKey
+        const availableAdvisors = serviceAdvisors.filter((advisor) => {
+          return !staffHolidays.find(
+            (holiday) =>
+              holiday.userId === advisor.userId && holiday.date === dateKey
+          );
+        });
+        const dateTransactions = getTransactionsByDate(
+          bookingTransactions,
+          dateKey
         );
-      });
-      // const techniciansAvailableTime = availableTechnicians.length * 10;
-      const techniciansAvailableTime = getTechniciansTotalAvailableTime(
-        availableTechnicians.length
-      );
-      let dateBookedHours = 0;
-      for (var transaction of transactions) {
-        let transactionDoneTime = 0;
-        const transactionOperations = transaction.vehicleOperations;
-        transactionDoneTime = transactionOperations.reduce(
-          (accumulator, operationItem) => {
-            return (accumulator += operationItem.timeHours);
-          },
-          0
+        const availableTechnicians = getAvailableTechniciansByDate(
+          serviceTechnicians,
+          dateKey,
+          staffHolidays
         );
-        dateBookedHours += transactionDoneTime;
-        // if (transaction.statusId === 5) {
-        // } else {
-        //   dateBookedHours += operationTotalHours;
-        // }
-      }
-      const remainingHours = techniciansAvailableTime - dateBookedHours;
+        const techniciansAvailableTime = getTechniciansTotalAvailableTime(
+          availableTechnicians.length
+        );
+        const dateBookedHours = getBookedHoursByDate(dateTransactions);
+        const remainingHours = techniciansAvailableTime - dateBookedHours;
 
-      return {
-        key: dateKey,
-        value: dateValue,
-        dayValue,
-        dayName,
-        transactionsCount: transactions.length,
-        availableAdvisors: availableAdvisors,
-        availableTechnicians: availableTechnicians,
-        totalAvailableHours: techniciansAvailableTime,
-        // remainingHours: remainingHours < 0 ? 0 : remainingHours,
-        remainingHours: remainingHours,
-        bookedHours: dateBookedHours,
-        isAvailable: remainingHours >= operationMinHours,
-        disabled: isSunday || !isSameOfFutureDate,
-      };
-    });
-    setMonthDates(formatedDatesInMonth);
-    setLoadingMonthsDates(false);
+        return {
+          key: dateKey,
+          value: dateValue,
+          dayValue,
+          dayName,
+          transactionsCount: dateTransactions.length,
+          availableAdvisors: availableAdvisors,
+          availableTechnicians: availableTechnicians,
+          totalAvailableHours: techniciansAvailableTime,
+          remainingHours: remainingHours,
+          bookedHours: dateBookedHours,
+          isAvailable: remainingHours >= operationMinHours,
+          disabled: isSunday || !isSameOfFutureDate,
+        };
+      });
+      setMonthDates(formatedDatesInMonth);
+      setLoadingMonthsDates(false);
+    }
   }, [
     selectedMonth,
     selectedYear,
@@ -354,11 +363,25 @@ const BookAppointment = () => {
     serviceTechnicians,
     serviceAdvisors,
     staffHolidays,
+    bookingTransactionsLoading,
+    serviceCenterStaffLoading,
   ]);
 
   React.useEffect(() => {
-    renderColumnsCallback(monthDates);
-  }, [monthDates, bookingTransactions]);
+    if (
+      selectedMonth &&
+      selectedYear &&
+      monthDates.length &&
+      !loadingMonthsDates
+    ) {
+      renderColumnsCallback(
+        selectedMonth,
+        selectedYear,
+        monthDates,
+        loadingMonthsDates
+      );
+    }
+  }, [selectedMonth, selectedYear, monthDates, loadingMonthsDates]);
 
   React.useEffect(() => {
     if (timeSlots.length && monthDates.length) {
@@ -393,7 +416,12 @@ const BookAppointment = () => {
   }, [timeSlots, monthDates, bookingTransactions]);
 
   const renderColumnsCallback = React.useCallback(() => {
-    if (monthDates.length) {
+    if (
+      selectedMonth &&
+      selectedYear &&
+      monthDates.length &&
+      !loadingMonthsDates
+    ) {
       setMonthDatesColumns([
         {
           title: "Slot",
@@ -442,10 +470,16 @@ const BookAppointment = () => {
                       >
                         {!date.disabled && (
                           <Text>
-                            Remaining Hours: {`${date.remainingHours}`}
+                            Remaining Hours:{" "}
+                            {`${convertFloatToHoursMinutes(
+                              date.remainingHours
+                            )}`}
                           </Text>
                         )}
-                        <Text>Booked Hours: {`${date.bookedHours}`}</Text>
+                        <Text>
+                          Booked Hours:{" "}
+                          {`${convertFloatToHoursMinutes(date.bookedHours)}`}
+                        </Text>
                       </div>
                     </>
                   }
@@ -459,8 +493,11 @@ const BookAppointment = () => {
                           : token.colorTextBase,
                     }}
                   >
-                    {`Remaining: ${date.remainingHours}
-                  ${date.remainingHours === 1 ? "Hr" : "Hrs"}`}
+                    {/* {`Remaining: ${date.remainingHours}
+                  ${date.remainingHours === 1 ? "Hr" : "Hrs"}`} */}
+                    {`Remaining: ${convertFloatToHoursMinutes(
+                      date.remainingHours
+                    )}`}
                   </Text>
                 </Popover>
               </div>
@@ -558,7 +595,7 @@ const BookAppointment = () => {
       });
       setMonthDatesColumns((prev) => [...prev, ...columns]);
     }
-  }, [monthDates, bookingTransactions, selectedMonth, selectedYear]);
+  }, [selectedMonth, selectedYear, monthDates, loadingMonthsDates]);
 
   React.useEffect(() => {
     if (monthDatesColumns.length && dayRef.current) {
@@ -600,13 +637,180 @@ const BookAppointment = () => {
             return vehicleOperation.operationId;
           }
         );
-      console.log("selectedOperationIds: ", selectedOperationIds);
       setSelectedAppointmentOperationIds(selectedOperationIds);
       updateFormValues["vehicleOperationIds"] = selectedOperationIds;
       customerForm.setFieldsValue(updateFormValues);
       showAppointmentBookingModal();
     }
   }, [selectedAppointmentToUpdate, timeSlots, customerForm]);
+
+  /**
+   * BOOKING FORM USE_EFFECTS
+   */
+
+  React.useEffect(() => {
+    if (bookingStatuses.length) {
+      setSelectedBookingStatus(bookingStatuses[0]);
+    }
+  }, [bookingStatuses]);
+
+  React.useEffect(() => {
+    if (createBookingSuccess) {
+      resetBookingModalAndForm();
+    }
+  }, [createBookingSuccess]);
+
+  React.useEffect(() => {
+    if (updateBookingSuccess) {
+      resetBookingModalAndForm();
+    }
+  }, [updateBookingSuccess]);
+
+  React.useEffect(() => {
+    if (customerForm && customer && vehicleModels.length && searchBy) {
+      const vehicleModelCode = customer.vehicleModelCode
+        ? Number(customer.vehicleModelCode)
+        : "";
+      const model = vehicleModels.find((item) => item.id === vehicleModelCode);
+      setSelectedVehicleModel(model);
+      setkmReading(customer.kmReading);
+
+      customerForm.setFieldsValue({
+        customerName: customer.customerName,
+        ...(searchBy === "MOBILE_NUMBER" && {
+          vehicleRegNo: customer.vehicleRegNo,
+          vinNumber: customer.vinNumber,
+        }),
+        ...(searchBy === "REG_NUMBER" && {
+          customerMobile: customer.customerMobile,
+          vinNumber: customer.vinNumber,
+        }),
+        ...(searchBy === "VIN_NUMBER" && {
+          customerMobile: customer.customerMobile,
+          vehicleRegNo: customer.vehicleRegNo,
+        }),
+        customerEmail: customer.customerEmail,
+        customerWhatsappNumber: customer.customerWhatsappNumber
+          ? customer.customerWhatsappNumber
+          : customer.customerMobile
+          ? customer.customerMobile
+          : customerFilledMobile,
+        vehicleModel: vehicleModelCode,
+        vehicleModelYear: customer.vehicleModelYear,
+        KmReading: customer.kmReading,
+        vinNumber: customer.vinNumber,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customerForm, searchBy, customer, vehicleModels]);
+
+  React.useEffect(() => {
+    if (selectedDate && serviceTechnicians.length) {
+      const dateTransactions = getTransactionsByDate(
+        bookingTransactions,
+        selectedDate
+      );
+      const availableTechnicians = getAvailableTechniciansByDate(
+        serviceTechnicians,
+        selectedDate,
+        staffHolidays
+      );
+      const techniciansAvailableTime = getTechniciansTotalAvailableTime(
+        availableTechnicians.length
+      );
+      const dateBookedHours = getBookedHoursByDate(dateTransactions);
+      const rHours = techniciansAvailableTime - dateBookedHours;
+      setRemainingHours(rHours);
+      setInitialDateRemainingHours(rHours);
+    }
+  }, [selectedDate, staffHolidays, serviceTechnicians, bookingTransactions]);
+
+  React.useEffect(() => {
+    if (!isEditing) {
+      setRemainingHours(initialDateRemainingHours);
+      if (
+        selectedVehicleModel &&
+        kmReading !== "" &&
+        vehicleOperationsByMillage.length
+      ) {
+        const searchedVehicleOperations = vehicleOperationsByMillage.filter(
+          (item) => {
+            return (
+              item.vehicleModelType === selectedVehicleModel.type &&
+              kmReading >= item.fromKmMillage &&
+              kmReading <= item.toKmMillage
+            );
+          }
+        );
+        const searchedVehicleOperationIds = searchedVehicleOperations.map(
+          (item1) => {
+            return item1.operationId;
+          }
+        );
+        const searchedHours = searchedVehicleOperations.reduce(
+          (accumulator, operation) => {
+            return accumulator + Number(operation.operationHours);
+          },
+          0
+        );
+        setRemainingHours((prev) => prev - searchedHours);
+        customerForm.setFieldsValue({
+          vehicleOperationIds: searchedVehicleOperationIds,
+        });
+        // Promise.resolve(vehicleOperationsByMillage)
+        //   .then((vehicleOperationsByMillageData) => {
+        //     const searchedVehicleOperations =
+        //       vehicleOperationsByMillageData.filter((item) => {
+        //         return (
+        //           item.vehicleModelType === selectedVehicleModel.type &&
+        //           kmReading >= item.fromKmMillage &&
+        //           kmReading <= item.toKmMillage
+        //         );
+        //       });
+        //     return searchedVehicleOperations;
+        //   })
+        //   .then((searchedVehicleOperations) => {
+        //     const searchedVehicleOperationIds = searchedVehicleOperations.map(
+        //       (item1) => {
+        //         return item1.operationId;
+        //       }
+        //     );
+        //     const searchedHours = searchedVehicleOperations.reduce(
+        //       (accumulator, operation) => {
+        //         return accumulator + Number(operation.operationHours);
+        //       },
+        //       0
+        //     );
+        //     return { ids: searchedVehicleOperationIds, hours: searchedHours };
+        //   })
+        //   .then((searchedIdsAndHours) => {
+        //     setRemainingHours((prev) => prev - searchedIdsAndHours.hours);
+        //     customerForm.setFieldsValue({
+        //       vehicleOperationIds: searchedIdsAndHours.ids,
+        //     });
+        //   })
+        //   .catch((error) => {
+        //     console.error("Error:", error);
+        //   });
+        return () => {};
+      } else {
+        customerForm.setFieldsValue({
+          vehicleOperationIds: [],
+        });
+      }
+    }
+  }, [
+    customerForm,
+    isEditing,
+    selectedVehicleModel,
+    kmReading,
+    vehicleOperationsByMillage,
+    initialDateRemainingHours,
+  ]);
+
+  /**
+   * BOOKING FORM USE_EFFECTS END
+   */
 
   const handleAppointmentsViewClick = (date, slotCode) => {
     var now = new Date().getTime();
@@ -641,6 +845,7 @@ const BookAppointment = () => {
     setisEditing(false);
     setAppointmentBookingModalOpen(false);
   };
+
   const showAppointmentsModal = () => {
     setAppointmentsModalOpen(true);
   };
@@ -652,6 +857,7 @@ const BookAppointment = () => {
   const handleAppointmentsCancel = () => {
     setAppointmentsModalOpen(false);
   };
+
   const showSearchModal = () => {
     setSearchModalOpen(true);
   };
@@ -662,6 +868,163 @@ const BookAppointment = () => {
 
   const handleSearchCancel = () => {
     setSearchModalOpen(false);
+  };
+
+  const handleOperationValuesSelect = (value) => {
+    if (value) {
+      const operation = vehicleOperations.find((item) => item.id === value);
+      const operationHours = operation ? operation.timeHours : 0;
+      setRemainingHours((prev) => prev - operationHours);
+    }
+  };
+
+  const handleOperationValuesDeSelect = (value) => {
+    if (value) {
+      const operation = vehicleOperations.find((item) => item.id === value);
+      const operationHours = operation ? operation.timeHours : 0;
+      setRemainingHours((prev) => prev + operationHours);
+    }
+  };
+
+  const searchByMobileNumber = (value) => {
+    setSearchBy("MOBILE_NUMBER");
+    if (
+      customerForm.getFieldError("customerMobile")?.length === 0 &&
+      value !== ""
+    ) {
+      dispatch(searchCustomersByMobileRegOrVinNumber(navigate, value));
+      dispatch(getCustomerHistory(navigate, value));
+    }
+  };
+
+  const searchByVinNumber = (value) => {
+    setSearchBy("VIN_NUMBER");
+    if (customerForm.getFieldError("vinNumber")?.length === 0 && value !== "") {
+      dispatch(
+        searchCustomersByMobileRegOrVinNumber(navigate, null, null, value)
+      );
+      dispatch(getCustomerHistory(navigate, null, null, value));
+    }
+  };
+
+  const searchByRegisterationNumber = (value) => {
+    setSearchBy("REG_NUMBER");
+    if (
+      customerForm.getFieldError("vehicleRegNo")?.length === 0 &&
+      value !== ""
+    ) {
+      dispatch(searchCustomersByMobileRegOrVinNumber(navigate, null, value));
+      dispatch(getCustomerHistory(navigate, null, value));
+    }
+  };
+
+  const handleSlotClick = (slot) => {
+    setSelectedTimeSlot(slot);
+  };
+
+  const fetchAvailableSlot = (date, code) => {
+    const fdate = moment(date).format("MMM,DD YYYY");
+    dispatch(getAvailableSlotsFetch(navigate, fdate, code));
+  };
+
+  const submitCustomerForm = async () => {
+    const requestData = {
+      ...customerFormValues,
+      date: moment(selectedDate).format("MMM,DD YYYY"),
+      location: selectedServiceCenter.code,
+      timeSlot: selectedTimeSlot.code,
+      vehicleModel: customerFormValues.vehicleModel.toString(),
+      vehicleModelYear: customerFormValues.vehicleModelYear.toString(),
+      serviceAdvisorId: customerFormValues.serviceAdvisor
+        ? customerFormValues.serviceAdvisor.toString()
+        : null,
+    };
+    if (!isEditing) {
+      await dispatch(createNewBooking(navigate, requestData));
+    } else {
+      requestData["isEditing"] = true;
+      requestData["id"] = selectedAppointmentToUpdate.id;
+
+      let operationsIdsToAdd = [];
+      let operationsIdsToDelete = [];
+
+      if (customerFormValues.vehicleOperationIds.length) {
+        customerFormValues.vehicleOperationIds.forEach((id) => {
+          if (!selectedAppointmentOperationIds.includes(id)) {
+            operationsIdsToAdd.push(id);
+          }
+        });
+      }
+
+      if (customerFormValues.vehicleOperationIds.length) {
+        selectedAppointmentOperationIds.forEach((id) => {
+          if (!customerFormValues.vehicleOperationIds.includes(id)) {
+            operationsIdsToDelete.push(id);
+          }
+        });
+      }
+      requestData["vehicleOperationIds"] = operationsIdsToAdd;
+      requestData["deleteVehicleOperationIds"] = operationsIdsToDelete;
+      await dispatch(updateBooking(navigate, requestData));
+    }
+  };
+
+  const handleStepNext = async () => {
+    if (currentBookingStep === 0) {
+      if (!selectedDate) {
+        message.error("Please select date!");
+        return;
+      }
+      if (!selectedTimeSlot) {
+        message.error("Please select Time Slot!");
+        return;
+      }
+      setCurrentBookingStep(currentBookingStep + 1);
+    } else if (currentBookingStep === 1) {
+      const validated = await isCustomFormValidated();
+      if (validated) {
+        const values = customerForm.getFieldsValue();
+        setCustomerFormValues((prevState) => ({
+          ...prevState,
+          ...values,
+        }));
+        setCurrentBookingStep(currentBookingStep + 1);
+      }
+    }
+  };
+  const handleStepPrev = () => {
+    setCurrentBookingStep(currentBookingStep - 1);
+  };
+
+  const isCustomFormValidated = React.useCallback(async () => {
+    try {
+      await customerForm.validateFields();
+      console.log("validated");
+      return true;
+    } catch (errors) {
+      console.log("Not validated: ", errors);
+      return false;
+    }
+  }, [customerForm]);
+
+  const resetBookingModalAndForm = () => {
+    setSelectedDate(null);
+    setSelectedTimeSlot(null);
+    setSelectedAppointmentToUpdate(null);
+    setSelectedVehicleModel(null);
+    setWhatsappChanged(false);
+    dispatch({
+      type: types.CUSTOMER_HISTORY_RESET,
+    });
+    dispatch({
+      type: types.GET_CUSTOMER_RESET,
+    });
+    if (bookingStatuses.length) {
+      setSelectedBookingStatus(bookingStatuses[0]);
+    }
+    setCurrentBookingStep(0);
+    customerForm.resetFields();
+    handleAppointmentBookingModalOk();
   };
   return (
     <>
@@ -815,7 +1178,9 @@ const BookAppointment = () => {
                       profileLoading ||
                       timeSlotsLoading ||
                       bookingTransactionsLoading ||
-                      staffHolidaysLoading,
+                      staffHolidaysLoading ||
+                      loadingMonthsDates ||
+                      serviceCenterStaffLoading,
                   }}
                   pagination={false}
                 />
@@ -842,29 +1207,44 @@ const BookAppointment = () => {
         vehicleModels={vehicleModels}
         serviceAdvisors={serviceAdvisors}
         createBookingLoading={createBookingLoading}
-        createBookingSuccess={createBookingSuccess}
         updateBookingLoading={updateBookingLoading}
-        updateBookingSuccess={updateBookingSuccess}
         form={customerForm}
         currentStep={currentBookingStep}
-        setCurrentStep={setCurrentBookingStep}
         formValues={customerFormValues}
-        setFormValues={setCustomerFormValues}
         isEditing={isEditing}
         selectedAppointment={selectedAppointmentToUpdate}
-        setSelectedAppointment={setSelectedAppointmentToUpdate}
         bookingStatusesLoading={bookingStatusesLoading}
         bookingStatuses={bookingStatuses}
         vehicleOperationsLoading={vehicleOperationsLoading}
         vehicleOperations={vehicleOperations}
-        vehicleOperationsByMillageLoading={vehicleOperationsByMillageLoading}
-        vehicleOperationsByMillage={vehicleOperationsByMillage}
-        selectedAppointmentOperationIds={selectedAppointmentOperationIds}
-        setSelectedAppointmentOperationIds={setSelectedAppointmentOperationIds}
-        serviceTechnicians={serviceTechnicians}
-        staffHolidays={staffHolidays}
-        bookingTransactions={bookingTransactions}
+        customerLoading={customerLoading}
+        customer={customer}
+        customerHistoryLoading={customerHistoryLoading}
+        customerHistory={customerHistory}
+        selectedVehicleModel={selectedVehicleModel}
+        setSelectedVehicleModel={setSelectedVehicleModel}
+        selectedBookingStatus={selectedBookingStatus}
+        setSelectedBookingStatus={setSelectedBookingStatus}
+        remainingHours={remainingHours}
+        whatsappChanged={whatsappChanged}
+        setWhatsappChanged={setWhatsappChanged}
+        kmReading={kmReading}
+        setkmReading={setkmReading}
+        customerFilledMobile={customerFilledMobile}
+        setCustomerFilledMobile={setCustomerFilledMobile}
+        handleOperationValuesSelect={handleOperationValuesSelect}
+        handleOperationValuesDeSelect={handleOperationValuesDeSelect}
+        searchByMobileNumber={searchByMobileNumber}
+        searchByVinNumber={searchByVinNumber}
+        searchByRegisterationNumber={searchByRegisterationNumber}
+        handleSlotClick={handleSlotClick}
+        fetchAvailableSlot={fetchAvailableSlot}
+        handleStepNext={handleStepNext}
+        handleStepPrev={handleStepPrev}
+        submitCustomerForm={submitCustomerForm}
+        resetBookingModalAndForm={resetBookingModalAndForm}
       />
+
       <AppointmentsModal
         open={appointmentsModalOpen}
         onOk={handleAppointmentsModalOk}

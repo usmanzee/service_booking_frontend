@@ -6,9 +6,11 @@ import {
   Checkbox,
   Col,
   DatePicker,
+  Empty,
   Form,
   Input,
   Layout,
+  message,
   Row,
   Select,
   theme,
@@ -23,6 +25,7 @@ import {
   customerOTPVerify,
   customerSendOTP,
   getAvailableSlotsFetch,
+  getBookingTransactionsByDateAndServiceCenter,
   getServiceCentersFetch,
   getServiceStaff,
   getSlotsFetch,
@@ -32,7 +35,11 @@ import {
   searchCustomersByMobileRegOrVinNumber,
 } from "../../redux/actions";
 import {
+  convertFloatToHoursMinutes,
+  getAvailableTechniciansByDate,
+  getBookedHoursByDate,
   getTechniciansTotalAvailableTime,
+  getTransactionsByDate,
   padTo2Digits,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
@@ -107,6 +114,7 @@ const UserBooking = () => {
   const [selectedServiceCenter, setSelectedServiceCenter] =
     React.useState(null);
   const [serviceTechnicians, setServiceTechnicians] = React.useState([]);
+  const [initialRemainingHours, setInitialRemainingHours] = React.useState(0);
   const [remainingHours, setRemainingHours] = React.useState(0);
   const [whatsappChanged, setWhatsappChanged] = React.useState(false);
   const [searchBy, setSearchBy] = React.useState("");
@@ -142,9 +150,16 @@ const UserBooking = () => {
     if (selectedDate && selectedServiceCenter) {
       const code = selectedServiceCenter.code;
       const fdate = dayjs(selectedDate).format("MMM,DD YYYY");
+      const fdate2 = dayjs(selectedDate).format("DD-MM-YYYY");
+      userForm.setFieldsValue({
+        slotCode: null,
+      });
+      dispatch(
+        getBookingTransactionsByDateAndServiceCenter(navigate, fdate2, code)
+      );
       dispatch(getAvailableSlotsFetch(navigate, fdate, code));
     }
-  }, [dispatch, navigate, selectedDate, selectedServiceCenter]);
+  }, [dispatch, navigate, selectedDate, selectedServiceCenter, userForm]);
 
   React.useEffect(() => {
     if (serviceCenterStaff.length) {
@@ -184,8 +199,10 @@ const UserBooking = () => {
       }
       const remainingHours = techniciansAvailableTime - dateBookedHours;
       setRemainingHours(remainingHours);
+      setInitialRemainingHours(remainingHours);
     } else {
       setRemainingHours(0);
+      setInitialRemainingHours(0);
     }
   }, [selectedDate, staffHolidays, serviceTechnicians, bookingTransactions]);
 
@@ -233,33 +250,6 @@ const UserBooking = () => {
     }
   }, [step, userForm, searchBy, customer, vehicleModels]);
 
-  React.useEffect(() => {
-    if (
-      selectedVehicleModel &&
-      kmReading !== "" &&
-      vehicleOperationsByMillage.length
-    ) {
-      const vehicleOperationIds = vehicleOperationsByMillage
-        .filter((item) => {
-          return (
-            item.vehicleModelType === selectedVehicleModel.type &&
-            kmReading >= item.fromKmMillage &&
-            kmReading <= item.toKmMillage
-          );
-        })
-        .map((item1) => {
-          return item1.operationId;
-        });
-      userForm.setFieldsValue({
-        vehicleOperationIds: vehicleOperationIds,
-      });
-    } else {
-      userForm.setFieldsValue({
-        vehicleOperationIds: [],
-      });
-    }
-  }, [userForm, selectedVehicleModel, kmReading, vehicleOperationsByMillage]);
-
   useEffect(() => {
     if (createBookingSuccess) {
       setStep(4);
@@ -291,8 +281,67 @@ const UserBooking = () => {
       vehicleModel: values.vehicleModelId.toString(),
       vehicleModelYear: values.vehicleModelYear.toString(),
     };
-    console.log(requestData);
+
+    const searchedVehicleOperations = vehicleOperationsByMillage.filter(
+      (item) => {
+        return (
+          item.vehicleModelType === selectedVehicleModel.type &&
+          requestData["KmReading"] >= item.fromKmMillage &&
+          requestData["KmReading"] <= item.toKmMillage
+        );
+      }
+    );
+    const searchedVehicleOperationIds = searchedVehicleOperations.map(
+      (item1) => {
+        return item1.operationId;
+      }
+    );
+    const searchedHours = searchedVehicleOperations.reduce(
+      (accumulator, operation) => {
+        return accumulator + Number(operation.operationHours);
+      },
+      0
+    );
+    const defaultId = 3;
+    let defaultHours = 0;
+    const defaultOperation = vehicleOperations.find(
+      (item) => item.id === defaultId
+    );
+    if (defaultOperation) {
+      defaultHours = defaultOperation.timeHours;
+    }
+    requestData["vehicleOperationIds"] = searchedVehicleOperationIds.length
+      ? searchedVehicleOperationIds
+      : [defaultId];
+    const selectedTimeHours = searchedHours ? searchedHours : defaultHours;
+    const dateTransactions = getTransactionsByDate(
+      bookingTransactions,
+      selectedDate
+    );
+    const availableTechnicians = getAvailableTechniciansByDate(
+      serviceTechnicians,
+      selectedDate,
+      staffHolidays
+    );
+    const techniciansAvailableTime = getTechniciansTotalAvailableTime(
+      availableTechnicians.length
+    );
+    const dateBookedHours = getBookedHoursByDate(dateTransactions);
+    const technicianRemainingHours = techniciansAvailableTime - dateBookedHours;
+    if (technicianRemainingHours < selectedTimeHours) {
+      message.error(
+        "Unfortunately, booking can not be done on this date, please change the date and try again."
+      );
+    }
     await dispatch(createNewBooking(navigate, requestData));
+    const fdate2 = dayjs(selectedDate).format("DD-MM-YYYY");
+    dispatch(
+      getBookingTransactionsByDateAndServiceCenter(
+        navigate,
+        fdate2,
+        selectedServiceCenter.code
+      )
+    );
   };
 
   const renderStepOne = () => {
@@ -781,38 +830,28 @@ const UserBooking = () => {
                       textAlign: "center",
                     }}
                   >
-                    <svg
-                      width="64"
-                      height="41"
-                      viewBox="0 0 64 41"
-                      xmlns="http://www.w3.org/2000/svg"
-                    >
-                      <g
-                        transform="translate(0 1)"
-                        fill="none"
-                        fill-rule="evenodd"
-                      >
-                        <ellipse
-                          fill="#f5f5f5"
-                          cx="32"
-                          cy="33"
-                          rx="32"
-                          ry="7"
-                        ></ellipse>
-                        <g fill-rule="nonzero" stroke="#d9d9d9">
-                          <path d="M55 12.76L44.854 1.258C44.367.474 43.656 0 42.907 0H21.093c-.749 0-1.46.474-1.947 1.257L9 12.761V22h46v-9.24z"></path>
-                          <path
-                            d="M41.613 15.931c0-1.605.994-2.93 2.227-2.931H55v18.137C55 33.26 53.68 35 52.05 35h-40.1C10.32 35 9 33.259 9 31.137V13h11.16c1.233 0 2.227 1.323 2.227 2.928v.022c0 1.605 1.005 2.901 2.237 2.901h14.752c1.232 0 2.237-1.308 2.237-2.913v-.007z"
-                            fill="#fafafa"
-                          ></path>
-                        </g>
-                      </g>
-                    </svg>
-                    <div class="ant-empty-description">
-                      {`No available slot available at ${
-                        selectedServiceCenter && selectedServiceCenter.name
-                      } on ${dayjs(selectedDate).format("MMM, DD YYYY")}.`}
-                    </div>
+                    <Empty
+                      description={
+                        <div class="ant-empty-description">
+                          <span>{`No slot available at `}</span>
+                          <span
+                            style={{ color: colorPrimary, fontWeight: "600" }}
+                          >
+                            {selectedServiceCenter &&
+                              selectedServiceCenter.name}
+                          </span>
+                          <span>{` on `}</span>
+                          <span
+                            style={{ color: colorPrimary, fontWeight: "600" }}
+                          >
+                            {dayjs(selectedDate).format("MMM, DD YYYY")}.
+                          </span>
+                          {/* {`No available slot available at ${
+                            selectedServiceCenter && selectedServiceCenter.name
+                          } on ${dayjs(selectedDate).format("MMM, DD YYYY")}.`} */}
+                        </div>
+                      }
+                    />
                   </div>
                 }
               >
@@ -840,7 +879,7 @@ const UserBooking = () => {
             </Form.Item>
           </Col>
         </Row>
-        <Row>
+        {/* <Row style={{ display: "" }}>
           <Col span={24}>
             <Form.Item
               name="vehicleOperationIds"
@@ -883,6 +922,7 @@ const UserBooking = () => {
               ]}
             >
               <Select
+                disabled
                 size="large"
                 mode="multiple"
                 placeholder="Select Vehicle Service Operations"
@@ -913,7 +953,7 @@ const UserBooking = () => {
                       >
                         <Text>{operation.name}</Text>
                         <Text type="secondary" italic>
-                          {`${operation.timeHours} Hours`}
+                          {`${convertFloatToHoursMinutes(operation.timeHours)}`}
                         </Text>
                       </div>
                     </Select.Option>
@@ -922,7 +962,7 @@ const UserBooking = () => {
               </Select>
             </Form.Item>
           </Col>
-        </Row>
+        </Row> */}
         <Row className="terms-row">
           <Col span={24}>
             <Text>

@@ -16,7 +16,7 @@ import {
   padTo2Digits,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
-import { DatabaseOutlined } from "@ant-design/icons";
+import { CalendarOutlined, DatabaseOutlined } from "@ant-design/icons";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import moment from "moment";
@@ -24,6 +24,7 @@ import { getBookingTransactionsByMonth } from "../../redux/BookingTransactionAct
 import {
   getBookingStatusesFetch,
   getServiceCentersFetch,
+  getServiceCentersNextAvailableDateFetch,
 } from "../../redux/actions";
 
 const { Title, Text } = Typography;
@@ -42,12 +43,17 @@ const Dashboard = () => {
     (state) => state.serviceCenters
   );
 
+  const { loading: nextAvailableDatesLoading, list: nextAvailableDates } =
+    useSelector((state) => state.serviceCentersNextAvailableDates);
   const { byMonth: byMonthBookings } = useSelector(
     (state) => state.bookingTransactions
   );
 
   const { loading: bookingTransactionsLoading, list: bookingTransactions } =
     byMonthBookings;
+
+  const { loading: bookingStatusesLoading, list: bookingStatuses } =
+    useSelector((state) => state.bookingStatuses);
 
   const [filterBookingTransactions, setFilterBookingTransactions] =
     React.useState([]);
@@ -58,13 +64,14 @@ const Dashboard = () => {
   const [selectedServiceCenter, setSelectedServiceCenter] =
     React.useState(null);
 
-  const { loading: bookingStatusesLoading, list: bookingStatuses } =
-    useSelector((state) => state.bookingStatuses);
+  const [availableDatesColumns, setAvailableDatesColumns] = React.useState([]);
+  const [availableDatesData, setAvailableDatesData] = React.useState([]);
 
   React.useEffect(() => {
     dispatch(getBookingStatusesFetch(navigate));
     dispatch(getServiceCentersFetch(navigate));
-  }, []);
+    dispatch(getServiceCentersNextAvailableDateFetch(navigate));
+  }, [dispatch, navigate]);
 
   React.useEffect(() => {
     if (selectedMonth && selectedYear) {
@@ -99,6 +106,52 @@ const Dashboard = () => {
       setFilterBookingTransactions(bookingTransactions);
     }
   }, [bookingTransactions, selectedServiceCenter]);
+
+  React.useEffect(() => {
+    if (serviceCenters.length && nextAvailableDates.length) {
+      const td = serviceCenters.map((serviceCenter) => {
+        const nextDate = nextAvailableDates.find(
+          (item) => item.serviceCenterCode === serviceCenter.code
+        );
+        if (nextDate) {
+        }
+        return {
+          [serviceCenter.code]: nextDate ? nextDate.nextAvailableDate : "N/A",
+        };
+      });
+
+      let dataObject = {};
+      for (const serviceCenter of serviceCenters) {
+        const nextDateObj = nextAvailableDates.find(
+          (item) => item.serviceCenterCode === serviceCenter.code
+        );
+        dataObject[serviceCenter.code] = nextDateObj
+          ? nextDateObj.nextAvailableDate
+          : "N/A";
+      }
+      setAvailableDatesData([dataObject]);
+    }
+  }, [serviceCenters, nextAvailableDates]);
+  React.useEffect(() => {
+    if (serviceCenters.length && nextAvailableDates.length) {
+      const newColumns = serviceCenters.map((serviceCenter) => {
+        return {
+          title: serviceCenter.name,
+          dataIndex: serviceCenter.code,
+          key: serviceCenter.code,
+        };
+      });
+      setAvailableDatesColumns(newColumns);
+    }
+  }, [serviceCenters, nextAvailableDates]);
+
+  // const availableDatesColumns = [
+  //   {
+  //     title: "Booking Date",
+  //     dataIndex: "serviceCenterCode",
+  //     key: "serviceCenterCode",
+  //   },
+  // ];
 
   const columns = [
     {
@@ -225,67 +278,84 @@ const Dashboard = () => {
           )}
         </Col>
       </Row>
-      <Row>
+
+      <Row style={{ marginTop: "8px" }}>
         <Col span={24}>
-          <Row gutter={8}>
-            {bookingTransactionsLoading || bookingStatusesLoading ? (
-              [1, 2, 3, 4, 5, 6].map(() => {
-                return <Col span={4}>{cardLoader()}</Col>;
-              })
-            ) : (
-              <>
-                <Col span={4}>
-                  <Card
-                    title={
-                      <>
-                        {/* <DatabaseOutlined
-                          style={{ color: token.colorPrimary }}
-                        /> */}
-                        <Text
-                          strong
-                          style={{
-                            // marginLeft: "5px",
-                            fontSize: 16,
-                          }}
-                        >
-                          Total Bookings
-                        </Text>
-                      </>
-                    }
-                    bordered={false}
-                  >
-                    <div>
-                      <Title
-                        level={3}
-                        style={{
-                          marginTop: "0px",
-                          marginBottom: "2px",
-                          color: token.colorPrimary,
-                        }}
-                      >
-                        {filterBookingTransactions.length}
-                      </Title>
-                      <Text type="secondary">Total Bookings</Text>
-                    </div>
-                  </Card>
-                </Col>
-                {bookingStatuses.map((item) => {
-                  const bookings = filterBookingTransactions.filter(
-                    (transaction) => transaction.statusId === item.id
-                  );
-                  return (
-                    item.id !== 4 && (
+          <Card
+            title={
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "row",
+                  alignItems: "center",
+                }}
+              >
+                <CalendarOutlined style={{ fontSize: "20px" }} />
+                <Title
+                  level={5}
+                  style={{ marginTop: "8px", marginLeft: "4px" }}
+                >{`Earliest Available Booking Date`}</Title>
+              </div>
+            }
+            bordered={false}
+          >
+            <Table
+              bordered
+              rowKey="id"
+              size="middle"
+              columns={availableDatesColumns}
+              dataSource={availableDatesData}
+              loading={nextAvailableDatesLoading}
+              pagination={false}
+            />
+          </Card>
+        </Col>
+      </Row>
+      <Row style={{ marginTop: "8px" }}>
+        <Col span={24}>
+          <Card
+            bodyStyle={
+              {
+                // padding: "10px",
+                // backgroundColor: token.colorBgLayout,
+              }
+            }
+            title={
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "row",
+                  alignItems: "center",
+                }}
+              >
+                <DatabaseOutlined style={{ fontSize: "20px" }} />
+                <Title
+                  level={5}
+                  style={{ marginTop: "8px", marginLeft: "4px" }}
+                >{`Total Bookings (${filterBookingTransactions.length})`}</Title>
+              </div>
+            }
+            bordered={false}
+          >
+            <Row gutter={8}>
+              {bookingTransactionsLoading || bookingStatusesLoading ? (
+                [1, 2, 3, 4, 5, 6].map(() => {
+                  return <Col span={4}>{cardLoader()}</Col>;
+                })
+              ) : (
+                <>
+                  {bookingStatuses.map((item) => {
+                    const bookings = filterBookingTransactions.filter(
+                      (transaction) => transaction.statusId === item.id
+                    );
+                    return (
                       <Col span={4}>
                         <Card
                           title={
                             <>
-                              {/* <ClockCircleOutlined
-                                style={{ color: token.colorWarningText }}
-                              /> */}
                               <Text
                                 strong
                                 style={{
-                                  // marginLeft: "5px",
                                   fontSize: 14,
                                 }}
                               >
@@ -305,25 +375,34 @@ const Dashboard = () => {
                           >
                             {bookings.length}
                           </Title>
-
                           <Text type="secondary">{item.name}</Text>
                         </Card>
                       </Col>
-                    )
-                  );
-                })}
-              </>
-            )}
-          </Row>
+                    );
+                  })}
+                </>
+              )}
+            </Row>
+          </Card>
         </Col>
       </Row>
       <Row style={{ marginTop: "8px" }}>
         <Col span={24}>
           <Card
             title={
-              <>
-                <DatabaseOutlined /> <Text>Bookings</Text>{" "}
-              </>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "row",
+                  alignItems: "center",
+                }}
+              >
+                <DatabaseOutlined style={{ fontSize: "20px" }} />
+                <Title
+                  level={5}
+                  style={{ marginTop: "8px", marginLeft: "4px" }}
+                >{`Bookings List`}</Title>
+              </div>
             }
             bordered={false}
           >
