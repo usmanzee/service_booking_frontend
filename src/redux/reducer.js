@@ -912,6 +912,34 @@ const serviceCentersNextAvailableDatesReducer = (
   }
 };
 
+const customersByRegNumberReducer = (
+  state = initialState.customersByRegNumber,
+  action
+) => {
+  switch (action.type) {
+    case types.CUSTOMERS_BY_REG_NUMBER_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.CUSTOMERS_BY_REG_NUMBER_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+      };
+    case types.CUSTOMERS_BY_REG_NUMBER_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    case types.CUSTOMERS_BY_REG_NUMBER_RESET:
+      return initialState.customersByRegNumber;
+    default:
+      return state;
+  }
+};
+
 const rootReducer = combineReducers({
   auth: authReducer,
   login: loginReducer,
@@ -936,6 +964,7 @@ const rootReducer = combineReducers({
   customerOTP: customerSendOTPReducer,
   searchAppointments: searchAppointmentsReducer,
   serviceCentersNextAvailableDates: serviceCentersNextAvailableDatesReducer,
+  customersByRegNumber: customersByRegNumberReducer,
 });
 
 export default rootReducer;

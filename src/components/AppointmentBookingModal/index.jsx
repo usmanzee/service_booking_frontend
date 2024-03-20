@@ -21,6 +21,8 @@ import {
   Skeleton,
   Tag,
   Table,
+  AutoComplete,
+  Space,
 } from "antd";
 import moment from "moment/moment";
 import {
@@ -88,6 +90,10 @@ export const AppointmentBookingModal = (props) => {
     vehicleOperationsLoading,
     vehicleOperations,
     customerLoading,
+    customer,
+    customersByRegNumberLoading,
+    customersByRegNumber,
+    filteredCustomersByRegNumber,
     customerHistoryLoading,
     customerHistory,
     selectedVehicleModel,
@@ -106,11 +112,13 @@ export const AppointmentBookingModal = (props) => {
     searchByMobileNumber,
     searchByVinNumber,
     searchByRegisterationNumber,
+    searchCustomersByRegNumber,
     handleStepNext,
     handleStepPrev,
     submitCustomerForm,
     handleSlotClick,
     fetchAvailableSlot,
+    onVehicleRegNumberTagClick,
     resetBookingModalAndForm,
   } = props;
 
@@ -570,7 +578,36 @@ export const AppointmentBookingModal = (props) => {
               <Row>
                 <Col span={24}>
                   <Form.Item
-                    label="Vehicle Registeration Number"
+                    // label="Vehicle Registeration Number"
+                    label={
+                      <div style={{ display: "flex", flexDirection: "row" }}>
+                        <Text>Vehicle Registeration Number</Text>
+                        <div style={{ marginLeft: "8px" }}>
+                          {customersByRegNumberLoading
+                            ? [1, 2, 3].map(() => (
+                                <Skeleton.Button
+                                  active={true}
+                                  size="small"
+                                  style={{ marginLeft: "4px" }}
+                                />
+                              ))
+                            : filteredCustomersByRegNumber.map((item) => {
+                                return (
+                                  item.vehicleRegNo && (
+                                    <Tag
+                                      style={{ cursor: "pointer" }}
+                                      onClick={() =>
+                                        onVehicleRegNumberTagClick(item)
+                                      }
+                                    >
+                                      {item.vehicleRegNo}
+                                    </Tag>
+                                  )
+                                );
+                              })}
+                        </div>
+                      </div>
+                    }
                     name="vehicleRegNo"
                     type="text"
                     rules={[
@@ -579,16 +616,17 @@ export const AppointmentBookingModal = (props) => {
                         message: "Please input Vehicle Registeration Number!",
                       },
                     ]}
-                    extra="Enter registeration number and press enter KEY to auto-fill the details"
+                    extra="Enter registeration number and press enter KEY to
+                    auto-fill the details"
                   >
                     <Input.Search
                       placeholder="Vehicle Registeration Number"
-                      disabled={customerLoading}
+                      disabled={customerLoading || customersByRegNumberLoading}
                       onPressEnter={(e) => {
-                        searchByRegisterationNumber(e.target.value);
+                        searchCustomersByRegNumber(e.target.value);
                       }}
                       onSearch={(value) => {
-                        searchByRegisterationNumber(value);
+                        searchCustomersByRegNumber(value);
                       }}
                     />
                   </Form.Item>

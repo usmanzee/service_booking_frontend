@@ -53,6 +53,7 @@ import {
   updateBooking,
   searchCustomersByMobileRegOrVinNumber,
   getCustomerHistory,
+  getCustomersByRegNumber,
 } from "../../redux/actions";
 import { useNavigate } from "react-router-dom";
 import types from "../../redux/types";
@@ -115,6 +116,8 @@ const BookAppointment = () => {
   const { loading: customerLoading, data: customer } = useSelector(
     (state) => state.customerDetail
   );
+  const { loading: customersByRegNumberLoading, list: customersByRegNumber } =
+    useSelector((state) => state.customersByRegNumber);
 
   const { loading: customerHistoryLoading, list: customerHistory } =
     useSelector((state) => state.customerHistory);
@@ -180,6 +183,8 @@ const BookAppointment = () => {
   const [whatsappChanged, setWhatsappChanged] = React.useState(false);
   const [kmReading, setkmReading] = React.useState("");
   const [customerFilledMobile, setCustomerFilledMobile] = React.useState("");
+  const [filteredCustomersByRegNumber, setFilteredCustomersByRegNumber] =
+    React.useState([]);
 
   React.useEffect(() => {
     dispatch(getSlotsFetch(navigate));
@@ -296,8 +301,8 @@ const BookAppointment = () => {
       var operationMinHours = Math.min(
         ...vehicleOperations.map((item) => item.timeHours)
       );
-      const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
-      // const allDatesInMonth = getDaysInWeek(new Date());
+      // const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
+      const allDatesInMonth = getDaysInWeek(new Date());
       const formatedDatesInMonth = allDatesInMonth.map((date) => {
         const dateKey = `${padTo2Digits(date.getFullYear())}-${padTo2Digits(
           date.getMonth() + 1
@@ -808,6 +813,20 @@ const BookAppointment = () => {
     initialDateRemainingHours,
   ]);
 
+  React.useEffect(() => {
+    if (customersByRegNumber.length) {
+      const result = Object.values(
+        customersByRegNumber.reduce(
+          (acc, obj) => ({ ...acc, [obj.vehicleRegNo]: obj }),
+          {}
+        )
+      );
+      setFilteredCustomersByRegNumber(result);
+    } else {
+      setFilteredCustomersByRegNumber([]);
+    }
+  }, [customersByRegNumber]);
+
   /**
    * BOOKING FORM USE_EFFECTS END
    */
@@ -917,6 +936,16 @@ const BookAppointment = () => {
       dispatch(getCustomerHistory(navigate, null, value));
     }
   };
+  const searchCustomersByRegNumber = (value) => {
+    setSearchBy("REG_NUMBER");
+    if (
+      customerForm.getFieldError("vehicleRegNo")?.length === 0 &&
+      value !== ""
+    ) {
+      dispatch(getCustomersByRegNumber(navigate, value));
+      // dispatch(getCustomerHistory(navigate, null, value));
+    }
+  };
 
   const handleSlotClick = (slot) => {
     setSelectedTimeSlot(slot);
@@ -925,6 +954,13 @@ const BookAppointment = () => {
   const fetchAvailableSlot = (date, code) => {
     const fdate = moment(date).format("MMM,DD YYYY");
     dispatch(getAvailableSlotsFetch(navigate, fdate, code));
+  };
+
+  const onVehicleRegNumberTagClick = (customerDetails) => {
+    dispatch({
+      type: types.GET_CUSTOMER_DATA,
+      payload: customerDetails,
+    });
   };
 
   const submitCustomerForm = async () => {
@@ -1013,11 +1049,15 @@ const BookAppointment = () => {
     setSelectedAppointmentToUpdate(null);
     setSelectedVehicleModel(null);
     setWhatsappChanged(false);
+    setFilteredCustomersByRegNumber([]);
     dispatch({
       type: types.CUSTOMER_HISTORY_RESET,
     });
     dispatch({
       type: types.GET_CUSTOMER_RESET,
+    });
+    dispatch({
+      type: types.CUSTOMERS_BY_REG_NUMBER_RESET,
     });
     if (bookingStatuses.length) {
       setSelectedBookingStatus(bookingStatuses[0]);
@@ -1219,6 +1259,9 @@ const BookAppointment = () => {
         vehicleOperations={vehicleOperations}
         customerLoading={customerLoading}
         customer={customer}
+        customersByRegNumberLoading={customersByRegNumberLoading}
+        customersByRegNumber={customersByRegNumber}
+        filteredCustomersByRegNumber={filteredCustomersByRegNumber}
         customerHistoryLoading={customerHistoryLoading}
         customerHistory={customerHistory}
         selectedVehicleModel={selectedVehicleModel}
@@ -1237,8 +1280,10 @@ const BookAppointment = () => {
         searchByMobileNumber={searchByMobileNumber}
         searchByVinNumber={searchByVinNumber}
         searchByRegisterationNumber={searchByRegisterationNumber}
+        searchCustomersByRegNumber={searchCustomersByRegNumber}
         handleSlotClick={handleSlotClick}
         fetchAvailableSlot={fetchAvailableSlot}
+        onVehicleRegNumberTagClick={onVehicleRegNumberTagClick}
         handleStepNext={handleStepNext}
         handleStepPrev={handleStepPrev}
         submitCustomerForm={submitCustomerForm}
