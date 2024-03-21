@@ -12,7 +12,6 @@ import {
   Row,
   Select,
   Steps,
-  message,
   theme,
   Typography,
   List,
@@ -20,29 +19,20 @@ import {
   Input,
   Descriptions,
   Skeleton,
-  AutoComplete,
   Tag,
   Table,
+  AutoComplete,
+  Space,
 } from "antd";
 import moment from "moment/moment";
 import {
   UAEFormatNumber,
-  getTechniciansTotalAvailableTime,
+  convertFloatToHoursMinutes,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
-import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
-import {
-  createNewBooking,
-  getAvailableSlotsFetch,
-  getCustomerHistory,
-  searchCustomersByMobileRegOrVinNumber,
-  updateBooking,
-} from "../../redux/actions";
 import ReactDatePicker, { CalendarContainer } from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { ArrowRightOutlined } from "@ant-design/icons";
-import types from "../../redux/types";
 dayjs.extend(dayLocaleData);
 
 const { Text } = Typography;
@@ -59,11 +49,10 @@ const steps = [
   },
 ];
 
-const MyContainer = ({ className, children }) => {
+const DatePickerContainer = ({ className, children }) => {
   return (
     <div style={{ width: "100%" }}>
       <CalendarContainer className={className}>
-        {/* <div style={{ background: "#f0f0f0" }}>What is your favorite day?</div> */}
         <div style={{ position: "relative", width: "100%" }}>{children}</div>
       </CalendarContainer>
     </div>
@@ -72,8 +61,6 @@ const MyContainer = ({ className, children }) => {
 
 export const AppointmentBookingModal = (props) => {
   const { token } = theme.useToken();
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
 
   const {
     open,
@@ -92,344 +79,48 @@ export const AppointmentBookingModal = (props) => {
     vehicleModelsLoading,
     vehicleModels,
     createBookingLoading,
-    createBookingSuccess,
     updateBookingLoading,
-    updateBookingSuccess,
     form,
     currentStep,
-    setCurrentStep,
     formValues,
-    setFormValues,
     isEditing,
     selectedAppointment,
-    setSelectedAppointment,
     bookingStatusesLoading,
     bookingStatuses,
     vehicleOperationsLoading,
     vehicleOperations,
-    vehicleOperationsByMillageLoading,
-    vehicleOperationsByMillage,
-    selectedAppointmentOperationIds,
-    setSelectedAppointmentOperationIds,
-    serviceTechnicians,
-    staffHolidays,
-    bookingTransactions,
-  } = props;
-
-  const { loading: customerLoading, data: customer } = useSelector(
-    (state) => state.customerDetail
-  );
-
-  const { loading: customerHistoryLoading, list: customerHistory } =
-    useSelector((state) => state.customerHistory);
-
-  const [selectedVehicleModel, setSelectedVehicleModel] = React.useState(null);
-  const [selectedBookingStatus, setSelectedBookingStatus] =
-    React.useState(null);
-  // const [customerOptions, setCustomerOptions] = React.useState([]);
-  const [selectedCustomer, setSelectedCustomer] = React.useState(null);
-  const [remainingHours, setRemainingHours] = React.useState(0);
-  const [selectedHours, setSelectedHours] = React.useState(0);
-  const [searchBy, setSearchBy] = React.useState("");
-  const [whatsappChanged, setWhatsappChanged] = React.useState(false);
-  const [kmReading, setkmReading] = React.useState("");
-  const [customerFilledMobile, setCustomerFilledMobile] = React.useState("");
-
-  React.useEffect(() => {
-    if (bookingStatuses.length) {
-      setSelectedBookingStatus(bookingStatuses[0]);
-    }
-  }, [bookingStatuses]);
-
-  React.useEffect(() => {
-    if (createBookingSuccess) {
-      setSelectedDate(null);
-      setSelectedSlot(null);
-      setSelectedAppointment(null);
-      setSelectedVehicleModel(null);
-      setWhatsappChanged(false);
-      dispatch({
-        type: types.CUSTOMER_HISTORY_RESET,
-      });
-      if (bookingStatuses.length) {
-        setSelectedBookingStatus(bookingStatuses[0]);
-      }
-      setCurrentStep(0);
-      form.resetFields();
-      onOk();
-    }
-  }, [createBookingSuccess]);
-
-  React.useEffect(() => {
-    if (customer) {
-      const vehicleModelCode = customer.vehicleModelCode
-        ? Number(customer.vehicleModelCode)
-        : "";
-      const model = vehicleModels.find((item) => item.id === vehicleModelCode);
-      setSelectedVehicleModel(model);
-      setkmReading(customer.kmReading);
-
-      form.setFieldsValue({
-        customerName: customer.customerName,
-        ...(searchBy === "MOBILE_NUMBER" && {
-          vehicleRegNo: customer.vehicleRegNo,
-          vinNumber: customer.vinNumber,
-        }),
-        ...(searchBy === "REG_NUMBER" && {
-          customerMobile: customer.customerMobile,
-          vinNumber: customer.vinNumber,
-        }),
-        ...(searchBy === "VIN_NUMBER" && {
-          customerMobile: customer.customerMobile,
-          vehicleRegNo: customer.vehicleRegNo,
-        }),
-        customerEmail: customer.customerEmail,
-        customerWhatsappNumber: customer.customerWhatsappNumber
-          ? customer.customerWhatsappNumber
-          : customer.customerMobile
-          ? customer.customerMobile
-          : customerFilledMobile,
-        vehicleModel: vehicleModelCode,
-        vehicleModelYear: customer.vehicleModelYear,
-        KmReading: customer.kmReading,
-        vinNumber: customer.vinNumber,
-      });
-    }
-  }, [form, searchBy, customer, vehicleModels]);
-
-  React.useEffect(() => {
-    if (!isEditing) {
-      if (
-        selectedVehicleModel &&
-        kmReading !== "" &&
-        vehicleOperationsByMillage.length
-      ) {
-        const vehicleOperationIds = vehicleOperationsByMillage
-          .filter((item) => {
-            return (
-              item.vehicleModelType === selectedVehicleModel.type &&
-              kmReading >= item.fromKmMillage &&
-              kmReading <= item.toKmMillage
-            );
-          })
-          .map((item1) => {
-            return item1.operationId;
-          });
-        form.setFieldsValue({
-          vehicleOperationIds: vehicleOperationIds,
-        });
-      } else {
-        form.setFieldsValue({
-          vehicleOperationIds: [],
-        });
-      }
-    }
-  }, [
-    form,
-    isEditing,
+    customerLoading,
+    customer,
+    customersByRegNumberLoading,
+    customersByRegNumber,
+    filteredCustomersByRegNumber,
+    customerHistoryLoading,
+    customerHistory,
     selectedVehicleModel,
+    setSelectedVehicleModel,
+    selectedBookingStatus,
+    setSelectedBookingStatus,
+    remainingHours,
+    whatsappChanged,
+    setWhatsappChanged,
     kmReading,
-    vehicleOperationsByMillage,
-  ]);
-
-  React.useEffect(() => {
-    if (selectedDate && serviceTechnicians.length) {
-      const availableTechnicians = serviceTechnicians.filter((technician) => {
-        return !staffHolidays.find(
-          (holiday) =>
-            holiday.userId === technician.userId &&
-            holiday.date === selectedDate
-        );
-      });
-      const techniciansAvailableTime = getTechniciansTotalAvailableTime(
-        availableTechnicians.length
-      );
-      const transactions = bookingTransactions.filter(
-        (bookingTransaction) => bookingTransaction.bookingDate === selectedDate
-      );
-      let dateBookedHours = 0;
-      for (var transaction of transactions) {
-        let transactionDoneTime = 0;
-        const transactionOperations = transaction.vehicleOperations;
-        transactionDoneTime = transactionOperations.reduce(
-          (accumulator, operationItem) => {
-            return (accumulator += operationItem.timeHours);
-          },
-          0
-        );
-        dateBookedHours += transactionDoneTime;
-      }
-      const remainingHours = techniciansAvailableTime - dateBookedHours;
-      setRemainingHours(remainingHours);
-    }
-  }, [selectedDate, staffHolidays, serviceTechnicians, bookingTransactions]);
-
-  React.useEffect(() => {
-    setSelectedHours(0);
-
-    if (
-      selectedAppointment &&
-      selectedAppointment.vehicleOperations &&
-      selectedAppointment.vehicleOperations.length
-    ) {
-      const selectedHours = selectedAppointment.vehicleOperations.reduce(
-        (accumulator, item) => {
-          return (accumulator += item.timeHours);
-        },
-        0
-      );
-      setSelectedHours(selectedHours);
-    }
-  }, [selectedAppointment]);
-
-  const handleOperationValuesSelect = (value) => {
-    if (value) {
-      const operation = vehicleOperations.find((item) => item.id === value);
-      const operationHours = operation ? operation.timeHours : 0;
-      setRemainingHours((prev) => prev - operationHours);
-      if (selectedAppointment) {
-        setSelectedHours((prev) => prev + operationHours);
-      }
-    }
-  };
-
-  const handleOperationValuesDeSelect = (value) => {
-    if (value) {
-      const operation = vehicleOperations.find((item) => item.id === value);
-      const operationHours = operation ? operation.timeHours : 0;
-      setRemainingHours((prev) => prev + operationHours);
-      if (selectedAppointment) {
-        setSelectedHours((prev) => prev - operationHours);
-      }
-    }
-  };
-
-  const next = async () => {
-    if (currentStep === 0) {
-      if (!selectedDate) {
-        message.error("Please select date!");
-        return;
-      }
-      if (!selectedSlot) {
-        message.error("Please select Time Slot!");
-        return;
-      }
-      setCurrentStep(currentStep + 1);
-    } else if (currentStep === 1) {
-      const validated = await isCustomFormValidated();
-      if (validated) {
-        const values = form.getFieldsValue();
-        console.log(values);
-        setFormValues((prevState) => ({
-          ...prevState,
-          ...values,
-        }));
-        setCurrentStep(currentStep + 1);
-      }
-    }
-  };
-  const prev = () => {
-    setCurrentStep(currentStep - 1);
-  };
-
-  const submitForm = async () => {
-    const requestData = {
-      ...formValues,
-      date: moment(selectedDate).format("MMM,DD YYYY"),
-      location: selectedServiceCenter.code,
-      timeSlot: selectedSlot.code,
-      vehicleModel: formValues.vehicleModel.toString(),
-      vehicleModelYear: formValues.vehicleModelYear.toString(),
-      serviceAdvisorId: formValues.serviceAdvisor
-        ? formValues.serviceAdvisor.toString()
-        : null,
-    };
-    if (!isEditing) {
-      if (selectedCustomer) {
-        requestData["customerId"] = selectedCustomer.id;
-      }
-      await dispatch(createNewBooking(navigate, requestData));
-    } else {
-      requestData["isEditing"] = true;
-      requestData["id"] = selectedAppointment.id;
-
-      let operationsIdsToAdd = [];
-      let operationsIdsToDelete = [];
-
-      if (formValues.vehicleOperationIds.length) {
-        formValues.vehicleOperationIds.forEach((id) => {
-          if (!selectedAppointmentOperationIds.includes(id)) {
-            operationsIdsToAdd.push(id);
-          }
-        });
-      }
-
-      if (formValues.vehicleOperationIds.length) {
-        selectedAppointmentOperationIds.forEach((id) => {
-          if (!formValues.vehicleOperationIds.includes(id)) {
-            operationsIdsToDelete.push(id);
-          }
-        });
-      }
-      requestData["vehicleOperationIds"] = operationsIdsToAdd;
-      requestData["deleteVehicleOperationIds"] = operationsIdsToDelete;
-      await dispatch(updateBooking(navigate, requestData));
-    }
-  };
-
-  const items = steps.map((item) => ({
-    key: item.title,
-    title: item.title,
-  }));
-  const contentStyle = {};
-
-  const isCustomFormValidated = React.useCallback(async () => {
-    try {
-      await form.validateFields();
-      console.log("validated");
-      // Validation is successful
-      return true;
-    } catch (errors) {
-      // Errors in the fields
-      console.log("Not validated: ", errors);
-      return false;
-    }
-  }, [form]);
-
-  const handleSlotClick = (slot) => {
-    setSelectedSlot(slot);
-  };
-
-  const fetchAvailableSlot = (date, code) => {
-    const fdate = moment(date).format("MMM,DD YYYY");
-    dispatch(getAvailableSlotsFetch(navigate, fdate, code));
-  };
-
-  const searchByMobileNumber = (value) => {
-    setSearchBy("MOBILE_NUMBER");
-    if (form.getFieldError("customerMobile")?.length === 0 && value !== "") {
-      dispatch(searchCustomersByMobileRegOrVinNumber(navigate, value));
-      dispatch(getCustomerHistory(navigate, value));
-    }
-  };
-
-  const searchByVinNumber = (value) => {
-    setSearchBy("VIN_NUMBER");
-    if (form.getFieldError("vinNumber")?.length === 0 && value !== "") {
-      dispatch(
-        searchCustomersByMobileRegOrVinNumber(navigate, null, null, value)
-      );
-      dispatch(getCustomerHistory(navigate, null, null, value));
-    }
-  };
-
-  const searchByRegisterationNumber = (value) => {
-    setSearchBy("REG_NUMBER");
-    if (form.getFieldError("vehicleRegNo")?.length === 0 && value !== "") {
-      dispatch(searchCustomersByMobileRegOrVinNumber(navigate, null, value));
-      dispatch(getCustomerHistory(navigate, null, value));
-    }
-  };
+    setkmReading,
+    customerFilledMobile,
+    setCustomerFilledMobile,
+    handleOperationValuesSelect,
+    handleOperationValuesDeSelect,
+    searchByMobileNumber,
+    searchByVinNumber,
+    searchByRegisterationNumber,
+    searchCustomersByRegNumber,
+    handleStepNext,
+    handleStepPrev,
+    submitCustomerForm,
+    handleSlotClick,
+    fetchAvailableSlot,
+    onVehicleRegNumberTagClick,
+    resetBookingModalAndForm,
+  } = props;
 
   const columns = [
     {
@@ -578,7 +269,7 @@ export const AppointmentBookingModal = (props) => {
                 inline
                 minDate={moment().toDate()}
                 // disabled={true}
-                calendarContainer={MyContainer}
+                calendarContainer={DatePickerContainer}
                 dateFormat="YYYY-MM-DD"
                 onChange={(date) => {
                   const formatDate = moment(date).format("YYYY-MM-DD");
@@ -664,9 +355,6 @@ export const AppointmentBookingModal = (props) => {
         <Row style={{ marginTop: "16px" }} justify="center">
           <Col span={12} offset={6}>
             <Descriptions>
-              {/* <Descriptions.Item label="Service Center">
-                Service center 1
-              </Descriptions.Item> */}
               <Descriptions.Item label="Date">
                 <b> {moment(selectedDate).format("MMM,DD YYYY")}</b>
               </Descriptions.Item>
@@ -688,12 +376,11 @@ export const AppointmentBookingModal = (props) => {
                 columns={columns}
                 dataSource={customerHistory}
                 pagination={false}
-                loading={bookingStatusesLoading || updateBookingLoading}
+                loading={customerHistoryLoading}
               />
             </Col>
           </Row>
         )}
-
         <Form
           form={form}
           layout="vertical"
@@ -891,7 +578,36 @@ export const AppointmentBookingModal = (props) => {
               <Row>
                 <Col span={24}>
                   <Form.Item
-                    label="Vehicle Registeration Number"
+                    // label="Vehicle Registeration Number"
+                    label={
+                      <div style={{ display: "flex", flexDirection: "row" }}>
+                        <Text>Vehicle Registeration Number</Text>
+                        <div style={{ marginLeft: "8px" }}>
+                          {customersByRegNumberLoading
+                            ? [1, 2, 3].map(() => (
+                                <Skeleton.Button
+                                  active={true}
+                                  size="small"
+                                  style={{ marginLeft: "4px" }}
+                                />
+                              ))
+                            : filteredCustomersByRegNumber.map((item) => {
+                                return (
+                                  item.vehicleRegNo && (
+                                    <Tag
+                                      style={{ cursor: "pointer" }}
+                                      onClick={() =>
+                                        onVehicleRegNumberTagClick(item)
+                                      }
+                                    >
+                                      {item.vehicleRegNo}
+                                    </Tag>
+                                  )
+                                );
+                              })}
+                        </div>
+                      </div>
+                    }
                     name="vehicleRegNo"
                     type="text"
                     rules={[
@@ -900,16 +616,17 @@ export const AppointmentBookingModal = (props) => {
                         message: "Please input Vehicle Registeration Number!",
                       },
                     ]}
-                    extra="Enter registeration number and press enter KEY to auto-fill the details"
+                    extra="Enter registeration number and press enter KEY to
+                    auto-fill the details"
                   >
                     <Input.Search
                       placeholder="Vehicle Registeration Number"
-                      disabled={customerLoading}
+                      disabled={customerLoading || customersByRegNumberLoading}
                       onPressEnter={(e) => {
-                        searchByRegisterationNumber(e.target.value);
+                        searchCustomersByRegNumber(e.target.value);
                       }}
                       onSearch={(value) => {
-                        searchByRegisterationNumber(value);
+                        searchCustomersByRegNumber(value);
                       }}
                     />
                   </Form.Item>
@@ -928,6 +645,7 @@ export const AppointmentBookingModal = (props) => {
                     ]}
                   >
                     <Select
+                      loading={vehicleModelsLoading}
                       placeholder="Vehicle Model"
                       onChange={(value) => {
                         const model = vehicleModels.find(
@@ -1002,9 +720,9 @@ export const AppointmentBookingModal = (props) => {
                   <Form.Item
                     name="vehicleOperationIds"
                     label={`Service Operations`}
-                    extra={`Remaining Hours: ${remainingHours} ${
-                      remainingHours === 1 ? "Hr" : "Hrs"
-                    }`}
+                    extra={`Remaining: ${convertFloatToHoursMinutes(
+                      remainingHours
+                    )}`}
                     rules={[
                       {
                         required: true,
@@ -1038,12 +756,11 @@ export const AppointmentBookingModal = (props) => {
                     ]}
                   >
                     <Select
+                      loading={vehicleOperationsLoading}
                       mode="multiple"
                       placeholder="Select Vehicle Service Operations"
                       showSearch
                       optionFilterProp="children"
-                      // value={formValues.vehicleOperationIds}
-                      // onChange={handleOperationValuesSelect}
                       onSelect={handleOperationValuesSelect}
                       onDeselect={handleOperationValuesDeSelect}
                       filterOption={(input, option) => {
@@ -1070,7 +787,10 @@ export const AppointmentBookingModal = (props) => {
                             >
                               <Text>{operation.name}</Text>
                               <Text type="secondary" italic>
-                                {`${operation.timeHours} Hours`}
+                                {` ${convertFloatToHoursMinutes(
+                                  operation.timeHours
+                                )} 
+                                `}
                               </Text>
                             </div>
                           </Select.Option>
@@ -1099,6 +819,7 @@ export const AppointmentBookingModal = (props) => {
                         selectedAppointment &&
                         selectedAppointment.statusId === 5
                       }
+                      loading={bookingStatusesLoading}
                       onChange={(value) => {
                         const status = bookingStatuses.find(
                           (item) => item.id === value
@@ -1263,6 +984,11 @@ export const AppointmentBookingModal = (props) => {
     }
   };
 
+  const stepsItems = steps.map((item) => ({
+    key: item.title,
+    title: item.title,
+  }));
+
   return (
     <>
       <Modal
@@ -1271,19 +997,7 @@ export const AppointmentBookingModal = (props) => {
         open={open}
         onOk={onOk}
         onCancel={() => {
-          setSelectedDate(null);
-          setSelectedSlot(null);
-          setSelectedAppointment(null);
-          setSelectedVehicleModel(null);
-          setWhatsappChanged(false);
-          dispatch({
-            type: types.CUSTOMER_HISTORY_RESET,
-          });
-          if (bookingStatuses.length) {
-            setSelectedBookingStatus(bookingStatuses[0]);
-          }
-          form.resetFields();
-          onCancel();
+          resetBookingModalAndForm();
         }}
         width={1200}
         footer={[
@@ -1297,13 +1011,13 @@ export const AppointmentBookingModal = (props) => {
                 style={{
                   margin: "0 8px",
                 }}
-                onClick={() => prev()}
+                onClick={() => handleStepPrev()}
               >
                 Previous
               </Button>
             )}
             {currentStep < steps.length - 1 && (
-              <Button type="primary" onClick={() => next()}>
+              <Button type="primary" onClick={() => handleStepNext()}>
                 Next
               </Button>
             )}
@@ -1311,7 +1025,7 @@ export const AppointmentBookingModal = (props) => {
               <Button
                 type="primary"
                 loading={createBookingLoading || updateBookingLoading}
-                onClick={() => submitForm()}
+                onClick={() => submitCustomerForm()}
               >
                 {isEditing ? "Update" : "Submit"}
               </Button>
@@ -1322,11 +1036,11 @@ export const AppointmentBookingModal = (props) => {
         <Steps
           size="small"
           current={currentStep}
-          items={items}
+          items={stepsItems}
           style={{ marginTop: "25px" }}
         />
 
-        <div style={contentStyle}>
+        <div style={{}}>
           {/* {steps[currentStep].content(morningSlots, afternoonSlots, form)} */}
           {renderStepContent()}
         </div>

@@ -28,6 +28,7 @@ const Auth = () => {
     } else {
       // navigate("/unauthorized");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <>

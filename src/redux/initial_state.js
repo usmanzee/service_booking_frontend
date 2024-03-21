@@ -149,6 +149,16 @@ const searchAppointmentsState = {
   list: [],
 };
 
+const serviceCentersNextAvailableDatesState = {
+  loading: false,
+  list: [],
+};
+
+const customersByRegNumberState = {
+  loading: false,
+  list: [],
+};
+
 const initialState = {
   auth: authState,
   screenLoader: screenLoaderState,
@@ -172,6 +182,8 @@ const initialState = {
   customerHistory: customerHistoryState,
   customerOTP: customerOTPState,
   searchAppointments: searchAppointmentsState,
+  serviceCentersNextAvailableDates: serviceCentersNextAvailableDatesState,
+  customersByRegNumber: customersByRegNumberState,
 };
 
 export { initialState };

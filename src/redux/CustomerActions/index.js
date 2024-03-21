@@ -74,3 +74,30 @@ export const getCustomerHistory =
       });
     }
   };
+
+export const getCustomersByRegNumber =
+  (navigate, regNumber = null) =>
+  async (dispatch) => {
+    try {
+      dispatch({
+        type: types.CUSTOMERS_BY_REG_NUMBER_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken() },
+      };
+      const url = `/api/customer/search-by-reg-number?regNumber=${regNumber}`;
+
+      const response = await API.get(config)(url);
+      const data = response.data;
+      dispatch({
+        type: types.CUSTOMERS_BY_REG_NUMBER_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.CUSTOMERS_BY_REG_NUMBER_ERROR,
+      });
+    }
+  };

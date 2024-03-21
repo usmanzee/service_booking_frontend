@@ -88,3 +88,67 @@ export const getTechniciansTotalAvailableTime = (numberOfTechnicians) => {
     (percentage / 100) * (numberOfTechnicians * technicianWorkingHours)
   );
 };
+
+export const convertFloatToHoursMinutes = (value) => {
+  var hours = Math.floor(value);
+  var minutes = Math.floor((value - hours) * 60);
+
+  if (hours < 1) {
+    if (minutes === 1) {
+      return "1 mint";
+    } else if (minutes > 1) {
+      return minutes + " mints";
+    } else {
+      return "0 hrs";
+    }
+  } else if (hours === 1) {
+    if (minutes === 1) {
+      return "1 hr 1 mint";
+    } else if (minutes > 1) {
+      return "1 hr " + minutes + " mints";
+    } else {
+      return "1 hr";
+    }
+  } else {
+    if (minutes === 1) {
+      return hours + " hrs 1 mint";
+    } else if (minutes > 1) {
+      return hours + " hrs " + minutes + " mints";
+    } else {
+      return hours + " hrs";
+    }
+  }
+};
+
+export const getTransactionsByDate = (bookedTransactions, date) => {
+  return bookedTransactions.filter(
+    (bookingTransaction) => bookingTransaction.bookingDate === date
+  );
+};
+export const getAvailableTechniciansByDate = (
+  technicians,
+  date,
+  staffHolidays
+) => {
+  return technicians.filter((technician) => {
+    return !staffHolidays.find(
+      (holiday) => holiday.userId === technician.userId && holiday.date === date
+    );
+  });
+};
+
+export const getBookedHoursByDate = (dateTransactions) => {
+  let dateBookedHours = 0;
+  for (var transaction of dateTransactions) {
+    let transactionDoneTime = 0;
+    const transactionOperations = transaction.vehicleOperations;
+    transactionDoneTime = transactionOperations.reduce(
+      (accumulator, operationItem) => {
+        return (accumulator += operationItem.timeHours);
+      },
+      0
+    );
+    dateBookedHours += transactionDoneTime;
+  }
+  return dateBookedHours;
+};
