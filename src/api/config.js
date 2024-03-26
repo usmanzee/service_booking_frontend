@@ -9,7 +9,7 @@ const getBaseUrl = () => {
   var baseUrl = REACT_APP_PRODUCTION_BASE_URL;
   if (REACT_APP_ENV === "dev" || REACT_APP_ENV === "development") {
     baseUrl = REACT_APP_DEV_BASE_URL;
-  } else if (REACT_APP_ENV == "staging") {
+  } else if (REACT_APP_ENV === "staging") {
     baseUrl = REACT_APP_STAGING_BASE_URL;
   } else {
     baseUrl = REACT_APP_PRODUCTION_BASE_URL;
