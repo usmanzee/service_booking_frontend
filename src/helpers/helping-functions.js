@@ -68,12 +68,16 @@ export const padTo2Digits = (num) => {
   return num.toString().padStart(2, "0");
 };
 
-export const UAEFormatNumber = (value) => {
+export const UAEFormatNumber = (
+  value,
+  minimumFractionDigits = 2,
+  maximumFractionDigits = 2
+) => {
   // return new Intl.NumberFormat("en-US", {
   return new Intl.NumberFormat("ar-AE", {
     style: "decimal",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: minimumFractionDigits,
+    maximumFractionDigits: maximumFractionDigits,
   }).format(parseFloat(value.replace(/,/g, "")));
 };
 

@@ -14,6 +14,7 @@ const getBaseUrl = () => {
   } else {
     baseUrl = REACT_APP_PRODUCTION_BASE_URL;
   }
+  console.log("baseUrl: ", baseUrl);
   return baseUrl;
 };
 export const defaultConfig = {

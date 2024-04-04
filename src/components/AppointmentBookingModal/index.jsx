@@ -128,7 +128,8 @@ export const AppointmentBookingModal = (props) => {
       dataIndex: "visitDate",
       key: "visitDate",
       render: (value) => {
-        return moment(value, "DD/MM/YYYY").format("MMMM, Do YYYY");
+        // return moment(value, "DD/MM/YYYY").format("MMMM, Do YYYY");
+        return moment(value, "YYYY-MM-DD").format("DD MMM, YYYY");
       },
     },
     {
@@ -364,7 +365,7 @@ export const AppointmentBookingModal = (props) => {
             </Descriptions>
           </Col>
         </Row>
-        {customerHistory.length && (
+        {customerHistory.length ? (
           <Row style={{ marginTop: "16px" }} justify="center">
             <Col span={24}>
               <Divider>Customer Booking History</Divider>
@@ -380,6 +381,8 @@ export const AppointmentBookingModal = (props) => {
               />
             </Col>
           </Row>
+        ) : (
+          ""
         )}
         <Form
           form={form}

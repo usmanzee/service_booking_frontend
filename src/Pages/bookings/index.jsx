@@ -427,20 +427,8 @@ const BookAppointment = () => {
       monthDates.length &&
       !loadingMonthsDates
     ) {
-      setMonthDatesColumns([
-        {
-          title: "Slot",
-          dataIndex: "time",
-          width: 120,
-          key: "time",
-          fixed: true,
-          render: (value, row, index) => {
-            return twenty4HourTo12Hour(value);
-          },
-        },
-      ]);
+      // setMonthDatesColumns([]);
       console.log("CALL HERE!!!");
-      // console.log(monthDates);
       const columns = monthDates.map((date, index) => {
         const currentMonth = moment().month() + 1;
         const currentYear = moment().year();
@@ -598,8 +586,19 @@ const BookAppointment = () => {
           },
         };
       });
-      setMonthDatesColumns((prev) => [...prev, ...columns]);
+      const slotColumn = {
+        title: "Slot",
+        dataIndex: "time",
+        width: 120,
+        key: "time",
+        fixed: true,
+        render: (value, row, index) => {
+          return twenty4HourTo12Hour(value);
+        },
+      };
+      setMonthDatesColumns([slotColumn, ...columns]);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedMonth, selectedYear, monthDates, loadingMonthsDates]);
 
   React.useEffect(() => {
