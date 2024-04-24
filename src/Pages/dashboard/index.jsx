@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import dayjs from "dayjs";
 import {
   Avatar,
@@ -26,6 +26,7 @@ import {
   getServiceCentersFetch,
   getServiceCentersNextAvailableDateFetch,
 } from "../../redux/actions";
+import { storageConstants } from "../../constants";
 
 const { Title, Text } = Typography;
 
@@ -72,6 +73,16 @@ const Dashboard = () => {
     dispatch(getServiceCentersFetch(navigate));
     dispatch(getServiceCentersNextAvailableDateFetch(navigate));
   }, [dispatch, navigate]);
+
+  React.useEffect(() => {
+    const localSelectedCenterStr = localStorage.getItem(
+      storageConstants.selectedDashboardServiceCenter
+    );
+    const localSelectedCenter = JSON.parse(localSelectedCenterStr);
+    if (localSelectedCenterStr && localSelectedCenter) {
+      setSelectedServiceCenter(localSelectedCenter);
+    }
+  }, []);
 
   React.useEffect(() => {
     if (selectedMonth && selectedYear) {
@@ -152,6 +163,14 @@ const Dashboard = () => {
   //     key: "serviceCenterCode",
   //   },
   // ];
+
+  // useEffect(() => {
+  //   const localSelectedCenter = localStorage.getItem(
+  //     storageConstants.selectedDashboardServiceCenter
+  //   );
+  //   // localStorage.removeItem(storageConstants.selectedDashboardServiceCenter);
+  //   console.log("localSelectedCenter: ", JSON.parse(localSelectedCenter));
+  // }, []);
 
   const columns = [
     {
@@ -257,15 +276,23 @@ const Dashboard = () => {
               allowClear={true}
               placeholder="Select Service Center"
               style={{ width: "100%" }}
-              // defaultValue={selectedServiceCenter.code}
+              defaultValue={selectedServiceCenter && selectedServiceCenter.code}
               onChange={(value) => {
+                console.log("value: ", value);
                 if (value) {
                   const selected = serviceCenters.find(
                     (item) => item.code === value
                   );
                   setSelectedServiceCenter(selected);
+                  localStorage.setItem(
+                    storageConstants.selectedDashboardServiceCenter,
+                    JSON.stringify(selected)
+                  );
                 } else {
                   setSelectedServiceCenter(null);
+                  localStorage.removeItem(
+                    storageConstants.selectedDashboardServiceCenter
+                  );
                 }
               }}
               options={serviceCenters.map((serviceCenter) => {
@@ -314,12 +341,10 @@ const Dashboard = () => {
       <Row style={{ marginTop: "8px" }}>
         <Col span={24}>
           <Card
-            bodyStyle={
-              {
-                // padding: "10px",
-                // backgroundColor: token.colorBgLayout,
-              }
-            }
+            bodyStyle={{
+              padding: "20px 20px 0px 20px",
+              // backgroundColor: token.colorBgLayout,
+            }}
             title={
               <div
                 style={{
@@ -337,7 +362,7 @@ const Dashboard = () => {
             }
             bordered={false}
           >
-            <Row gutter={8}>
+            <Row gutter={10}>
               {bookingTransactionsLoading || bookingStatusesLoading ? (
                 [1, 2, 3, 4, 5, 6].map(() => {
                   return <Col span={4}>{cardLoader()}</Col>;
@@ -349,7 +374,7 @@ const Dashboard = () => {
                       (transaction) => transaction.statusId === item.id
                     );
                     return (
-                      <Col span={4}>
+                      <Col span={4} style={{ marginBottom: "10px" }}>
                         <Card
                           title={
                             <>

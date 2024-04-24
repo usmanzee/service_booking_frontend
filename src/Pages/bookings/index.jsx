@@ -57,6 +57,7 @@ import {
 } from "../../redux/actions";
 import { useNavigate } from "react-router-dom";
 import types from "../../redux/types";
+import { storageConstants } from "../../constants";
 
 const { Title, Text } = Typography;
 
@@ -147,6 +148,8 @@ const BookAppointment = () => {
     React.useState([]);
 
   const [serviceAdvisors, setServiceAdvisors] = React.useState([]);
+  const [availableServiceAdvisorsOnDate, setAvailableServiceAdvisorsOnDate] =
+    React.useState([]);
   const [serviceTechnicians, setServiceTechnicians] = React.useState([]);
 
   const [monthDatesColumns, setMonthDatesColumns] = React.useState([]);
@@ -195,8 +198,16 @@ const BookAppointment = () => {
   }, [dispatch, navigate]);
 
   React.useEffect(() => {
-    if (profile && profile.serviceCenters.length) {
-      setSelectedServiceCenter(profile.serviceCenters[0]);
+    const localSelectedCenterStr = localStorage.getItem(
+      storageConstants.selectedBookingServiceCenter
+    );
+    const localSelectedCenter = JSON.parse(localSelectedCenterStr);
+    if (localSelectedCenterStr && localSelectedCenter) {
+      setSelectedServiceCenter(localSelectedCenter);
+    } else {
+      if (profile && profile.serviceCenters.length) {
+        setSelectedServiceCenter(profile.serviceCenters[0]);
+      }
     }
   }, [profile]);
 
@@ -253,20 +264,6 @@ const BookAppointment = () => {
   // }, [dispatch, navigate, selectedMonth, selectedYear, selectedServiceCenter]);
 
   React.useEffect(() => {
-    if (appointmentBookingModalOpen && selectedDate && selectedServiceCenter) {
-      const code = selectedServiceCenter.code;
-      const fdate = moment(selectedDate).format("MMM,DD YYYY");
-      dispatch(getAvailableSlotsFetch(navigate, fdate, code));
-    }
-  }, [
-    dispatch,
-    navigate,
-    appointmentBookingModalOpen,
-    selectedDate,
-    selectedServiceCenter,
-  ]);
-
-  React.useEffect(() => {
     if (timeSlots.length) {
       const morningS = [];
       const afternoonS = [];
@@ -301,8 +298,8 @@ const BookAppointment = () => {
       var operationMinHours = Math.min(
         ...vehicleOperations.map((item) => item.timeHours)
       );
-      const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
-      // const allDatesInMonth = getDaysInWeek(new Date());
+      // const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
+      const allDatesInMonth = getDaysInWeek(new Date());
       const formatedDatesInMonth = allDatesInMonth.map((date) => {
         const dateKey = `${padTo2Digits(date.getFullYear())}-${padTo2Digits(
           date.getMonth() + 1
@@ -651,6 +648,56 @@ const BookAppointment = () => {
   /**
    * BOOKING FORM USE_EFFECTS
    */
+
+  React.useEffect(() => {
+    if (appointmentBookingModalOpen && selectedDate && selectedServiceCenter) {
+      const code = selectedServiceCenter.code;
+      const fdate = moment(selectedDate).format("MMM,DD YYYY");
+      dispatch(getAvailableSlotsFetch(navigate, fdate, code));
+    }
+  }, [
+    dispatch,
+    navigate,
+    appointmentBookingModalOpen,
+    selectedDate,
+    selectedServiceCenter,
+  ]);
+
+  React.useEffect(() => {
+    if (
+      appointmentBookingModalOpen &&
+      selectedDate &&
+      selectedServiceCenter &&
+      serviceAdvisors.length
+    ) {
+      /**
+       * SET AVAILABLE SERVICE ADVISIORS
+       */
+      const availableAdvisors = serviceAdvisors.filter((advisor) => {
+        return (
+          !staffHolidays.find(
+            (holiday) =>
+              holiday.userId === advisor.userId && holiday.date === selectedDate
+          ) &&
+          !bookingTransactions.find(
+            (transaction) =>
+              Number(transaction.serviceAdvisorId) === advisor.userId &&
+              transaction.bookingDate === selectedDate
+          )
+        );
+      });
+      setAvailableServiceAdvisorsOnDate(availableAdvisors);
+    }
+  }, [
+    dispatch,
+    navigate,
+    appointmentBookingModalOpen,
+    selectedDate,
+    selectedServiceCenter,
+    serviceAdvisors,
+    staffHolidays,
+    bookingTransactions,
+  ]);
 
   React.useEffect(() => {
     if (bookingStatuses.length) {
@@ -1158,6 +1205,10 @@ const BookAppointment = () => {
                             (item) => item.code === value
                           );
                           setSelectedServiceCenter(selected);
+                          localStorage.setItem(
+                            storageConstants.selectedBookingServiceCenter,
+                            JSON.stringify(selected)
+                          );
                         }}
                         options={
                           profile &&
@@ -1245,6 +1296,7 @@ const BookAppointment = () => {
         vehicleModelsLoading={vehicleModelsLoading}
         vehicleModels={vehicleModels}
         serviceAdvisors={serviceAdvisors}
+        availableServiceAdvisors={availableServiceAdvisorsOnDate}
         createBookingLoading={createBookingLoading}
         updateBookingLoading={updateBookingLoading}
         form={customerForm}

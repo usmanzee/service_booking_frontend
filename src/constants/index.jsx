@@ -9,6 +9,11 @@ import {
   FundProjectionScreenOutlined,
 } from "@ant-design/icons";
 
+export const storageConstants = {
+  selectedBookingServiceCenter: "selectedBookingServiceCenter",
+  selectedDashboardServiceCenter: "selectedDashboardServiceCenter",
+};
+
 export const roles = [
   { id: 1, name: "ADMIN" },
   { id: 2, name: "USER" },

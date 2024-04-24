@@ -76,6 +76,7 @@ export const AppointmentBookingModal = (props) => {
     availableSlotsLoading,
     availableSlots,
     serviceAdvisors,
+    availableServiceAdvisors,
     vehicleModelsLoading,
     vehicleModels,
     createBookingLoading,
@@ -428,8 +429,14 @@ export const AppointmentBookingModal = (props) => {
                       }}
                     >
                       {serviceAdvisors.map((serviceAdvisor) => {
+                        const isAvailable = availableServiceAdvisors.find(
+                          (advisor) => advisor.userId === serviceAdvisor.userId
+                        );
                         return (
-                          <Select.Option value={serviceAdvisor.userId}>
+                          <Select.Option
+                            disabled={!isAvailable}
+                            value={serviceAdvisor.userId}
+                          >
                             {serviceAdvisor.userName}
                           </Select.Option>
                         );
