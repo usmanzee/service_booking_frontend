@@ -121,6 +121,8 @@ export const AppointmentBookingModal = (props) => {
     fetchAvailableSlot,
     onVehicleRegNumberTagClick,
     resetBookingModalAndForm,
+    regNumberCustomersModalOpen,
+    setRegNumberCustomersModalOpen,
   } = props;
 
   const columns = [
@@ -139,6 +141,31 @@ export const AppointmentBookingModal = (props) => {
       key: "kmReading",
     },
   ];
+
+  const nestedColumns = [
+    {
+      title: "taskNumber",
+      dataIndex: "taskNumber",
+      key: "taskNumber",
+    },
+    {
+      title: "description",
+      dataIndex: "description",
+      key: "description",
+    },
+  ];
+
+  const firstExpandedRow = (record, index, indent, expanded) => {
+    return (
+      <Table
+        size="small"
+        rowKey={record.taskNumber}
+        columns={nestedColumns}
+        dataSource={record.tasks}
+        pagination={false}
+      />
+    );
+  };
 
   const renderSlotsLoading = () => {
     return (
@@ -366,19 +393,25 @@ export const AppointmentBookingModal = (props) => {
             </Descriptions>
           </Col>
         </Row>
-        {customerHistory.length ? (
+        {customerHistoryLoading ? (
+          <Skeleton />
+        ) : customerHistory.length ? (
           <Row style={{ marginTop: "16px" }} justify="center">
             <Col span={24}>
               <Divider>Customer Booking History</Divider>
               <Table
                 bordered
-                rowKey="id"
-                size="middle"
+                rowKey="visitDate"
+                size="small"
                 scroll={{ x: "fit-content" }}
                 columns={columns}
                 dataSource={customerHistory}
                 pagination={false}
                 loading={customerHistoryLoading}
+                expandable={{
+                  expandedRowRender: firstExpandedRow,
+                  defaultExpandAllRows: false,
+                }}
               />
             </Col>
           </Row>
@@ -590,31 +623,51 @@ export const AppointmentBookingModal = (props) => {
                   <Form.Item
                     // label="Vehicle Registeration Number"
                     label={
-                      <div style={{ display: "flex", flexDirection: "row" }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "row",
+                          alignItems: "center",
+                        }}
+                      >
                         <Text>Vehicle Registeration Number</Text>
                         <div style={{ marginLeft: "8px" }}>
-                          {customersByRegNumberLoading
-                            ? [1, 2, 3].map(() => (
-                                <Skeleton.Button
-                                  active={true}
-                                  size="small"
-                                  style={{ marginLeft: "4px" }}
-                                />
-                              ))
-                            : filteredCustomersByRegNumber.map((item) => {
-                                return (
-                                  item.vehicleRegNo && (
-                                    <Tag
-                                      style={{ cursor: "pointer" }}
-                                      onClick={() =>
-                                        onVehicleRegNumberTagClick(item)
-                                      }
-                                    >
-                                      {item.vehicleRegNo}
-                                    </Tag>
-                                  )
-                                );
-                              })}
+                          {customersByRegNumberLoading ? (
+                            [1, 2, 3].map(() => (
+                              <Skeleton.Button
+                                active={true}
+                                size="small"
+                                style={{ marginLeft: "4px" }}
+                              />
+                            ))
+                          ) : // filteredCustomersByRegNumber.map((item) => {
+                          //     return (
+                          //       item.vehicleRegNo && (
+                          //         <Tag
+                          //           style={{ cursor: "pointer" }}
+                          //           onClick={() =>
+                          //             // onVehicleRegNumberTagClick(item)
+                          //             setRegNumberCustomersModalOpen(true)
+                          //           }
+                          //         >
+                          //           {item.vehicleRegNo}
+                          //         </Tag>
+                          //       )
+                          //     );
+                          //   })
+                          filteredCustomersByRegNumber.length ? (
+                            <Button
+                              style={{ padding: "0px" }}
+                              type="link"
+                              onClick={() =>
+                                setRegNumberCustomersModalOpen(true)
+                              }
+                            >
+                              View Customers
+                            </Button>
+                          ) : (
+                            ""
+                          )}
                         </div>
                       </div>
                     }
@@ -994,6 +1047,34 @@ export const AppointmentBookingModal = (props) => {
     }
   };
 
+  const regNumberCustomersModalTableColumns = [
+    {
+      title: "Plate",
+      dataIndex: "vehicleRegNo",
+      key: "vehicleRegNo",
+    },
+    {
+      title: "Customer Name",
+      dataIndex: "customerName",
+      key: "customerName",
+    },
+    {
+      title: "VIN Number",
+      dataIndex: "vinNumber",
+      key: "vinNumber",
+    },
+    {
+      title: "Action",
+      dataIndex: "vinNumber",
+      key: "vinNumber",
+      render: (_, record) => (
+        <Button type="link" onClick={() => onVehicleRegNumberTagClick(record)}>
+          Select
+        </Button>
+      ),
+    },
+  ];
+
   const stepsItems = steps.map((item) => ({
     key: item.title,
     title: item.title,
@@ -1054,6 +1135,21 @@ export const AppointmentBookingModal = (props) => {
           {/* {steps[currentStep].content(morningSlots, afternoonSlots, form)} */}
           {renderStepContent()}
         </div>
+      </Modal>
+
+      <Modal
+        title="Customers By Registeration Number"
+        open={regNumberCustomersModalOpen}
+        onOk={() => setRegNumberCustomersModalOpen(false)}
+        onCancel={() => setRegNumberCustomersModalOpen(false)}
+        footer={null}
+      >
+        <Table
+          size="small"
+          dataSource={filteredCustomersByRegNumber}
+          columns={regNumberCustomersModalTableColumns}
+          pagination={false}
+        />
       </Modal>
     </>
   );

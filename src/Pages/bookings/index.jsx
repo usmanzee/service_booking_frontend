@@ -15,6 +15,7 @@ import {
   Typography,
   message,
   theme,
+  Modal,
 } from "antd";
 import moment from "moment/moment";
 import { PlusOutlined } from "@ant-design/icons";
@@ -188,6 +189,9 @@ const BookAppointment = () => {
   const [customerFilledMobile, setCustomerFilledMobile] = React.useState("");
   const [filteredCustomersByRegNumber, setFilteredCustomersByRegNumber] =
     React.useState([]);
+
+  const [regNumberCustomersModalOpen, setRegNumberCustomersModalOpen] =
+    React.useState(false);
 
   React.useEffect(() => {
     dispatch(getSlotsFetch(navigate));
@@ -728,18 +732,21 @@ const BookAppointment = () => {
 
       customerForm.setFieldsValue({
         customerName: customer.customerName,
-        ...(searchBy === "MOBILE_NUMBER" && {
-          vehicleRegNo: customer.vehicleRegNo,
-          vinNumber: customer.vinNumber,
-        }),
-        ...(searchBy === "REG_NUMBER" && {
-          customerMobile: customer.customerMobile,
-          vinNumber: customer.vinNumber,
-        }),
-        ...(searchBy === "VIN_NUMBER" && {
-          customerMobile: customer.customerMobile,
-          vehicleRegNo: customer.vehicleRegNo,
-        }),
+        customerMobile: customer.customerMobile,
+        vehicleRegNo: customer.vehicleRegNo,
+        vinNumber: customer.vinNumber,
+        ...(searchBy === "MOBILE_NUMBER" &&
+          !customer.customerMobile && {
+            customerMobile: customerForm.getFieldValue("customerMobile"),
+          }),
+        ...(searchBy === "REG_NUMBER" &&
+          !customer.vehicleRegNo && {
+            vehicleRegNo: customerForm.getFieldValue("vehicleRegNo"),
+          }),
+        ...(searchBy === "VIN_NUMBER" &&
+          !customer.vinNumber && {
+            vinNumber: customerForm.getFieldValue("vinNumber"),
+          }),
         customerEmail: customer.customerEmail,
         customerWhatsappNumber: customer.customerWhatsappNumber
           ? customer.customerWhatsappNumber
@@ -749,7 +756,7 @@ const BookAppointment = () => {
         vehicleModel: vehicleModelCode,
         vehicleModelYear: customer.vehicleModelYear,
         KmReading: customer.kmReading,
-        vinNumber: customer.vinNumber,
+        // vinNumber: customer.vinNumber,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -872,6 +879,12 @@ const BookAppointment = () => {
       setFilteredCustomersByRegNumber([]);
     }
   }, [customersByRegNumber]);
+
+  React.useEffect(() => {
+    if (filteredCustomersByRegNumber.length) {
+      setRegNumberCustomersModalOpen(true);
+    }
+  }, [filteredCustomersByRegNumber]);
 
   /**
    * BOOKING FORM USE_EFFECTS END
@@ -1007,6 +1020,8 @@ const BookAppointment = () => {
       type: types.GET_CUSTOMER_DATA,
       payload: customerDetails,
     });
+    dispatch(getCustomerHistory(navigate, null, customerDetails.vehicleRegNo));
+    setRegNumberCustomersModalOpen(false);
   };
 
   const submitCustomerForm = async () => {
@@ -1112,6 +1127,34 @@ const BookAppointment = () => {
     customerForm.resetFields();
     handleAppointmentBookingModalOk();
   };
+
+  const regNumberCustomersModalTableColumns = [
+    {
+      title: "Plate",
+      dataIndex: "vehicleRegNo",
+      key: "vehicleRegNo",
+    },
+    {
+      title: "Customer Name",
+      dataIndex: "customerName",
+      key: "customerName",
+    },
+    {
+      title: "VIN Number",
+      dataIndex: "vinNumber",
+      key: "vinNumber",
+    },
+    {
+      title: "Action",
+      dataIndex: "vinNumber",
+      key: "vinNumber",
+      render: (_, record) => (
+        <Button type="link" onClick={() => onVehicleRegNumberTagClick(record)}>
+          Select
+        </Button>
+      ),
+    },
+  ];
   return (
     <>
       <Row>
@@ -1339,6 +1382,8 @@ const BookAppointment = () => {
         handleStepPrev={handleStepPrev}
         submitCustomerForm={submitCustomerForm}
         resetBookingModalAndForm={resetBookingModalAndForm}
+        regNumberCustomersModalOpen={regNumberCustomersModalOpen}
+        setRegNumberCustomersModalOpen={setRegNumberCustomersModalOpen}
       />
 
       <AppointmentsModal
@@ -1362,6 +1407,21 @@ const BookAppointment = () => {
         selectedAppointment={selectedAppointmentToUpdate}
         setSelectedAppointment={setSelectedAppointmentToUpdate}
       />
+
+      <Modal
+        title="Customers By Registeration Number"
+        open={regNumberCustomersModalOpen}
+        onOk={() => setRegNumberCustomersModalOpen(false)}
+        onCancel={() => setRegNumberCustomersModalOpen(false)}
+      >
+        <Table
+          size="small"
+          dataSource={filteredCustomersByRegNumber}
+          columns={regNumberCustomersModalTableColumns}
+          pagination={false}
+        />
+        ;
+      </Modal>
     </>
   );
 };

@@ -3,6 +3,7 @@ import {
   HomeOutlined,
   UserAddOutlined,
   TableOutlined,
+  LayoutOutlined,
   DatabaseOutlined,
   CarOutlined,
   UserSwitchOutlined,
@@ -54,6 +55,11 @@ export const pgRoutes = (roleId) => {
       icon: <UserSwitchOutlined />,
     },
     { name: "Bookings", path: "/bookings", icon: <TableOutlined /> },
+    {
+      name: "Bookings(Search)",
+      path: "/day-view-bookings",
+      icon: <LayoutOutlined />,
+    },
   ];
 
   switch (roleId) {

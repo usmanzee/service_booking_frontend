@@ -21,6 +21,7 @@ import VehicleModels from "../../Pages/vehicle_models";
 import StaffManagement from "../../Pages/saff_management";
 import Services from "../../Pages/services";
 import UserBooking from "../../Pages/user_booking";
+import DayViewBookings from "../../Pages/bookings(day-view)";
 
 export const Main = ({ children }) => {
   const navigate = useNavigate();
@@ -60,6 +61,7 @@ export const Main = ({ children }) => {
         <Route path="users/edit/:id" element={<EditUser />} />
         <Route path="bookings" element={<Bookings />} />
         <Route path="services" element={<Services />} />
+        <Route path="day-view-bookings" element={<DayViewBookings />} />
       </Route>
       <Route path="/book-service" element={<UserBooking />} />
     </Routes>

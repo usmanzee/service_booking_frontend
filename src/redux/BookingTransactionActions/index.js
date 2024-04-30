@@ -134,7 +134,9 @@ export const searchAppointments =
     date = null,
     vehicleRegNumber = null,
     customerMobileNumber = null,
-    customerName = null
+    customerName = null,
+    serviceCenterCode = null,
+    serviceAdvisorUserId = null
   ) =>
   async (dispatch) => {
     try {
@@ -172,6 +174,20 @@ export const searchAppointments =
           query += `&customerName=${customerName}`;
         } else {
           query += `?customerName=${customerName}`;
+        }
+      }
+      if (serviceCenterCode) {
+        if (query) {
+          query += `&serviceCenterCode=${serviceCenterCode}`;
+        } else {
+          query += `?serviceCenterCode=${serviceCenterCode}`;
+        }
+      }
+      if (serviceAdvisorUserId) {
+        if (query) {
+          query += `&serviceAdvisorUserId=${serviceAdvisorUserId}`;
+        } else {
+          query += `?serviceAdvisorUserId=${serviceAdvisorUserId}`;
         }
       }
       const url = `/api/bookingtransaction/search${query}`;
