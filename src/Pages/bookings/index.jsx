@@ -302,8 +302,8 @@ const BookAppointment = () => {
       var operationMinHours = Math.min(
         ...vehicleOperations.map((item) => item.timeHours)
       );
-      // const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
-      const allDatesInMonth = getDaysInWeek(new Date());
+      const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
+      // const allDatesInMonth = getDaysInWeek(new Date());
       const formatedDatesInMonth = allDatesInMonth.map((date) => {
         const dateKey = `${padTo2Digits(date.getFullYear())}-${padTo2Digits(
           date.getMonth() + 1
@@ -1128,33 +1128,6 @@ const BookAppointment = () => {
     handleAppointmentBookingModalOk();
   };
 
-  const regNumberCustomersModalTableColumns = [
-    {
-      title: "Plate",
-      dataIndex: "vehicleRegNo",
-      key: "vehicleRegNo",
-    },
-    {
-      title: "Customer Name",
-      dataIndex: "customerName",
-      key: "customerName",
-    },
-    {
-      title: "VIN Number",
-      dataIndex: "vinNumber",
-      key: "vinNumber",
-    },
-    {
-      title: "Action",
-      dataIndex: "vinNumber",
-      key: "vinNumber",
-      render: (_, record) => (
-        <Button type="link" onClick={() => onVehicleRegNumberTagClick(record)}>
-          Select
-        </Button>
-      ),
-    },
-  ];
   return (
     <>
       <Row>
@@ -1407,21 +1380,6 @@ const BookAppointment = () => {
         selectedAppointment={selectedAppointmentToUpdate}
         setSelectedAppointment={setSelectedAppointmentToUpdate}
       />
-
-      <Modal
-        title="Customers By Registeration Number"
-        open={regNumberCustomersModalOpen}
-        onOk={() => setRegNumberCustomersModalOpen(false)}
-        onCancel={() => setRegNumberCustomersModalOpen(false)}
-      >
-        <Table
-          size="small"
-          dataSource={filteredCustomersByRegNumber}
-          columns={regNumberCustomersModalTableColumns}
-          pagination={false}
-        />
-        ;
-      </Modal>
     </>
   );
 };
