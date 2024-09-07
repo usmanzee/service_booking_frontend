@@ -22,6 +22,37 @@ export const roles = [
   { id: 4, name: "SERVICE_TECHNICIAN" },
 ];
 
+export const weekDays = [
+  {
+    value: "Monday",
+    name: "Monday",
+  },
+  {
+    value: "Tuesday",
+    name: "Tuesday",
+  },
+  {
+    value: "Wednesday",
+    name: "Wednesday",
+  },
+  {
+    value: "Thursday",
+    name: "Thursday",
+  },
+  {
+    value: "Friday",
+    name: "Friday",
+  },
+  {
+    value: "Saturday",
+    name: "Saturday",
+  },
+  {
+    value: "Sunday",
+    name: "Sunday",
+  },
+];
+
 export const pgRoutes = (roleId) => {
   const userRoutes = [
     {
@@ -30,6 +61,11 @@ export const pgRoutes = (roleId) => {
       icon: <FundProjectionScreenOutlined />,
     },
     { name: "Bookings", path: "/bookings", icon: <TableOutlined /> },
+    {
+      name: "Bookings(Search)",
+      path: "/day-view-bookings",
+      icon: <LayoutOutlined />,
+    },
   ];
   const adminRoutes = [
     { name: "Dashboard", path: "/", icon: <HomeOutlined /> },

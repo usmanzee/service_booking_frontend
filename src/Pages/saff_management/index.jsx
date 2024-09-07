@@ -1,30 +1,21 @@
 import React, { useEffect } from "react";
-import moment from "moment";
 import dayjs from "dayjs";
 
-import {
-  Row,
-  Col,
-  Select,
-  Table,
-  Spin,
-  Card,
-  DatePicker,
-  theme,
-  Checkbox,
-} from "antd";
+import { Row, Col, Select, Table, Card, DatePicker, Checkbox } from "antd";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 
 import {
   getUsersAction,
   getServiceCentersFetch,
-  getStaffHolidatByMonthAndServiceCenter,
   createDeleteHoliday,
+  getStaffHolidaysByServiceCenter,
+  serviceCenterEmployeeLeavesByMonth,
+  getServiceStaff,
+  getMasterHolidaysByMonth,
 } from "../../redux/actions";
 import {
   getAllDaysInMonth,
-  getDaysInWeek,
   padTo2Digits,
 } from "../../helpers/helping-functions";
 
@@ -37,28 +28,31 @@ const StaffManagement = () => {
   const { loading: profileLoading, data: profile } = useSelector(
     (state) => state.profile
   );
-  const { loading: usersLoading, list: users } = useSelector(
-    (state) => state.users
-  );
   const { loading: staffHolidaysLoading, list: staffHolidays } = useSelector(
     (state) => state.staffHolidays.byMonthAndServiceCenter
   );
 
-  const [selectedYear, setSelectedYear] = React.useState(moment().year());
-  const [selectedMonth, setSelectedMonth] = React.useState(
-    moment().month() + 1
+  const { loading: serviceCenterStaffLoading, list: serviceCenterStaff } =
+    useSelector((state) => state.serviceCenterStaff);
+
+  const { loading: masterHolidaysLoading, list: masterHolidays } = useSelector(
+    (state) => state.masterHolidays
   );
-  const [serviceAdvisors, setServiceAdvisors] = React.useState([]);
+
+  const {
+    loading: serviceCenterEmployeesLeavesLoading,
+    list: serviceCenterEmployeesLeaves,
+  } = useSelector((state) => state.serviceCenterEmployeesLeaves);
+
+  const [selectedYear, setSelectedYear] = React.useState(dayjs().year());
+  const [selectedMonth, setSelectedMonth] = React.useState(dayjs().month() + 1);
   const [selectedServiceCenter, setSelectedServiceCenter] =
     React.useState(null);
+  const [serviceCenterEmployeeIds, setServiceCenterEmployeeIds] =
+    React.useState([]);
   const [monthDates, setMonthDates] = React.useState([]);
   const [tableData, setTableData] = React.useState([]);
   const [monthDatesColumns, setMonthDatesColumns] = React.useState([]);
-
-  useEffect(() => {
-    dispatch(getUsersAction(navigate, true));
-    dispatch(getServiceCentersFetch(navigate));
-  }, []);
 
   React.useEffect(() => {
     if (profile && profile.serviceCenters.length) {
@@ -67,17 +61,49 @@ const StaffManagement = () => {
   }, [profile]);
 
   React.useEffect(() => {
+    if (selectedServiceCenter) {
+      dispatch(getServiceStaff(navigate, selectedServiceCenter.code));
+    }
+  }, [dispatch, navigate, selectedServiceCenter]);
+
+  React.useEffect(() => {
     if (selectedMonth && selectedYear && selectedServiceCenter) {
       const date = `${padTo2Digits(selectedMonth)}-${selectedYear}`;
       dispatch(
-        getStaffHolidatByMonthAndServiceCenter(
+        getStaffHolidaysByServiceCenter(
           navigate,
           date,
           selectedServiceCenter.code
         )
       );
+      dispatch(getMasterHolidaysByMonth(navigate, date));
     }
-  }, [selectedMonth, selectedYear, selectedServiceCenter]);
+  }, [selectedMonth, selectedYear, selectedServiceCenter, dispatch, navigate]);
+
+  React.useEffect(() => {
+    const employeeIds = [];
+    serviceCenterStaff.forEach((item) => {
+      employeeIds.push(item.employeeId);
+    });
+    setServiceCenterEmployeeIds(employeeIds);
+  }, [serviceCenterStaff]);
+
+  React.useEffect(() => {
+    if (selectedMonth && selectedYear && serviceCenterEmployeeIds.length) {
+      const date = `${padTo2Digits(selectedMonth)}-${selectedYear}`;
+      const obj = {
+        date: date,
+        employeeIds: serviceCenterEmployeeIds,
+      };
+      dispatch(serviceCenterEmployeeLeavesByMonth(navigate, obj));
+    }
+  }, [
+    dispatch,
+    navigate,
+    serviceCenterEmployeeIds,
+    selectedMonth,
+    selectedYear,
+  ]);
 
   React.useEffect(() => {
     const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
@@ -96,47 +122,97 @@ const StaffManagement = () => {
   }, [selectedMonth, selectedYear]);
 
   React.useEffect(() => {
-    if (selectedServiceCenter && users.length) {
-      const advisors = users.filter((user) => {
-        const userHasServiceCenter = user.serviceCenters.findIndex(
-          (serviceCenter) => {
-            return serviceCenter.code === selectedServiceCenter.code;
-          }
-        );
-        return (
-          userHasServiceCenter !== -1 &&
-          (user.roleId === 3 || user.roleId === 4)
-        );
-      });
-      setServiceAdvisors(advisors);
-    }
-  }, [selectedServiceCenter, users]);
-
-  React.useEffect(() => {
-    if (serviceAdvisors.length && monthDates.length && selectedServiceCenter) {
-      const todayDate = moment().format("YYYY-MM-DD");
-      const td = serviceAdvisors.map((serviceAdvisor) => {
+    if (
+      serviceCenterStaff.length &&
+      monthDates.length &&
+      selectedServiceCenter
+    ) {
+      const todayDate = dayjs().format("YYYY-MM-DD");
+      const td = serviceCenterStaff.map((staff) => {
         let dataObject = {
-          userId: serviceAdvisor.id,
-          employeeName: serviceAdvisor.userName,
-          roleName: serviceAdvisor.roleName,
+          userId: staff.userId,
+          employeeId: staff.employeeId,
+          employeeName: staff.userName,
+          roleName: staff.roleName,
         };
         for (const monthDate of monthDates) {
+          const formattedDateKeyString = dayjs(monthDate.key).format(
+            "YYYY-MM-DD"
+          );
+          const formattedDateKey = dayjs(monthDate.key);
+
+          const isMasterHolidy = masterHolidays.find((masterHoliday) => {
+            const formattedFromDate = dayjs(masterHoliday.fromDate);
+            const formattedToDate = dayjs(masterHoliday.toDate);
+            return (
+              formattedDateKey.isSameOrAfter(formattedFromDate, "day") &&
+              formattedDateKey.isSameOrBefore(formattedToDate, "day")
+            );
+          });
+
           const isHolidayExists = staffHolidays.find(
             (staffHoliday) =>
-              staffHoliday.userId === serviceAdvisor.id &&
+              staffHoliday.userId === staff.userId &&
               staffHoliday.serviceCenterCode === selectedServiceCenter.code &&
               staffHoliday.date === monthDate.key
           );
+
+          const isOnLeave = serviceCenterEmployeesLeaves.find((leave) => {
+            const formattedFromDate = dayjs(leave.fromDate);
+            const formattedToDate = dayjs(leave.toDate);
+            return (
+              staff.employeeId === leave.employeeId &&
+              formattedDateKey.isSameOrAfter(formattedFromDate, "day") &&
+              formattedDateKey.isSameOrBefore(formattedToDate, "day")
+            );
+          });
+
+          const staffAvailableFromDate = dayjs(staff.fromDate);
+          const staffAvailableToDate = dayjs(staff.toDate);
+
+          const isStaffAvailableOnDate = staff.toDate
+            ? formattedDateKey.isSameOrAfter(staffAvailableFromDate, "day") &&
+              formattedDateKey.isSameOrBefore(staffAvailableToDate, "day")
+            : formattedDateKey.isSameOrAfter(staffAvailableFromDate, "day");
+
           const isSunday = monthDate.dayValue === 0;
+          const dayLongName = new Date(monthDate.key).toLocaleString("en-us", {
+            weekday: "long",
+          });
+
+          const isServiceCenterOffDay =
+            selectedServiceCenter &&
+            selectedServiceCenter.holidays &&
+            selectedServiceCenter.holidays.find((holiday) => {
+              return holiday.offWeekDay === dayLongName;
+            });
+
+          const isServiceCenterHoliday =
+            selectedServiceCenter &&
+            selectedServiceCenter.holidays &&
+            selectedServiceCenter.holidays.find((holiday) => {
+              const formattedItemDate = holiday.date
+                ? dayjs(holiday.date).format("YYYY-MM-DD")
+                : "";
+              return (
+                formattedItemDate &&
+                formattedItemDate === formattedDateKeyString
+              );
+            });
+
           dataObject[monthDate.key] = {
             holidayId: isHolidayExists ? isHolidayExists.id : null,
             date: monthDate.key,
             day: monthDate.dayValue,
-            available: !isHolidayExists && !isSunday,
+            available: !isHolidayExists && !isOnLeave && isStaffAvailableOnDate, //&& !isSunday,
             disabled:
-              !moment(todayDate).isSameOrBefore(moment(monthDate.key)) ||
-              isSunday,
+              isMasterHolidy ||
+              !dayjs(todayDate).isSameOrBefore(dayjs(monthDate.key)) ||
+              // isSunday,
+              isServiceCenterOffDay ||
+              isServiceCenterHoliday ||
+              isOnLeave ||
+              !isStaffAvailableOnDate,
           };
         }
         return dataObject;
@@ -144,7 +220,14 @@ const StaffManagement = () => {
 
       setTableData(td);
     }
-  }, [serviceAdvisors, monthDates, selectedServiceCenter && staffHolidays]);
+  }, [
+    serviceCenterStaff,
+    monthDates,
+    staffHolidays,
+    selectedServiceCenter,
+    serviceCenterEmployeesLeaves,
+    masterHolidays,
+  ]);
 
   React.useEffect(() => {
     renderColumnsCallback(selectedServiceCenter, monthDates);
@@ -156,6 +239,13 @@ const StaffManagement = () => {
   const renderColumnsCallback = React.useCallback(() => {
     if (selectedServiceCenter && monthDates.length) {
       setMonthDatesColumns([
+        {
+          title: "Employee ID",
+          dataIndex: "employeeId",
+          key: "employeeId",
+          fixed: "left",
+          width: 100,
+        },
         {
           title: "Employee Name",
           dataIndex: "employeeName",
@@ -175,11 +265,11 @@ const StaffManagement = () => {
         },
       ]);
       const columns = monthDates.map((date, index) => {
-        const currentMonth = moment().month() + 1;
-        const currentYear = moment().year();
+        const currentMonth = dayjs().month() + 1;
+        const currentYear = dayjs().year();
         let divRef = null;
         if (
-          moment().date() - 5 === new Date(date.key).getDate() &&
+          dayjs().date() - 5 === new Date(date.key).getDate() &&
           currentMonth === selectedMonth &&
           currentYear === selectedYear
         ) {
@@ -271,12 +361,6 @@ const StaffManagement = () => {
                   picker="month"
                   defaultValue={dayjs(dayjs(), dateMonthFormat)}
                   format={dateMonthFormat}
-                  // disabledDate={(current) => {
-                  //   let customDate = moment().format(dateMonthFormat);
-                  //   return (
-                  //     current && current < moment(customDate, dateMonthFormat)
-                  //   );
-                  // }}
                   onChange={(date, dateString) => {
                     setSelectedMonth(date.month() + 1);
                     setSelectedYear(date.year());
@@ -305,21 +389,6 @@ const StaffManagement = () => {
               </Col>
             </Row>
           </Col>
-          {/* <Col
-                span={4}
-                style={{ display: "flex", justifyContent: "flex-end" }}
-              >
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => {
-                    // setSelectedDate(moment().format("YYYY-MM-DD"));
-                    showAppointmentBookingModal();
-                  }}
-                >
-                  Add Appointment
-                </Button>
-              </Col> */}
         </Row>
         <Row>
           <Col md={{ span: 24, offset: 0 }}>
@@ -332,7 +401,13 @@ const StaffManagement = () => {
               pagination={false}
               rowKey="user_id"
               scroll={{ x: "fit-content" }}
-              loading={profileLoading || usersLoading || staffHolidaysLoading}
+              loading={
+                profileLoading ||
+                staffHolidaysLoading ||
+                serviceCenterStaffLoading ||
+                masterHolidaysLoading ||
+                serviceCenterEmployeesLeavesLoading
+              }
             />
           </Col>
         </Row>

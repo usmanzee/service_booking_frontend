@@ -19,7 +19,9 @@ export const authAction = (authToken, navigate) => async (dispatch) => {
     const config = {
       apiVersion: "baseUrl",
     };
-    const response = await API.post(config)("/api/auth", { token: authToken });
+    const response = await API.post(config)("/api/auth", {
+      tokenid: authToken,
+    });
 
     setToken(response.data.token);
     setAuthToken(authToken);

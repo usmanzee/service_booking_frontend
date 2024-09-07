@@ -1,6 +1,8 @@
 import axios from "axios";
 import { baseUrl } from "./config";
 
+const { REACT_APP_CODE } = process.env;
+
 const getAPI = () => ({
   baseUrl: baseUrl(),
 });
@@ -15,6 +17,7 @@ const buildRequest = (request, configData) => {
 
   const defaultHeaders = {
     "content-type": contentType,
+    app_code: REACT_APP_CODE ? REACT_APP_CODE : "MG",
   };
 
   const apiUrl = api[apiVersion];

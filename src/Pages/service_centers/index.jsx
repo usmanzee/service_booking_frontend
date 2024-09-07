@@ -1,184 +1,325 @@
 import React, { useEffect, useState } from "react";
+import dayjs from "dayjs";
+
 import {
   Row,
   Col,
   Form,
-  Button,
   Select,
-  Divider,
   Table,
-  Spin,
   Card,
   Typography,
-  Popconfirm,
-  InputNumber,
-  Input,
   message,
+  Checkbox,
+  DatePicker,
 } from "antd";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 
 import {
+  addDeleteServiceCenterHoliday,
   getServiceCentersFetch,
-  updateServiceCenter,
 } from "../../redux/actions";
-import { PageLoader } from "../../components";
+import { weekDays } from "../../constants";
+import {
+  getAllDaysInMonth,
+  padTo2Digits,
+} from "../../helpers/helping-functions";
 
-const EditableCell = ({
-  editing,
-  dataIndex,
-  title,
-  inputType,
-  serviceCenter,
-  index,
-  children,
-  ...restProps
-}) => {
-  const inputNode = inputType === "number" ? <InputNumber /> : <Input />;
-  return (
-    <td {...restProps}>
-      {editing ? (
-        <Form.Item
-          name={dataIndex}
-          style={{
-            margin: 0,
-          }}
-          rules={[
-            {
-              required: true,
-              message: `Please Input ${title}!`,
-            },
-          ]}
-        >
-          {inputNode}
-        </Form.Item>
-      ) : (
-        children
-      )}
-    </td>
-  );
-};
+var isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
+var isSameOrAfter = require("dayjs/plugin/isSameOrAfter");
+
+dayjs.extend(isSameOrBefore);
+dayjs.extend(isSameOrAfter);
 
 const { Title } = Typography;
+const dateMonthFormat = "YYYY-MM";
 
 const ServiceCenters = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const dayRef = React.useRef(null);
+
   const [form] = Form.useForm();
   const [editingKey, setEditingKey] = useState("");
-  const isEditing = (serviceCenter) => serviceCenter.code === editingKey;
 
-  const { loading: serviceCentersLoading, list: serviceCenters } = useSelector(
-    (state) => state.serviceCenters
-  );
+  const {
+    loading: serviceCentersLoading,
+    list: serviceCenters,
+    addDeleteHolidayLoading,
+  } = useSelector((state) => state.serviceCenters);
   //   const addUserLoading = useSelector((state) => state.users.addUserLoading);
+
+  const [selectedYear, setSelectedYear] = React.useState(dayjs().year());
+  const [selectedMonth, setSelectedMonth] = React.useState(dayjs().month() + 1);
+
+  const [monthDates, setMonthDates] = React.useState([]);
+  const [tableData, setTableData] = React.useState([]);
+  const [monthDatesColumns, setMonthDatesColumns] = React.useState([]);
+  const [scrollFirstRender, setScrollFirstRender] = React.useState(false);
 
   useEffect(() => {
     dispatch(getServiceCentersFetch(navigate));
   }, [dispatch, navigate]);
 
-  const handleEdit = (serviceCenter) => {
-    form.setFieldsValue({
-      name: "",
-      slotCapacity: "",
-      ...serviceCenter,
+  React.useEffect(() => {
+    const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
+    // const allDatesInMonth = getDaysInWeek(new Date());
+    const formatedDatesInMonth = allDatesInMonth.map((date) => {
+      return {
+        key: `${padTo2Digits(date.getFullYear())}-${padTo2Digits(
+          date.getMonth() + 1
+        )}-${padTo2Digits(date.getDate())}`,
+        value: date.toLocaleDateString([], { month: "short", day: "numeric" }),
+        dayValue: date.getDay(),
+        dayName: date.toLocaleDateString("en-us", { weekday: "short" }),
+      };
     });
-    setEditingKey(serviceCenter.code);
-  };
+    setMonthDates(formatedDatesInMonth);
+  }, [selectedMonth, selectedYear]);
 
-  const handleCancel = () => {
-    setEditingKey("");
-  };
+  React.useEffect(() => {
+    if (serviceCenters.length && monthDates.length) {
+      const todayDate = dayjs().format("YYYY-MM-DD");
+      const td = serviceCenters.map((serviceCenter) => {
+        let dataObject = {
+          code: serviceCenter.code,
+          name: serviceCenter.name,
+          offDays: serviceCenter.holidays,
+        };
+        for (const monthDate of monthDates) {
+          const formattedDateString = dayjs(monthDate.key).format("YYYY-MM-DD");
+          const dayLongName = new Date(monthDate.key).toLocaleString("en-us", {
+            weekday: "long",
+          });
+          const isServiceCenterOffDay = serviceCenter.holidays.find(
+            (holiday) => {
+              return holiday.offWeekDay === dayLongName;
+            }
+          );
+          const isHolidayExists = serviceCenter.holidays.find((holiday) => {
+            const formattedItemDate = holiday.date
+              ? dayjs(holiday.date).format("YYYY-MM-DD")
+              : "";
+            return formattedItemDate === formattedDateString;
+          });
 
-  const handleSave = async (code) => {
-    try {
-      const values = await form.validateFields();
-      const selectedServiceCenter = serviceCenters.find(
-        (item) => code === item.code
-      );
-      if (!selectedServiceCenter) {
-        message.error("This is not a valid service center!");
-        setEditingKey("");
-        return;
+          const isSunday = monthDate.dayValue === 0;
+          dataObject[monthDate.key] = {
+            holidayId: isHolidayExists ? isHolidayExists.id : null,
+            date: monthDate.key,
+            day: monthDate.dayValue,
+            available: !isHolidayExists && !isServiceCenterOffDay,
+            disabled:
+              !dayjs(todayDate).isSameOrBefore(dayjs(monthDate.key)) ||
+              isServiceCenterOffDay,
+          };
+        }
+        return dataObject;
+      });
+
+      setTableData(td);
+    }
+  }, [serviceCenters, monthDates]);
+
+  React.useEffect(() => {
+    renderColumnsCallback(monthDates, serviceCenters);
+  }, [monthDates, serviceCenters]);
+
+  React.useEffect(() => {
+    if (monthDatesColumns.length && dayRef.current && !scrollFirstRender) {
+      dayRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "end",
+        inline: "start",
+      });
+      setScrollFirstRender(true);
+    }
+  }, [monthDatesColumns, scrollFirstRender]);
+
+  const renderColumnsCallback = React.useCallback(() => {
+    if (monthDates.length && serviceCenters.length) {
+      setMonthDatesColumns([
+        {
+          title: "Code",
+          dataIndex: "code",
+          key: "code",
+          fixed: "left",
+          width: 80,
+        },
+        {
+          title: "Name",
+          dataIndex: "name",
+          key: "name",
+          fixed: "left",
+          width: 150,
+        },
+        {
+          title: "Week Off Days",
+          dataIndex: "offDays",
+          key: "offDays",
+          fixed: "left",
+          width: 250,
+          render: (value, row, index) => {
+            const defaultDays = [];
+            row.offDays.map((offDay) => {
+              if (offDay.offWeekDay) {
+                defaultDays.push(offDay.offWeekDay);
+              }
+              return offDay.offWeekDay && offDay.offWeekDay;
+            });
+
+            return (
+              <Select
+                defaultValue={defaultDays}
+                mode="multiple"
+                placeholder="Select Off Week Days"
+                showSearch
+                optionFilterProp="children"
+                filterOption={(input, option) => {
+                  return (
+                    option.children
+                      .toLowerCase()
+                      .indexOf(input.toLowerCase()) >= 0
+                  );
+                }}
+                style={{ width: "100%" }}
+                onSelect={(value) => {
+                  const obj = {
+                    code: row.code,
+                    isAdd: true,
+                    weekDay: value,
+                  };
+                  dispatch(addDeleteServiceCenterHoliday(navigate, obj));
+                }}
+                onDeselect={(value) => {
+                  const obj = {
+                    code: row.code,
+                    isAdd: false,
+                    weekDay: value,
+                  };
+                  console.log("onDeselect: ", obj);
+                  dispatch(addDeleteServiceCenterHoliday(navigate, obj));
+                }}
+                onChange={(values) => {
+                  // console.log("row: ", row);
+                  // handleWeekDaysChange(row, values);
+                }}
+              >
+                {weekDays.map((weekDay) => {
+                  return (
+                    <Select.Option key={weekDay.value}>
+                      {weekDay.name}
+                    </Select.Option>
+                  );
+                })}
+              </Select>
+            );
+          },
+        },
+      ]);
+      const columns = monthDates.map((date, index) => {
+        const currentMonth = dayjs().month() + 1;
+        const currentYear = dayjs().year();
+        let divRef = null;
+        if (
+          dayjs().date() - 6 === new Date(date.key).getDate() &&
+          currentMonth === selectedMonth &&
+          currentYear === selectedYear
+        ) {
+          divRef = dayRef;
+        } else if (
+          (currentMonth !== selectedMonth || currentYear !== selectedYear) &&
+          index === 0
+        ) {
+          divRef = dayRef;
+        }
+        return {
+          title: () => {
+            return (
+              <div
+                ref={divRef}
+                style={{ cursor: "pointer" }}
+              >{`${date.value} (${date.dayName})`}</div>
+            );
+          },
+          dataIndex: date.key,
+          key: date.key,
+          // height: 120,
+          width: 80,
+          render: (value, row, index) => {
+            return {
+              data: row,
+              props: {},
+              children: (
+                <>
+                  <div style={{ textAlign: "center" }}>
+                    <Checkbox
+                      disabled={value.disabled}
+                      checked={value.available}
+                      onChange={(e) => {
+                        const obj = {
+                          code: row.code,
+                          isAdd: e.target.checked ? false : true,
+                          date: value.date,
+                        };
+                        dispatch(addDeleteServiceCenterHoliday(navigate, obj));
+                      }}
+                    ></Checkbox>
+                  </div>
+                </>
+              ),
+            };
+          },
+        };
+      });
+      setMonthDatesColumns((prev) => [...prev, ...columns]);
+    }
+  }, [monthDates, serviceCenters]);
+
+  const handleWeekDaysChange = (serviceCenter, selectedDays) => {
+    console.log("serviceCenter: ", serviceCenter);
+    const selected = serviceCenters.find(
+      (item) => item.code === serviceCenter.code
+    );
+    if (!selected) {
+      message.error("Invalid service center.");
+      return;
+    }
+    const existingOffDays = [];
+    for (var holiday of selected.holidays) {
+      if (holiday.offWeekDay) {
+        existingOffDays.push(holiday.offWeekDay);
       }
-      values["code"] = code;
-      dispatch(updateServiceCenter(navigate, values));
-      setEditingKey("");
-    } catch (errInfo) {
-      console.log("Validate Failed:", errInfo);
     }
-  };
 
-  const tableColumns = [
-    {
-      title: "#",
-      dataIndex: "id",
-      key: "id",
-      render: (value, row, index) => {
-        return index + 1;
-      },
-    },
-    {
-      title: "Code",
-      dataIndex: "code",
-      key: "code",
-      editable: false,
-    },
-    {
-      title: "Name",
-      dataIndex: "name",
-      key: "name",
-      editable: true,
-    },
-    // {
-    //   title: "Capacity",
-    //   dataIndex: "slotCapacity",
-    //   key: "slotCapacity",
-    //   editable: true,
-    // },
-    {
-      title: "Operation",
-      dataIndex: "operation",
-      render: (_, serviceCenter) => {
-        const editable = isEditing(serviceCenter);
-        return editable ? (
-          <span>
-            <Button type="link" onClick={() => handleSave(serviceCenter.code)}>
-              Save
-            </Button>
+    let daysToAdd = [];
+    let daysToDelete = [];
 
-            <Popconfirm title="Sure to cancel?" onConfirm={handleCancel}>
-              <Button type="link">Cancel</Button>
-            </Popconfirm>
-          </span>
-        ) : (
-          <Button
-            type="link"
-            disabled={editingKey !== ""}
-            onClick={() => handleEdit(serviceCenter)}
-          >
-            Edit
-          </Button>
-        );
-      },
-    },
-  ];
-
-  const mergedColumns = tableColumns.map((col) => {
-    if (!col.editable) {
-      return col;
+    if (selectedDays.length) {
+      selectedDays.forEach((selectedDay) => {
+        if (!existingOffDays.includes(selectedDay)) {
+          daysToAdd.push(selectedDay);
+        }
+      });
     }
-    return {
-      ...col,
-      onCell: (serviceCenter) => ({
-        serviceCenter,
-        inputType: col.dataIndex === "slotCapacity" ? "number" : "text",
-        dataIndex: col.dataIndex,
-        title: col.title,
-        editing: isEditing(serviceCenter),
-      }),
+
+    if (selectedDays.length) {
+      existingOffDays.forEach((existingOffDay) => {
+        if (!selectedDays.includes(existingOffDay)) {
+          daysToDelete.push(existingOffDay);
+        }
+      });
+    }
+
+    const obj = {
+      code: serviceCenter.code,
+      addDays: daysToAdd,
+      deleteDays: daysToDelete,
     };
-  });
+
+    console.log(obj);
+  };
 
   return (
     <>
@@ -186,31 +327,36 @@ const ServiceCenters = () => {
         title={<Title level={4}>Service Centers</Title>}
         style={{ borderRadius: "8px" }}
       >
+        <Row justify="space-between" style={{ marginBottom: "10px" }}>
+          <Col span={20}>
+            <Row gutter={[4]}>
+              <Col span={6}>
+                <DatePicker
+                  style={{ width: "100%" }}
+                  allowClear={false}
+                  picker="month"
+                  defaultValue={dayjs(dayjs(), dateMonthFormat)}
+                  format={dateMonthFormat}
+                  onChange={(date, dateString) => {
+                    setSelectedMonth(date.month() + 1);
+                    setSelectedYear(date.year());
+                  }}
+                />
+              </Col>
+            </Row>
+          </Col>
+        </Row>
         <Row>
           <Col md={{ span: 24, offset: 0 }}>
-            <Form form={form} component={false}>
-              <Table
-                components={{
-                  body: {
-                    cell: EditableCell,
-                  },
-                }}
-                bordered
-                dataSource={serviceCenters}
-                columns={mergedColumns}
-                pagination={false}
-                rowClassName="editable-row"
-                rowKey="code"
-                loading={{
-                  indicator: (
-                    <div>
-                      <Spin />
-                    </div>
-                  ),
-                  spinning: serviceCentersLoading,
-                }}
-              />
-            </Form>
+            <Table
+              bordered
+              columns={monthDatesColumns}
+              dataSource={tableData}
+              pagination={false}
+              rowKey="code"
+              scroll={{ x: "fit-content" }}
+              loading={serviceCentersLoading || addDeleteHolidayLoading}
+            />
           </Col>
         </Row>
       </Card>

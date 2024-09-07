@@ -45,8 +45,12 @@ const employeesState = {
 const serviceCentersState = {
   loading: false,
   list: [],
+  detailLoading: false,
+  detail: null,
   updateLoading: false,
   updateSuccess: false,
+  addDeleteHolidayLoading: false,
+  addDeleteHolidaySuccess: false,
 };
 
 const userServiceCentersState = {
@@ -159,6 +163,16 @@ const customersByRegNumberState = {
   list: [],
 };
 
+const masterHolidaysState = {
+  loading: false,
+  list: [],
+};
+
+const serviceCenterEmployeesLeavesState = {
+  loading: false,
+  list: [],
+};
+
 const initialState = {
   auth: authState,
   screenLoader: screenLoaderState,
@@ -184,6 +198,8 @@ const initialState = {
   searchAppointments: searchAppointmentsState,
   serviceCentersNextAvailableDates: serviceCentersNextAvailableDatesState,
   customersByRegNumber: customersByRegNumberState,
+  masterHolidays: masterHolidaysState,
+  serviceCenterEmployeesLeaves: serviceCenterEmployeesLeavesState,
 };
 
 export { initialState };

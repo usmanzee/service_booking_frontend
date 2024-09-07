@@ -26,16 +26,18 @@ import {
   customerSendOTP,
   getAvailableSlotsFetch,
   getBookingTransactionsByDateAndServiceCenter,
+  getMasterHolidaysByMonth,
   getServiceCentersFetch,
   getServiceStaff,
   getSlotsFetch,
+  getStaffHolidaysByServiceCenter,
   getVehicleModelsFetch,
   getVehicleOprationsAction,
   getVehicleOprationsByMillageAction,
   searchCustomersByMobileRegOrVinNumber,
+  serviceCenterEmployeeLeavesByMonth,
 } from "../../redux/actions";
 import {
-  convertFloatToHoursMinutes,
   getAvailableTechniciansByDate,
   getBookedHoursByDate,
   getTechniciansTotalAvailableTime,
@@ -43,11 +45,10 @@ import {
   padTo2Digits,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
-import moment from "moment";
 import { CheckCircleOutlined, RightOutlined } from "@ant-design/icons";
 import types from "../../redux/types";
 
-const { Header, Content } = Layout;
+const { Content } = Layout;
 const { Title, Text } = Typography;
 
 const UserBooking = () => {
@@ -86,6 +87,11 @@ const UserBooking = () => {
     (state) => state.staffHolidays.byMonthAndServiceCenter
   );
 
+  const {
+    loading: serviceCenterEmployeesLeavesLoading,
+    list: serviceCenterEmployeesLeaves,
+  } = useSelector((state) => state.serviceCenterEmployeesLeaves);
+
   const { byDateAndServiceCenter: byDateAndServiceCenterBookings } =
     useSelector((state) => state.bookingTransactions);
 
@@ -113,7 +119,12 @@ const UserBooking = () => {
   const [selectedDate, setSelectedDate] = useState(dayjs().format(dateFormat));
   const [selectedServiceCenter, setSelectedServiceCenter] =
     React.useState(null);
+
+  const [serviceAdvisors, setServiceAdvisors] = React.useState([]);
   const [serviceTechnicians, setServiceTechnicians] = React.useState([]);
+  const [serviceCenterEmployeeIds, setServiceCenterEmployeeIds] =
+    React.useState([]);
+
   const [initialRemainingHours, setInitialRemainingHours] = React.useState(0);
   const [remainingHours, setRemainingHours] = React.useState(0);
   const [whatsappChanged, setWhatsappChanged] = React.useState(false);
@@ -158,15 +169,44 @@ const UserBooking = () => {
         getBookingTransactionsByDateAndServiceCenter(navigate, fdate2, code)
       );
       dispatch(getAvailableSlotsFetch(navigate, fdate, code));
+
+      dispatch(getStaffHolidaysByServiceCenter(navigate, fdate2, code, "date"));
+
+      dispatch(getMasterHolidaysByMonth(navigate, fdate2, "date"));
     }
   }, [dispatch, navigate, selectedDate, selectedServiceCenter, userForm]);
 
   React.useEffect(() => {
+    if (selectedDate && serviceCenterEmployeeIds.length) {
+      const date = dayjs(selectedDate).format("DD-MM-YYYY");
+      const obj = {
+        date: date,
+        employeeIds: serviceCenterEmployeeIds,
+      };
+      dispatch(serviceCenterEmployeeLeavesByMonth(navigate, obj, "date"));
+    }
+  }, [dispatch, navigate, selectedDate, serviceCenterEmployeeIds]);
+
+  React.useEffect(() => {
+    const employeeIds = [];
     if (serviceCenterStaff.length) {
-      const technicians = serviceCenterStaff.filter(
-        (item) => item.roleId === 4
-      );
+      const advisors = serviceCenterStaff.filter((item) => {
+        if (!employeeIds.includes(item.employeeId)) {
+          employeeIds.push(item.employeeId);
+        }
+        return item.roleId === 3;
+      });
+
+      const technicians = serviceCenterStaff.filter((item) => {
+        if (!employeeIds.includes(item.employeeId)) {
+          employeeIds.push(item.employeeId);
+        }
+        return item.roleId === 4;
+      });
+
+      setServiceAdvisors(advisors);
       setServiceTechnicians(technicians);
+      setServiceCenterEmployeeIds(employeeIds);
     }
   }, [serviceCenterStaff]);
 
@@ -321,17 +361,23 @@ const UserBooking = () => {
     const availableTechnicians = getAvailableTechniciansByDate(
       serviceTechnicians,
       selectedDate,
-      staffHolidays
+      staffHolidays,
+      serviceCenterEmployeesLeaves
     );
     const techniciansAvailableTime = getTechniciansTotalAvailableTime(
       availableTechnicians.length
     );
     const dateBookedHours = getBookedHoursByDate(dateTransactions);
+    console.log("AHours: ", techniciansAvailableTime);
+    console.log("BHours: ", dateBookedHours);
     const technicianRemainingHours = techniciansAvailableTime - dateBookedHours;
+    console.log("RHours: ", technicianRemainingHours);
+    console.log("SHours: ", selectedTimeHours);
     if (technicianRemainingHours < selectedTimeHours) {
       message.error(
-        "Unfortunately, booking can not be done on this date, please change the date and try again."
+        "Unfortunately, booking can not be done on this date, please change the date and slot and try again."
       );
+      return;
     }
     await dispatch(createNewBooking(navigate, requestData));
     const fdate2 = dayjs(selectedDate).format("DD-MM-YYYY");
@@ -363,18 +409,18 @@ const UserBooking = () => {
         <Row>
           <Col span={24}>
             <Form.Item
-              label="Contact Number"
+              label="Mobile Number"
               name="verifyMobileNumber"
               type="text"
               rules={[
                 {
                   required: true,
-                  message: "Please input Contact Number",
+                  message: "Please input Mobile Number",
                 },
-                {
-                  pattern: /^(?:2|3|4|6|7|9|50|51|52|55|56)[0-9]{7}$/,
-                  message: "Please enter a valid Contact number",
-                },
+                // {
+                //   pattern: /^(?:2|3|4|6|7|9|50|51|52|55|56|57|58|59)[0-9]{7}$/,
+                //   message: "Please enter a valid Mobile number",
+                // },
               ]}
             >
               <Input
@@ -382,7 +428,7 @@ const UserBooking = () => {
                 size="large"
                 addonBefore="+971"
                 type="number"
-                placeholder="Contact Number(9 Digits) e.g; 50xxxxxxx"
+                placeholder="Mobile Number(9 Digits) e.g; 50xxxxxxx"
                 count={{
                   show: true,
                   len: 9,
@@ -503,18 +549,18 @@ const UserBooking = () => {
         <Row>
           <Col span={24}>
             <Form.Item
-              label="Contact Number"
+              label="Mobile Number"
               name="customerMobile"
               type="text"
               rules={[
                 {
                   required: true,
-                  message: "Please input Contact Number",
+                  message: "Please input Mobile Number",
                 },
-                {
-                  pattern: /^(?:2|3|4|6|7|9|50|51|52|55|56)[0-9]{7}$/,
-                  message: "Please enter a valid Contact number",
-                },
+                // {
+                //   pattern: /^(?:2|3|4|6|7|9|50|51|52|55|56|57|58|59)[0-9]{7}$/,
+                //   message: "Please enter a valid Mobile number",
+                // },
               ]}
             >
               <Input
@@ -522,7 +568,7 @@ const UserBooking = () => {
                 size="large"
                 addonBefore="+971"
                 type="number"
-                placeholder="Contact Number(9 Digits) e.g; 50xxxxxxx"
+                placeholder="Mobile Number(9 Digits) e.g; 50xxxxxxx"
                 count={{
                   show: true,
                   len: 9,
@@ -549,10 +595,10 @@ const UserBooking = () => {
                   required: true,
                   message: "Please input Whatsapp number!",
                 },
-                {
-                  pattern: /^(?:2|3|4|6|7|9|50|51|52|55|56)[0-9]{7}$/,
-                  message: "Please enter a valid Whatsapp number",
-                },
+                // {
+                //   pattern: /^(?:2|3|4|6|7|9|50|51|52|55|56|57|58|59)[0-9]{7}$/,
+                //   message: "Please enter a valid Whatsapp number",
+                // },
               ]}
             >
               <Input
@@ -1054,6 +1100,7 @@ const UserBooking = () => {
               otpForm.resetFields();
               userForm.resetFields();
               setSelectedDate(dayjs().format(dateFormat));
+              userForm.setFieldValue("date", dayjs());
               setSelectedVehicleModel(null);
               setWhatsappChanged(false);
               setStep(1);

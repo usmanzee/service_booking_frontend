@@ -112,6 +112,29 @@ export const getServiceCentersFetch = (navigate) => async (dispatch) => {
     });
   }
 };
+export const getServiceCenterDetailFetch =
+  (navigate, code) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.SERVICE_CENTER_DETAIL_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken() },
+      };
+      const response = await API.get(config)(`/api/servicecenter/${code}`);
+      const data = response.data;
+      dispatch({
+        type: types.SERVICE_CENTER_DETAIL_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.SERVICE_CENTER_DETAIL_ERROR,
+      });
+    }
+  };
 
 export const updateServiceCenter =
   (navigate, requestData) => async (dispatch) => {
@@ -139,6 +162,36 @@ export const updateServiceCenter =
       handleError(error, navigate, dispatch);
       dispatch({
         type: types.UPDATE_SERVICE_CENTER_ERROR,
+      });
+    }
+  };
+
+export const addDeleteServiceCenterHoliday =
+  (navigate, requestData) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.ADD_DELETE_SERVICE_CENTER_HOLIDAY_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: {
+          Authorization: "Bearer " + getToken(),
+          "Content-Type": "multipart/form-data",
+        },
+      };
+      const response = await API.post(config)(
+        "/api/servicecenter/add-delete-holiday",
+        requestData
+      );
+      dispatch({
+        type: types.ADD_DELETE_SERVICE_CENTER_HOLIDAY_SUCCESS,
+        payload: response.data,
+      });
+      message.success("Service Center Holiday updated successfully!");
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.ADD_DELETE_SERVICE_CENTER_HOLIDAY_ERROR,
       });
     }
   };
@@ -385,7 +438,7 @@ export const customerSendOTP = (navigate, requestData) => async (dispatch) => {
       dispatch({
         type: types.CUSTOMER_SEND_OTP_ERROR,
       });
-      message.success("Could not send OTP, please try again!");
+      message.error("Could not send OTP, please try again!");
     }
   } catch (error) {
     handleError(error, navigate, dispatch);
@@ -417,7 +470,7 @@ export const customerOTPVerify =
         dispatch({
           type: types.CUSTOMER_VERIFY_OTP_ERROR,
         });
-        message.success("Could not verify OTP, please try again!");
+        message.error("Invalid OTP code, please enter the right code.");
       }
     } catch (error) {
       handleError(error, navigate, dispatch);
@@ -449,6 +502,86 @@ export const getServiceCentersNextAvailableDateFetch =
       handleError(error, navigate, dispatch);
       dispatch({
         type: types.SERVICE_CENTERS_NEXT_AVAILABLE_DATES_ERROR,
+      });
+    }
+  };
+export const getMasterHolidaysByMonth =
+  (navigate, date, actionType = "month") =>
+  async (dispatch) => {
+    try {
+      dispatch({
+        type: types.MASTER_HOLIDAYS_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken() },
+      };
+      const response = await API.get(config)(
+        `/api/common/holidays-by-month?date=${date}&actionType=${actionType}`
+      );
+      const data = response.data;
+      dispatch({
+        type: types.MASTER_HOLIDAYS_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.MASTER_HOLIDAYS_ERROR,
+      });
+    }
+  };
+
+export const serviceCenterEmployeeLeavesByMonth =
+  (navigate, requestData, actionType = "month") =>
+  async (dispatch) => {
+    try {
+      dispatch({
+        type: types.SERVICE_CENTER_EMPLOYEES_LEAVES_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken() },
+      };
+      const bodyData = {
+        ...requestData,
+        actionType,
+      };
+      const response = await API.post(config)(
+        "/api/employee/leaves-by-month",
+        bodyData
+      );
+      const data = response.data;
+      // const data = [
+      //   {
+      //     employeeId: "00000201",
+      //     fromDate: "22/05/2024 12:00:00 AM",
+      //     toDate: "22/05/2024 12:00:00 AM",
+      //   },
+      //   {
+      //     employeeId: "00000201",
+      //     fromDate: "17/05/2024 12:00:00 AM",
+      //     toDate: "17/05/2024 12:00:00 AM",
+      //   },
+      //   {
+      //     employeeId: "00300241",
+      //     fromDate: "14/05/2024 12:00:00 AM",
+      //     toDate: "14/05/2024 12:00:00 AM",
+      //   },
+      //   {
+      //     employeeId: "00011883",
+      //     fromDate: "06/05/2024 12:00:00 AM",
+      //     toDate: "15/05/2024 12:00:00 AM",
+      //   },
+      // ];
+      dispatch({
+        type: types.SERVICE_CENTER_EMPLOYEES_LEAVES_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.SERVICE_CENTER_EMPLOYEES_LEAVES_ERROR,
       });
     }
   };

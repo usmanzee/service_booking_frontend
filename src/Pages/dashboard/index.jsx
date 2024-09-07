@@ -221,7 +221,7 @@ const Dashboard = () => {
       dataIndex: "kmReading",
       key: "kmReading",
       render: (value) => {
-        return `${UAEFormatNumber(value)} KM`;
+        return `${value} KM`;
       },
     },
     {

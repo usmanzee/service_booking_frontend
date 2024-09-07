@@ -95,7 +95,7 @@ export const AppointmentsSearchModal = (props) => {
       dataIndex: "kmReading",
       key: "kmReading",
       render: (value) => {
-        return `${UAEFormatNumber(value)} KM`;
+        return `${value} KM`;
       },
     },
     {

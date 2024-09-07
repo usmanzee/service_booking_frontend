@@ -1,8 +1,16 @@
 import React from "react";
 
-import { Layout, Row, Col, Typography, Spin } from "antd";
-const { Title } = Typography;
+import { Layout, Result, Button } from "antd";
 const { Header, Footer, Content } = Layout;
+
+const handleRedirect = () => {
+  const newUrl = process.env.REACT_APP_AUTH_REROUTE_URL;
+  if (newUrl) {
+    window.location.href = newUrl; // This redirects and refreshes the page
+  } else {
+    console.error("REDIRECT_URL is not defined in the .env file");
+  }
+};
 
 const Unauthorized = () => {
   return (
@@ -10,16 +18,16 @@ const Unauthorized = () => {
       <Layout>
         <Header style={{ background: "#fff" }}></Header>
         <Content style={{ margin: "60px" }}>
-          <Row>
-            <Col
-              xs={{ span: 24, offset: 0 }}
-              lg={{ span: 6, offset: 9 }}
-              md={{ span: 12 }}
-            >
-              <Title className="mb-15">Unauthorized</Title>
-              <Title level={5}>You are not authorized.</Title>
-            </Col>
-          </Row>
+          <Result
+            status="403"
+            title="403"
+            subTitle="Sorry, your session has expired, please reopen the link."
+            extra={
+              <Button type="primary" onClick={handleRedirect}>
+                Click here to reopen
+              </Button>
+            }
+          />
         </Content>
         <Footer
           style={{

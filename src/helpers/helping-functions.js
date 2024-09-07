@@ -1,4 +1,11 @@
 import moment from "moment";
+import dayjs from "dayjs";
+
+var isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
+var isSameOrAfter = require("dayjs/plugin/isSameOrAfter");
+
+dayjs.extend(isSameOrBefore);
+dayjs.extend(isSameOrAfter);
 
 export const asyncForEach = async (array, callback) => {
   for (let index = 0; index < array.length; index++) {
@@ -62,6 +69,40 @@ export const getDaysInWeek = (current) => {
     current.setDate(current.getDate() + 1);
   }
   return week;
+};
+
+export const getDatesForWeek = (weekString) => {
+  // Extract year and week number from the input string
+  const [year, weekWithSuffix] = weekString.split("-");
+  const weekNumber = parseInt(weekWithSuffix, 10);
+
+  // Calculate the start date of the week
+  const firstDayOfYear = new Date(year, 0, 1);
+  const daysOffset = (weekNumber - 1) * 7;
+  const startDate = new Date(
+    firstDayOfYear.setDate(firstDayOfYear.getDate() + daysOffset)
+  );
+
+  // Adjust to the correct start of the week (Monday)
+  const dayOfWeek = startDate.getDay();
+  const startOfWeek = new Date(startDate);
+  if (dayOfWeek === 0) {
+    // If it's Sunday, move to the next Monday
+    startOfWeek.setDate(startOfWeek.getDate() + 1);
+  } else {
+    // Otherwise, adjust to the previous Monday
+    startOfWeek.setDate(startOfWeek.getDate() - (dayOfWeek - 1));
+  }
+
+  // Generate an array of dates for the week
+  const weekDates = [];
+  for (let i = 0; i < 7; i++) {
+    const currentDate = new Date(startOfWeek);
+    currentDate.setDate(startOfWeek.getDate() + i);
+    weekDates.push(currentDate.toString());
+  }
+
+  return weekDates;
 };
 
 export const padTo2Digits = (num) => {
@@ -132,12 +173,35 @@ export const getTransactionsByDate = (bookedTransactions, date) => {
 export const getAvailableTechniciansByDate = (
   technicians,
   date,
-  staffHolidays
+  staffHolidays,
+  serviceCenterEmployeesLeaves
 ) => {
-  return technicians.filter((technician) => {
-    return !staffHolidays.find(
-      (holiday) => holiday.userId === technician.userId && holiday.date === date
+  const formattedDateKey = dayjs(date);
+  let availableTechs = technicians.filter((technician) => {
+    return (
+      !staffHolidays.find(
+        (holiday) =>
+          holiday.userId === technician.userId && holiday.date === date
+      ) &&
+      !serviceCenterEmployeesLeaves.find((leave) => {
+        const formattedFromDate = dayjs(leave.fromDate);
+        const formattedToDate = dayjs(leave.toDate);
+        return (
+          technician.employeeId === leave.employeeId &&
+          formattedDateKey.isSameOrAfter(formattedFromDate, "day") &&
+          formattedDateKey.isSameOrBefore(formattedToDate, "day")
+        );
+      })
     );
+  });
+
+  return availableTechs.filter((technician) => {
+    const availableFromDate = dayjs(technician.fromDate);
+    const availableToDate = dayjs(technician.toDate);
+    return technician.toDate
+      ? formattedDateKey.isSameOrAfter(availableFromDate, "day") &&
+          formattedDateKey.isSameOrBefore(availableToDate, "day")
+      : formattedDateKey.isSameOrAfter(availableFromDate, "day");
   });
 };
 
@@ -148,7 +212,10 @@ export const getBookedHoursByDate = (dateTransactions) => {
     const transactionOperations = transaction.vehicleOperations;
     transactionDoneTime = transactionOperations.reduce(
       (accumulator, operationItem) => {
-        return (accumulator += operationItem.timeHours);
+        return (accumulator +=
+          operationItem.operationId === 13
+            ? operationItem.extraServiceHours
+            : operationItem.timeHours);
       },
       0
     );

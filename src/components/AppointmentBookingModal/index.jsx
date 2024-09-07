@@ -23,6 +23,7 @@ import {
   Table,
   AutoComplete,
   Space,
+  Checkbox,
 } from "antd";
 import moment from "moment/moment";
 import {
@@ -123,6 +124,12 @@ export const AppointmentBookingModal = (props) => {
     resetBookingModalAndForm,
     regNumberCustomersModalOpen,
     setRegNumberCustomersModalOpen,
+    selectedVehicleOperations,
+    showExtraHoursField,
+    setExtraHours,
+    onExtraHourChange,
+    selectedServiceAdvisor,
+    setSelectedServiceAdvisor,
   } = props;
 
   const columns = [
@@ -131,8 +138,9 @@ export const AppointmentBookingModal = (props) => {
       dataIndex: "visitDate",
       key: "visitDate",
       render: (value) => {
-        // return moment(value, "DD/MM/YYYY").format("MMMM, Do YYYY");
-        return moment(value, "YYYY-MM-DD").format("DD MMM, YYYY");
+        return value;
+        // return moment(value, "DD/MM/YYYY").format("DD MMM, YYYY");
+        // return moment(value, "YYYY-MM-DD").format("DD MMM, YYYY");
       },
     },
     {
@@ -457,7 +465,11 @@ export const AppointmentBookingModal = (props) => {
                             .indexOf(input.toLowerCase()) >= 0
                         );
                       }}
-                      onChange={(e) => {
+                      onChange={(value) => {
+                        const advisor = serviceAdvisors.find(
+                          (item) => item.userId === value
+                        );
+                        setSelectedServiceAdvisor(advisor);
                         //  onFilterChange('company_id', e);
                       }}
                     >
@@ -488,10 +500,11 @@ export const AppointmentBookingModal = (props) => {
                         required: true,
                         message: "Please input Customer Mobile!",
                       },
-                      {
-                        pattern: /^(?:2|3|4|6|7|9|50|51|52|55|56)[0-9]{7}$/,
-                        message: "Please enter a valid Mobile number",
-                      },
+                      // {
+                      //   pattern:
+                      //     /^(?:2|3|4|6|7|9|50|51|52|55|56|57|58|59)[0-9]{7}$/,
+                      //   message: "Please enter a valid Mobile number",
+                      // },
                     ]}
                     extra="Enter mobile number and press enter KEY to auto-fill the details"
                   >
@@ -505,7 +518,7 @@ export const AppointmentBookingModal = (props) => {
                       }}
                       disabled={customerLoading}
                       onChange={(e) => {
-                        setCustomerFilledMobile(e.target.value);
+                        // setCustomerFilledMobile(e.target.value);
                         if (!whatsappChanged) {
                           form.setFieldsValue({
                             customerWhatsappNumber: e.target.value,
@@ -532,10 +545,11 @@ export const AppointmentBookingModal = (props) => {
                         required: true,
                         message: "Please input Whatsapp number!",
                       },
-                      {
-                        pattern: /^(?:2|3|4|6|7|9|50|51|52|55|56)[0-9]{7}$/,
-                        message: "Please enter a valid Whatsapp number",
-                      },
+                      // {
+                      //   pattern:
+                      //     /^(?:2|3|4|6|7|9|50|51|52|55|56|57|58|59)[0-9]{7}$/,
+                      //   message: "Please enter a valid Whatsapp number",
+                      // },
                     ]}
                   >
                     <Input
@@ -849,12 +863,19 @@ export const AppointmentBookingModal = (props) => {
                               }}
                             >
                               <Text>{operation.name}</Text>
-                              <Text type="secondary" italic>
-                                {` ${convertFloatToHoursMinutes(
-                                  operation.timeHours
-                                )} 
+                              {/** CHECK FOR EXTRA SERVICE */}
+                              {operation.id !== 13 ? (
+                                <Text type="secondary" italic>
+                                  {` ${convertFloatToHoursMinutes(
+                                    operation.timeHours
+                                  )} 
                                 `}
-                              </Text>
+                                </Text>
+                              ) : (
+                                <Text type="secondary" italic>
+                                  User Defined
+                                </Text>
+                              )}
                             </div>
                           </Select.Option>
                         );
@@ -863,6 +884,48 @@ export const AppointmentBookingModal = (props) => {
                   </Form.Item>
                 </Col>
               </Row>
+              {showExtraHoursField && (
+                <Row>
+                  <Col span={24}>
+                    <Form.Item
+                      label="Extra Service Time(Hours)"
+                      name="extraServiceHours"
+                      type="number"
+                      rules={[
+                        {
+                          required: true,
+                          message: "Please input Extra Service Time!",
+                        },
+                        {
+                          validator: async (rule, values, cb) => {
+                            if (values) {
+                              if (remainingHours < 0) {
+                                return Promise.reject(
+                                  new Error(
+                                    "Extra time should not exceed the remaining time!"
+                                  )
+                                );
+                              }
+                              return Promise.resolve();
+                            }
+                          },
+                        },
+                      ]}
+                    >
+                      <Input
+                        type="number"
+                        placeholder="Extra Service Time"
+                        onChange={(e) => {
+                          console.log(e.target.value);
+                          // setExtraHours(e.target.value);
+                          onExtraHourChange(e.target.value);
+                        }}
+                      />
+                    </Form.Item>
+                  </Col>
+                </Row>
+              )}
+
               <Row>
                 <Col span={24}>
                   <Form.Item
@@ -922,6 +985,29 @@ export const AppointmentBookingModal = (props) => {
               </Form.Item>
             </Col>
           </Row>
+          {/* {!isEditing &&
+            selectedBookingStatus &&
+            (selectedBookingStatus.id === 1 ||
+              selectedBookingStatus.id === 2 ||
+              selectedBookingStatus.id === 3) && (
+              <Row>
+                <Col>
+                  <Form.Item
+                    label=""
+                    name="sendBookingSms"
+                    type="text"
+                    rules={[
+                      {
+                        required: false,
+                        message: "Please input Remarks!",
+                      },
+                    ]}
+                  >
+                    <Checkbox checked>Send booking SMS to customer</Checkbox>
+                  </Form.Item>
+                </Col>
+              </Row>
+            )} */}
         </Form>
       </>
     );
@@ -966,9 +1052,17 @@ export const AppointmentBookingModal = (props) => {
                 <Text strong>Service provider 1</Text>
               </div> */}
               <Divider style={{ margin: "10px 0px" }} orientation="left">
-                Customer Details
+                Advisor / Customer Details
               </Divider>
               <div style={divContainer}>
+                <Text type="secondary">Serivce Advisor Name:</Text>
+                <Text strong>
+                  {selectedServiceAdvisor
+                    ? selectedServiceAdvisor.userName
+                    : "---"}
+                </Text>
+              </div>
+              <div style={{ ...divContainer, marginTop: "10px" }}>
                 <Text type="secondary">Customer Name:</Text>
                 <Text strong>{formValues.customerName}</Text>
               </div>
@@ -999,10 +1093,10 @@ export const AppointmentBookingModal = (props) => {
               </div>
               <div style={{ ...divContainer, marginTop: "10px" }}>
                 <Text type="secondary">Milage(KM):</Text>
-                <Text strong>{UAEFormatNumber(formValues.KmReading)} KM</Text>
+                <Text strong>{formValues.KmReading} KM</Text>
               </div>
               <Divider style={{ margin: "10px 0px" }} orientation="left">
-                Booking Operations/Status
+                Booking Operations / Status / Remarks
               </Divider>
               <div style={{ ...divContainer, marginTop: "10px" }}>
                 <Text type="secondary">Booking Operations:</Text>
@@ -1019,7 +1113,11 @@ export const AppointmentBookingModal = (props) => {
                           marginInlineStart: "8px",
                         }}
                       >
-                        {`${operation.name}(${operation.timeHours} hr)`}
+                        {`${operation.name}(${convertFloatToHoursMinutes(
+                          id === 13
+                            ? formValues.extraServiceHours
+                            : operation.timeHours
+                        )})`}
                       </Tag>
                     );
                   })}
@@ -1028,6 +1126,10 @@ export const AppointmentBookingModal = (props) => {
               <div style={{ ...divContainer, marginTop: "10px" }}>
                 <Text type="secondary">Booking Status:</Text>
                 <Text strong>{selectedBookingStatus.name}</Text>
+              </div>
+              <div style={{ ...divContainer, marginTop: "10px" }}>
+                <Text type="secondary">Remarks:</Text>
+                <Text strong>{form.getFieldValue("remarks")}</Text>
               </div>
             </Card>
           </Col>
@@ -1083,7 +1185,7 @@ export const AppointmentBookingModal = (props) => {
   return (
     <>
       <Modal
-        title={isEditing ? "Update Booking" : "Book New Booking"}
+        title={isEditing ? "Update Booking" : "New Booking"}
         maskClosable={false}
         open={open}
         onOk={onOk}

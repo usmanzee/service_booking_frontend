@@ -5,8 +5,9 @@ import { getToken } from "../../utils/common";
 
 import { handleError } from "../actions";
 
-export const getStaffHolidatByMonthAndServiceCenter =
-  (navigate, date, serviceCenterCode) => async (dispatch) => {
+export const getStaffHolidaysByServiceCenter =
+  (navigate, date, serviceCenterCode, actionType = "month") =>
+  async (dispatch) => {
     try {
       dispatch({
         type: types.STAFF_HOLIDAYS_BY_MONTH_SERVICE_CENTER_FETCH,
@@ -15,7 +16,7 @@ export const getStaffHolidatByMonthAndServiceCenter =
         apiVersion: "baseUrl",
         headers: { Authorization: "Bearer " + getToken() },
       };
-      const url = `/api/staffholiday/by-month-servicecenter?date=${date}&serviceCenterCode=${serviceCenterCode}`;
+      const url = `/api/staffholiday/by-servicecenter?date=${date}&serviceCenterCode=${serviceCenterCode}&actionType=${actionType}`;
 
       const response = await API.get(config)(url);
       const data = response.data;

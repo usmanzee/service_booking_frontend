@@ -12,7 +12,10 @@ import {
 } from "@ant-design/icons";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { getBookingTransactionsByTodayAndServiceCenter } from "../../redux/BookingTransactionActions";
+import {
+  getBookingTransactionsByTodayAndServiceCenter,
+  updateBooking,
+} from "../../redux/BookingTransactionActions";
 import { getBookingStatusesFetch } from "../../redux/actions";
 import { FullScreen, useFullScreenHandle } from "react-full-screen";
 import processGIF from "../../assets/images/process_1.gif";
@@ -28,6 +31,8 @@ const Services = () => {
   const { loading: profileLoading, data: profile } = useSelector(
     (state) => state.profile
   );
+  const { loading: bookingStatusesLoading, list: bookingStatuses } =
+    useSelector((state) => state.bookingStatuses);
   const { byTodayAndServiceCenter: byTodayAndServiceCenterBookings } =
     useSelector((state) => state.bookingTransactions);
   const { loading: bookingTransactionsLoading, list: bookingTransactions } =
@@ -94,12 +99,21 @@ const Services = () => {
     }
   }, [bookingTransactions]);
 
+  const handleStatusChange = async (newStatusId, appointment) => {
+    const requestData = {
+      ...appointment,
+      date: moment(appointment.bookingDate).format("MMM,DD YYYY"),
+      location: appointment.locationCode,
+      timeSlot: appointment.slotCode,
+      vehicleModel: appointment.vehicleModelCode.toString(),
+      vehicleModelYear: appointment.vehicleModelYear.toString(),
+      vehicleRegNo: appointment.vehicleRegNumber.toString(),
+      statusId: newStatusId,
+    };
+    await dispatch(updateBooking(navigate, requestData));
+  };
+
   const columns = [
-    // {
-    //   title: "Booking Date",
-    //   dataIndex: "bookingDate",
-    //   key: "bookingDate",
-    // },
     {
       title: "Booking ID",
       dataIndex: "id",
@@ -123,16 +137,6 @@ const Services = () => {
           value
         );
       },
-      //   render(value, row) {
-      //     return {
-      //       props: {
-      //         style: {
-      //           background: row.statusId === 3 ? "red" : "white",
-      //         },
-      //       },
-      //       children: value,
-      //     };
-      //   },
     },
     {
       title: "Booking Time",
@@ -141,17 +145,14 @@ const Services = () => {
       render: (value) => {
         return twenty4HourTo12Hour(value);
       },
-
-      //   render(value, row) {
-      //     return {
-      //       props: {
-      //         style: {
-      //           background: row.statusId === 3 ? "red" : "white",
-      //         },
-      //       },
-      //       children: twenty4HourTo12Hour(value),
-      //     };
-      //   },
+    },
+    {
+      title: "Service Advisor",
+      dataIndex: "serviceAdvisorName",
+      key: "serviceAdvisorName",
+      render: (value) => {
+        return value ? value : "N/A";
+      },
     },
     {
       title: "Customer Name",
@@ -188,27 +189,29 @@ const Services = () => {
       dataIndex: "kmReading",
       key: "kmReading",
       render: (value) => {
-        return `${UAEFormatNumber(value)} KM`;
+        return `${value} KM`;
       },
     },
-    // {
-    //   title: "Booking Created At",
-    //   dataIndex: "bookingDateTime",
-    //   key: "bookingDateTime",
-    // },
-    // {
-    //   title: "Booking Created By",
-    //   dataIndex: "bookingBy",
-    //   key: "bookingBy",
-    // },
     {
-      title: "Status",
+      title: "Booking Status",
       dataIndex: "statusName",
       key: "statusName",
-      //   defaultSortOrder: "descend",
-      //   sorter: {
-      //     compare: (a, b) => a.statusName - b.statusName,
-      //   },
+      fixed: "right",
+      width: 200,
+      render: (value, row) => {
+        return (
+          <Select
+            style={{ width: "100%" }}
+            defaultValue={row.statusId}
+            disabled={row.statusId === 5}
+            onChange={(newValue) => handleStatusChange(newValue, row)}
+          >
+            {bookingStatuses.map((item) => {
+              return <Select.Option value={item.id}>{item.name}</Select.Option>;
+            })}
+          </Select>
+        );
+      },
     },
   ];
 
@@ -277,7 +280,11 @@ const Services = () => {
                 size="middle"
                 columns={columns}
                 dataSource={filteredTransactions}
-                loading={profileLoading || bookingTransactionsLoading}
+                loading={
+                  profileLoading ||
+                  bookingTransactionsLoading ||
+                  bookingStatusesLoading
+                }
                 pagination={false}
                 rowClassName={(record, index) =>
                   record.statusId === 1

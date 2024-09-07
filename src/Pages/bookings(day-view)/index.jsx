@@ -133,6 +133,8 @@ const DayViewBookings = (props) => {
       title: "Booking Date",
       dataIndex: "bookingDate",
       key: "bookingDate",
+      sorter: (a, b) => new Date(a.bookingDate) - new Date(b.bookingDate),
+      defaultSortOrder: "ascend",
     },
     {
       title: "Booking Time",
@@ -140,6 +142,16 @@ const DayViewBookings = (props) => {
       key: "slotStartTime",
       render: (value) => {
         return twenty4HourTo12Hour(value);
+      },
+      sorter: (a, b) => a.slotStartTime.localeCompare(b.slotStartTime),
+      defaultSortOrder: "ascend",
+    },
+    {
+      title: "Service Advisor",
+      dataIndex: "serviceAdvisorName",
+      key: "serviceAdvisorName",
+      render: (value) => {
+        return value ? value : "N/A";
       },
     },
     {
@@ -177,7 +189,7 @@ const DayViewBookings = (props) => {
       dataIndex: "kmReading",
       key: "kmReading",
       render: (value) => {
-        return `${UAEFormatNumber(value)} KM`;
+        return `${value} KM`;
       },
     },
     {

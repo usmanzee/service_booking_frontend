@@ -136,6 +136,8 @@ const usersReducer = (state = initialState.users, action) => {
       return {
         ...state,
         addUserLoading: true,
+        addUserSuccess: false,
+        addUserError: false,
       };
     case types.ADD_USER_SUCCESS:
       return {
@@ -148,7 +150,8 @@ const usersReducer = (state = initialState.users, action) => {
       return {
         ...state,
         addUserLoading: false,
-        addUserError: false,
+        addUserSuccess: false,
+        addUserError: true,
       };
     case types.UPDATE_USER_FETCH:
       return {
@@ -253,6 +256,22 @@ const serviceCentersReducer = (state = initialState.serviceCenters, action) => {
         ...state,
         loading: false,
       };
+    case types.SERVICE_CENTER_DETAIL_FETCH:
+      return {
+        ...state,
+        detailLoading: true,
+      };
+    case types.SERVICE_CENTER_DETAIL_DATA:
+      return {
+        ...state,
+        detailLoading: false,
+        detail: action.payload,
+      };
+    case types.SERVICE_CENTER_DETAIL_ERROR:
+      return {
+        ...state,
+        detailLoading: false,
+      };
     case types.UPDATE_SERVICE_CENTER_FETCH:
       return {
         ...state,
@@ -272,6 +291,26 @@ const serviceCentersReducer = (state = initialState.serviceCenters, action) => {
         ...state,
         updateLoading: false,
         updateError: false,
+      };
+    case types.ADD_DELETE_SERVICE_CENTER_HOLIDAY_FETCH:
+      return {
+        ...state,
+        addDeleteHolidayLoading: true,
+      };
+    case types.ADD_DELETE_SERVICE_CENTER_HOLIDAY_SUCCESS:
+      return {
+        ...state,
+        addDeleteHolidayLoading: false,
+        addDeleteHolidaySuccess: true,
+        list: state.list.map((item) =>
+          item.code === action.payload.code ? action.payload : item
+        ),
+      };
+    case types.ADD_DELETE_SERVICE_CENTER_HOLIDAY_ERROR:
+      return {
+        ...state,
+        addDeleteHolidayLoading: false,
+        addDeleteHolidaySuccess: false,
       };
     default:
       return state;
@@ -940,6 +979,59 @@ const customersByRegNumberReducer = (
   }
 };
 
+const masterHolidaysReducer = (state = initialState.masterHolidays, action) => {
+  switch (action.type) {
+    case types.MASTER_HOLIDAYS_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.MASTER_HOLIDAYS_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+      };
+    case types.MASTER_HOLIDAYS_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    case types.MASTER_HOLIDAYS_RESET:
+      return initialState.masterHolidays;
+    default:
+      return state;
+  }
+};
+
+const serviceCenterEmployeesLeavesReducer = (
+  state = initialState.serviceCenterEmployeesLeaves,
+  action
+) => {
+  switch (action.type) {
+    case types.SERVICE_CENTER_EMPLOYEES_LEAVES_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.SERVICE_CENTER_EMPLOYEES_LEAVES_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+      };
+    case types.SERVICE_CENTER_EMPLOYEES_LEAVES_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    case types.SERVICE_CENTER_EMPLOYEES_LEAVES_RESET:
+      return initialState.serviceCenterEmployeesLeaves;
+    default:
+      return state;
+  }
+};
+
 const rootReducer = combineReducers({
   auth: authReducer,
   login: loginReducer,
@@ -965,6 +1057,8 @@ const rootReducer = combineReducers({
   searchAppointments: searchAppointmentsReducer,
   serviceCentersNextAvailableDates: serviceCentersNextAvailableDatesReducer,
   customersByRegNumber: customersByRegNumberReducer,
+  masterHolidays: masterHolidaysReducer,
+  serviceCenterEmployeesLeaves: serviceCenterEmployeesLeavesReducer,
 });
 
 export default rootReducer;

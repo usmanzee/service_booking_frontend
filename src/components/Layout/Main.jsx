@@ -22,6 +22,8 @@ import StaffManagement from "../../Pages/saff_management";
 import Services from "../../Pages/services";
 import UserBooking from "../../Pages/user_booking";
 import DayViewBookings from "../../Pages/bookings(day-view)";
+import UpdateServiceCenter from "../../Pages/service_centers/update";
+import BookAppointment from "../../Pages/book_appointment";
 
 export const Main = ({ children }) => {
   const navigate = useNavigate();
@@ -56,10 +58,15 @@ export const Main = ({ children }) => {
         <Route path="/" element={<Dashboard />} />
         <Route path="users" element={<AddUser />} />
         <Route path="service-centers" element={<ServiceCenters />} />
+        <Route
+          path="service-centers/update/:code"
+          element={<UpdateServiceCenter />}
+        />
         <Route path="vehicle-models" element={<VehicleModels />} />
         <Route path="staff-management" element={<StaffManagement />} />
         <Route path="users/edit/:id" element={<EditUser />} />
         <Route path="bookings" element={<Bookings />} />
+        <Route path="book-appointment" element={<BookAppointment />} />
         <Route path="services" element={<Services />} />
         <Route path="day-view-bookings" element={<DayViewBookings />} />
       </Route>

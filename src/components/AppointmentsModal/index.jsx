@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { Button, Modal, Select, Space, Table } from "antd";
+import { Button, Modal, Select, Table } from "antd";
 import {
   UAEFormatNumber,
   twenty4HourTo12Hour,
@@ -9,6 +9,7 @@ import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { updateBooking } from "../../redux/BookingTransactionActions";
 import moment from "moment";
+import { ArrowRightOutlined, EditOutlined } from "@ant-design/icons";
 
 export const AppointmentsModal = (props) => {
   const dispatch = useDispatch();
@@ -25,6 +26,7 @@ export const AppointmentsModal = (props) => {
     bookingStatuses,
     updateBookingLoading,
     updateBookingSuccess,
+    onCarryForwardClick,
   } = props;
 
   const [appointmentToUpdate, setAppointmentToUpdate] = React.useState(null);
@@ -109,7 +111,7 @@ export const AppointmentsModal = (props) => {
       dataIndex: "kmReading",
       key: "kmReading",
       render: (value) => {
-        return `${UAEFormatNumber(value)} KM`;
+        return `${value} KM`;
       },
     },
     {
@@ -132,7 +134,7 @@ export const AppointmentsModal = (props) => {
       dataIndex: "statusId",
       key: "statusId",
       fixed: "right",
-      width: 200,
+      width: 220,
       render: (value, row) => {
         return (
           <Select
@@ -149,23 +151,39 @@ export const AppointmentsModal = (props) => {
       },
     },
     {
-      title: "Action",
+      title: "Actions",
       key: "action",
       fixed: "right",
+      width: 270,
       render: (row, value) => {
         return (
-          <Space size="middle">
-            <Button
-              type="link"
-              onClick={() => {
-                var now = new Date().getTime();
-                setSelectedAppointment({ ...row, uuid: now });
-                onOk();
-              }}
-            >
-              Update
-            </Button>
-          </Space>
+          <>
+            <div>
+              <Button
+                type="primary"
+                icon={<EditOutlined />}
+                iconPosition="start"
+                onClick={() => {
+                  var now = new Date().getTime();
+                  setSelectedAppointment({ ...row, uuid: now });
+                  onOk();
+                }}
+              >
+                Update
+              </Button>
+              <Button
+                type="dashed"
+                icon={<ArrowRightOutlined />}
+                iconPosition="start"
+                style={{ marginLeft: "8px" }}
+                onClick={() => {
+                  onCarryForwardClick(row);
+                }}
+              >
+                Carry Forward
+              </Button>
+            </div>
+          </>
         );
       },
     },
@@ -185,14 +203,15 @@ export const AppointmentsModal = (props) => {
           setAppointments([]);
           onCancel();
         }}
-        width={1200}
+        width={1300}
         cancelButtonProps={{ style: { display: "none" } }}
       >
         <Table
           bordered
           rowKey="id"
           size="middle"
-          scroll={{ x: "fit-content" }}
+          // scroll={{ x: "fit-content" }}
+          scroll={{ x: "calc(800px + 50%)" }}
           columns={columns}
           dataSource={appointments}
           pagination={false}
