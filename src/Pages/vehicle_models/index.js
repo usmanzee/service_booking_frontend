@@ -4,8 +4,6 @@ import {
   Col,
   Form,
   Button,
-  Select,
-  Divider,
   Table,
   Spin,
   Card,
@@ -124,32 +122,32 @@ const VehicleModels = () => {
       key: "desc",
       editable: true,
     },
-    {
-      title: "Operation",
-      dataIndex: "operation",
-      render: (_, vehicleModel) => {
-        const editable = isEditing(vehicleModel);
-        return editable ? (
-          <span>
-            <Button type="link" onClick={() => handleSave(vehicleModel.id)}>
-              Save
-            </Button>
+    // {
+    //   title: "Operation",
+    //   dataIndex: "operation",
+    //   render: (_, vehicleModel) => {
+    //     const editable = isEditing(vehicleModel);
+    //     return editable ? (
+    //       <span>
+    //         <Button type="link" onClick={() => handleSave(vehicleModel.id)}>
+    //           Save
+    //         </Button>
 
-            <Popconfirm title="Sure to cancel?" onConfirm={handleCancel}>
-              <Button type="link">Cancel</Button>
-            </Popconfirm>
-          </span>
-        ) : (
-          <Button
-            type="link"
-            disabled={editingKey !== null}
-            onClick={() => handleEdit(vehicleModel)}
-          >
-            Edit
-          </Button>
-        );
-      },
-    },
+    //         <Popconfirm title="Sure to cancel?" onConfirm={handleCancel}>
+    //           <Button type="link">Cancel</Button>
+    //         </Popconfirm>
+    //       </span>
+    //     ) : (
+    //       <Button
+    //         type="link"
+    //         disabled={editingKey !== null}
+    //         onClick={() => handleEdit(vehicleModel)}
+    //       >
+    //         Edit
+    //       </Button>
+    //     );
+    //   },
+    // },
   ];
 
   const mergedColumns = tableColumns.map((col) => {
@@ -178,11 +176,11 @@ const VehicleModels = () => {
           <Col md={{ span: 24, offset: 0 }}>
             <Form form={form} component={false}>
               <Table
-                components={{
-                  body: {
-                    cell: EditableCell,
-                  },
-                }}
+                // components={{
+                //   body: {
+                //     cell: EditableCell,
+                //   },
+                // }}
                 bordered
                 dataSource={vehicleModels}
                 columns={mergedColumns}

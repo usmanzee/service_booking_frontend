@@ -17,7 +17,7 @@ import {
   Typography,
 } from "antd";
 import dayjs from "dayjs";
-import bgImage from "../../assets/images/user_booking_image_2.jpg";
+import bgImage from "../../assets/images/user_booking_image.jpg";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
@@ -35,18 +35,24 @@ import {
   getVehicleOprationsAction,
   getVehicleOprationsByMillageAction,
   searchCustomersByMobileRegOrVinNumber,
-  serviceCenterEmployeeLeavesByMonth,
+  getServiceCenterEmployeeLeaves,
 } from "../../redux/actions";
 import {
   getAvailableTechniciansByDate,
-  getBookedHoursByDate,
   getTechniciansTotalAvailableTime,
+  getTransactionsBookedHoursByDate,
   getTransactionsByDate,
   padTo2Digits,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
 import { CheckCircleOutlined, RightOutlined } from "@ant-design/icons";
 import types from "../../redux/types";
+import { rolesConstants } from "../../constants";
+import appConfig from "../../appConfig";
+
+const appCode = process.env.REACT_APP_CODE;
+const { userBookingText, userBookingTC, userBookingNumber } =
+  appConfig[appCode] || {};
 
 const { Content } = Layout;
 const { Title, Text } = Typography;
@@ -183,7 +189,7 @@ const UserBooking = () => {
         date: date,
         employeeIds: serviceCenterEmployeeIds,
       };
-      dispatch(serviceCenterEmployeeLeavesByMonth(navigate, obj, "date"));
+      dispatch(getServiceCenterEmployeeLeaves(navigate, obj, "date"));
     }
   }, [dispatch, navigate, selectedDate, serviceCenterEmployeeIds]);
 
@@ -194,14 +200,14 @@ const UserBooking = () => {
         if (!employeeIds.includes(item.employeeId)) {
           employeeIds.push(item.employeeId);
         }
-        return item.roleId === 3;
+        return item.roleCode === rolesConstants.SERVICE_ADVISOR;
       });
 
       const technicians = serviceCenterStaff.filter((item) => {
         if (!employeeIds.includes(item.employeeId)) {
           employeeIds.push(item.employeeId);
         }
-        return item.roleId === 4;
+        return item.roleCode === rolesConstants.SERVICE_TECHNICIAN;
       });
 
       setServiceAdvisors(advisors);
@@ -220,7 +226,8 @@ const UserBooking = () => {
         );
       });
       const techniciansAvailableTime = getTechniciansTotalAvailableTime(
-        availableTechnicians.length
+        availableTechnicians.length,
+        100
       );
       const transactions = bookingTransactions.filter(
         (bookingTransaction) => bookingTransaction.bookingDate === selectedDate
@@ -365,14 +372,11 @@ const UserBooking = () => {
       serviceCenterEmployeesLeaves
     );
     const techniciansAvailableTime = getTechniciansTotalAvailableTime(
-      availableTechnicians.length
+      availableTechnicians.length,
+      100
     );
-    const dateBookedHours = getBookedHoursByDate(dateTransactions);
-    console.log("AHours: ", techniciansAvailableTime);
-    console.log("BHours: ", dateBookedHours);
+    const dateBookedHours = getTransactionsBookedHoursByDate(dateTransactions);
     const technicianRemainingHours = techniciansAvailableTime - dateBookedHours;
-    console.log("RHours: ", technicianRemainingHours);
-    console.log("SHours: ", selectedTimeHours);
     if (technicianRemainingHours < selectedTimeHours) {
       message.error(
         "Unfortunately, booking can not be done on this date, please change the date and slot and try again."
@@ -1127,7 +1131,7 @@ const UserBooking = () => {
     <Layout>
       <Content
         style={{
-          //   height: "100vh",
+          height: step === 3 ? "100%" : "100vh",
           //   backgroundImage: "linear-gradient(to left,#42275a, #734b6d)",
           background: `url(${bgImage})`,
           backgroundSize: "cover",
@@ -1197,16 +1201,7 @@ const UserBooking = () => {
                   <Col span={24}>
                     <div>
                       <Text strong style={{ fontSize: "18px" }}>
-                        If your MG is due to service, feel free to book in with
-                        the team today. With our state-of-the-art workshop,
-                        talented and experienced team of technicians, and host
-                        of manufacturer-approved parts and accessories, we are
-                        able to help keep your vehicle running at its best for
-                        longer. Simply complete the form below with a few key
-                        details and a member of our team will be in touch to
-                        make an appointment at a time that suits you. They will
-                        also be able to detail the full range of services and
-                        pricing. We look forward to hearing from you soon.
+                        {userBookingText}
                       </Text>
                     </div>
                   </Col>
@@ -1219,16 +1214,15 @@ const UserBooking = () => {
                 </div>
                 <div style={{ margin: "10px 0px" }}>
                   <Text italic style={{ fontSize: "18px" }}>
-                    Inter Emirates Motors - MG UAE highly recommend early
-                    booking for your upcoming vehicle service appointment to
-                    ensure prompt and efficient assistance.
+                    {userBookingTC}
                   </Text>
                 </div>
-                <div>
+                {/* <div>
                   <Text italic style={{ fontSize: "18px" }}>
-                    For Further assistance please contact us on 800 64 823
+                    For Further assistance please contact us on{" "}
+                    {userBookingNumber}
                   </Text>
-                </div>
+                </div> */}
               </Col>
               <Col
                 xs={24}

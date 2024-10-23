@@ -27,6 +27,7 @@ import {
   getServiceCentersNextAvailableDateFetch,
 } from "../../redux/actions";
 import { storageConstants } from "../../constants";
+import { CustomIcon } from "../../components";
 
 const { Title, Text } = Typography;
 
@@ -75,14 +76,17 @@ const Dashboard = () => {
   }, [dispatch, navigate]);
 
   React.useEffect(() => {
-    const localSelectedCenterStr = localStorage.getItem(
-      storageConstants.selectedDashboardServiceCenter
-    );
-    const localSelectedCenter = JSON.parse(localSelectedCenterStr);
-    if (localSelectedCenterStr && localSelectedCenter) {
-      setSelectedServiceCenter(localSelectedCenter);
+    // const localSelectedCenterStr = localStorage.getItem(
+    //   storageConstants.selectedDashboardServiceCenter
+    // );
+    // const localSelectedCenter = JSON.parse(localSelectedCenterStr);
+    // if (localSelectedCenterStr && localSelectedCenter) {
+    //   setSelectedServiceCenter(localSelectedCenter);
+    // }
+    if (profile && profile.serviceCenters.length) {
+      // setSelectedServiceCenter(profile.serviceCenters[0]);
     }
-  }, []);
+  }, [profile]);
 
   React.useEffect(() => {
     if (selectedMonth && selectedYear) {
@@ -143,6 +147,7 @@ const Dashboard = () => {
       setAvailableDatesData([dataObject]);
     }
   }, [serviceCenters, nextAvailableDates]);
+
   React.useEffect(() => {
     if (serviceCenters.length && nextAvailableDates.length) {
       const newColumns = serviceCenters.map((serviceCenter) => {
@@ -174,70 +179,112 @@ const Dashboard = () => {
 
   const columns = [
     {
+      title: "ID",
+      dataIndex: "id",
+      key: "id",
+      fixed: "left",
+      width: 80,
+    },
+    {
       title: "Booking Date",
       dataIndex: "bookingDate",
       key: "bookingDate",
+      width: 100,
+      render: (value, row) => {
+        return (
+          <>
+            {row.carryForwardBookingId && (
+              <Avatar
+                style={{
+                  backgroundColor: token.colorWarningBorder,
+                  color: token.colorWarningTextActive,
+                }}
+              >
+                CF
+              </Avatar>
+            )}
+            {` ${value}`}
+          </>
+        );
+      },
+      sorter: (a, b) => new Date(a.bookingDate) - new Date(b.bookingDate),
+      defaultSortOrder: "descend",
     },
     {
       title: "Booking Time",
       dataIndex: "slotStartTime",
       key: "slotStartTime",
+      width: 80,
       render: (value) => {
         return twenty4HourTo12Hour(value);
       },
+      sorter: (a, b) => a.slotStartTime.localeCompare(b.slotStartTime),
     },
     {
       title: "Customer Name",
       dataIndex: "customerName",
       key: "customerName",
+      width: 180,
     },
     {
       title: "Customer Mobile",
       dataIndex: "customerMobile",
       key: "customerMobile",
+      width: 100,
     },
     {
-      title: "Customer Email",
-      dataIndex: "customerEmail",
-      key: "customerEmail",
-    },
-    {
-      title: "Vehicle Reg. Number",
+      title: "Reg. Number",
       dataIndex: "vehicleRegNumber",
       key: "vehicleRegNumber",
+      width: 120,
     },
     {
-      title: "Vehicle Model",
+      title: "VIN. Number",
+      dataIndex: "vinNumber",
+      key: "vinNumber",
+      width: 120,
+    },
+    {
+      title: "Model",
       dataIndex: "vehicleModelName",
       key: "vehicleModelName",
+      width: 150,
     },
     {
-      title: "Vehicle Model Year",
+      title: "Year",
       dataIndex: "vehicleModelYear",
       key: "vehicleModelYear",
+      width: 50,
     },
     {
-      title: "Vehicle Milage(KM)",
+      title: "Milage(KM)",
       dataIndex: "kmReading",
       key: "kmReading",
+      width: 100,
       render: (value) => {
         return `${value} KM`;
       },
     },
     {
-      title: "Booking Created At",
+      title: "Created At",
       dataIndex: "bookingDateTime",
       key: "bookingDateTime",
+      width: 180,
     },
     {
       title: "Booking Created By",
       dataIndex: "bookingBy",
       key: "bookingBy",
+      width: 180,
+      render: (value, row) => {
+        return row.bookingUserName ? row.bookingUserName : value;
+      },
     },
     {
       title: "Status",
       dataIndex: "statusName",
       key: "statusName",
+      width: 180,
     },
   ];
 
@@ -274,7 +321,7 @@ const Dashboard = () => {
           {serviceCenters.length && (
             <Select
               allowClear={true}
-              placeholder="Select Service Center"
+              placeholder="ALL Service Centers"
               style={{ width: "100%" }}
               defaultValue={selectedServiceCenter && selectedServiceCenter.code}
               onChange={(value) => {
@@ -371,7 +418,7 @@ const Dashboard = () => {
                 <>
                   {bookingStatuses.map((item) => {
                     const bookings = filterBookingTransactions.filter(
-                      (transaction) => transaction.statusId === item.id
+                      (transaction) => transaction.statusCode === item.code
                     );
                     return (
                       <Col span={4} style={{ marginBottom: "10px" }}>
@@ -390,17 +437,42 @@ const Dashboard = () => {
                           }
                           bordered={false}
                         >
-                          <Title
-                            level={3}
+                          <div
                             style={{
-                              marginTop: "0px",
-                              marginBottom: "2px",
-                              color: token.colorWarningText,
+                              display: "flex",
+                              flexDirection: "row",
+                              alignItems: "center",
                             }}
                           >
-                            {bookings.length}
-                          </Title>
-                          <Text type="secondary">{item.name}</Text>
+                            <div
+                              style={{
+                                backgroundColor: `${item.hexColorCode}20`,
+                                padding: "6px",
+                                borderRadius: 50,
+                              }}
+                            >
+                              <CustomIcon
+                                type={item.antdLogoName}
+                                style={{
+                                  fontSize: 25,
+                                  color: item.hexColorCode,
+                                }}
+                              />
+                            </div>
+                            <div style={{ marginLeft: "10px" }}>
+                              <Text type="secondary">{item.name}</Text>
+                              <Title
+                                level={3}
+                                style={{
+                                  marginTop: "0px",
+                                  marginBottom: "2px",
+                                  // color: `${item.hexColorCode}`,
+                                }}
+                              >
+                                {bookings.length}
+                              </Title>
+                            </div>
+                          </div>
                         </Card>
                       </Col>
                     );
@@ -432,13 +504,17 @@ const Dashboard = () => {
             bordered={false}
           >
             <Table
-              bordered
               rowKey="id"
               size="middle"
+              scroll={{ x: "fit-content" }}
               columns={columns}
               dataSource={filterBookingTransactions}
               loading={bookingTransactionsLoading}
-              pagination={false}
+              bordered
+              pagination={{
+                pageSize: 10,
+                showSizeChanger: false,
+              }}
             />
           </Card>
         </Col>

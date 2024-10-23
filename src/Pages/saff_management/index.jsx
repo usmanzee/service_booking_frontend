@@ -1,16 +1,23 @@
 import React, { useEffect } from "react";
 import dayjs from "dayjs";
 
-import { Row, Col, Select, Table, Card, DatePicker, Checkbox } from "antd";
+import {
+  Row,
+  Col,
+  Select,
+  Table,
+  Card,
+  DatePicker,
+  Checkbox,
+  Result,
+} from "antd";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 
 import {
-  getUsersAction,
-  getServiceCentersFetch,
   createDeleteHoliday,
   getStaffHolidaysByServiceCenter,
-  serviceCenterEmployeeLeavesByMonth,
+  getServiceCenterEmployeeLeaves,
   getServiceStaff,
   getMasterHolidaysByMonth,
 } from "../../redux/actions";
@@ -18,6 +25,8 @@ import {
   getAllDaysInMonth,
   padTo2Digits,
 } from "../../helpers/helping-functions";
+import { PageLoader } from "../../components";
+import { rolesConstants } from "../../constants";
 
 const StaffManagement = () => {
   const dateMonthFormat = "YYYY-MM";
@@ -95,7 +104,7 @@ const StaffManagement = () => {
         date: date,
         employeeIds: serviceCenterEmployeeIds,
       };
-      dispatch(serviceCenterEmployeeLeavesByMonth(navigate, obj));
+      dispatch(getServiceCenterEmployeeLeaves(navigate, obj));
     }
   }, [
     dispatch,
@@ -134,6 +143,9 @@ const StaffManagement = () => {
           employeeId: staff.employeeId,
           employeeName: staff.userName,
           roleName: staff.roleName,
+          availibility: staff.toDate
+            ? `${staff.fromDate} - ${staff.toDate}`
+            : `${staff.fromDate} - Continue`,
         };
         for (const monthDate of monthDates) {
           const formattedDateKeyString = dayjs(monthDate.key).format(
@@ -204,7 +216,11 @@ const StaffManagement = () => {
             holidayId: isHolidayExists ? isHolidayExists.id : null,
             date: monthDate.key,
             day: monthDate.dayValue,
-            available: !isHolidayExists && !isOnLeave && isStaffAvailableOnDate, //&& !isSunday,
+            available:
+              !isHolidayExists &&
+              !isOnLeave &&
+              isStaffAvailableOnDate &&
+              !isServiceCenterOffDay, //&& !isSunday,
             disabled:
               isMasterHolidy ||
               !dayjs(todayDate).isSameOrBefore(dayjs(monthDate.key)) ||
@@ -259,9 +275,15 @@ const StaffManagement = () => {
           key: "roleName",
           fixed: "left",
           width: 170,
-          defaultSortOrder: "descend",
-          sortDirections: ["descend", "ascend"],
           sorter: (a, b) => a.roleName.localeCompare(b.roleName),
+          defaultSortOrder: "ascend",
+        },
+        {
+          title: "Availibility",
+          dataIndex: "availibility",
+          key: "availibility",
+          fixed: "left",
+          width: 180,
         },
       ]);
       const columns = monthDates.map((date, index) => {
@@ -326,7 +348,7 @@ const StaffManagement = () => {
       });
       setMonthDatesColumns((prev) => [...prev, ...columns]);
     }
-  }, [selectedServiceCenter, monthDates]);
+  }, [selectedServiceCenter, monthDates, selectedMonth, selectedYear]);
 
   React.useEffect(() => {
     if (monthDatesColumns.length && dayRef.current) {
@@ -351,66 +373,84 @@ const StaffManagement = () => {
         title="Staff Management (Availability)"
         style={{ borderRadius: "8px" }}
       >
-        <Row justify="space-between" style={{ marginBottom: "10px" }}>
-          <Col span={20}>
-            <Row gutter={[4]}>
-              <Col span={6}>
-                <DatePicker
-                  style={{ width: "100%" }}
-                  allowClear={false}
-                  picker="month"
-                  defaultValue={dayjs(dayjs(), dateMonthFormat)}
-                  format={dateMonthFormat}
-                  onChange={(date, dateString) => {
-                    setSelectedMonth(date.month() + 1);
-                    setSelectedYear(date.year());
-                  }}
-                />
-              </Col>
-              <Col span={6}>
-                {selectedServiceCenter && (
-                  <Select
-                    style={{ width: "100%" }}
-                    defaultValue={selectedServiceCenter.code}
-                    onChange={(value) => {
-                      const selected = profile.serviceCenters.find(
-                        (item) => item.code === value
-                      );
-                      setSelectedServiceCenter(selected);
-                    }}
-                    options={profile.serviceCenters.map((serviceCenter) => {
-                      return {
-                        value: serviceCenter.code,
-                        label: serviceCenter.name,
-                      };
-                    })}
-                  />
-                )}
+        {profileLoading ? (
+          <PageLoader />
+        ) : profile &&
+          ![
+            rolesConstants.SUPER_ADMIN,
+            rolesConstants.ADMIN,
+            rolesConstants.RECEPTIONIST,
+          ].includes(profile.roleCode) ? (
+          <Result
+            status="403"
+            title="Unauthorized"
+            subTitle="Sorry, you are not authorized to access this page."
+          />
+        ) : (
+          <>
+            <Row justify="space-between" style={{ marginBottom: "10px" }}>
+              <Col span={20}>
+                <Row gutter={[4]}>
+                  <Col span={6}>
+                    <DatePicker
+                      style={{ width: "100%" }}
+                      allowClear={false}
+                      picker="month"
+                      defaultValue={dayjs(dayjs(), dateMonthFormat)}
+                      format={dateMonthFormat}
+                      onChange={(date, dateString) => {
+                        setSelectedMonth(date.month() + 1);
+                        setSelectedYear(date.year());
+                      }}
+                    />
+                  </Col>
+                  <Col span={6}>
+                    {selectedServiceCenter && (
+                      <Select
+                        style={{ width: "100%" }}
+                        defaultValue={selectedServiceCenter.code}
+                        onChange={(value) => {
+                          const selected = profile.serviceCenters.find(
+                            (item) => item.code === value
+                          );
+                          setSelectedServiceCenter(selected);
+                        }}
+                        options={profile.serviceCenters.map((serviceCenter) => {
+                          return {
+                            value: serviceCenter.code,
+                            label: serviceCenter.name,
+                          };
+                        })}
+                      />
+                    )}
+                  </Col>
+                </Row>
               </Col>
             </Row>
-          </Col>
-        </Row>
-        <Row>
-          <Col md={{ span: 24, offset: 0 }}>
-            <Table
-              bordered
-              // dataSource={serviceAdvisors}
-              // columns={usersTableColumns}
-              columns={monthDatesColumns}
-              dataSource={tableData}
-              pagination={false}
-              rowKey="user_id"
-              scroll={{ x: "fit-content" }}
-              loading={
-                profileLoading ||
-                staffHolidaysLoading ||
-                serviceCenterStaffLoading ||
-                masterHolidaysLoading ||
-                serviceCenterEmployeesLeavesLoading
-              }
-            />
-          </Col>
-        </Row>
+            <Row>
+              <Col md={{ span: 24, offset: 0 }}>
+                <Table
+                  bordered
+                  // dataSource={serviceAdvisors}
+                  // columns={usersTableColumns}
+                  columns={monthDatesColumns}
+                  dataSource={tableData}
+                  pagination={false}
+                  rowKey="user_id"
+                  scroll={{ x: "fit-content" }}
+                  // scroll={{ x: "fit-content", y: "calc(100vh - 150px)" }}
+                  loading={
+                    profileLoading ||
+                    staffHolidaysLoading ||
+                    serviceCenterStaffLoading ||
+                    masterHolidaysLoading ||
+                    serviceCenterEmployeesLeavesLoading
+                  }
+                />
+              </Col>
+            </Row>
+          </>
+        )}
       </Card>
     </>
   );

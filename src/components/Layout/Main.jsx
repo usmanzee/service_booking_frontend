@@ -1,5 +1,4 @@
 import React, { useEffect } from "react";
-import { useDispatch, useSelector } from "react-redux";
 import {
   Navigate,
   Route,
@@ -7,7 +6,6 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { getProfileAction } from "../../redux/actions";
 import ProtectedRoutes from "./ProtectedRoutes";
 import AddUser from "../../Pages/users/add_user";
 import Login from "../../Pages/login";
@@ -23,7 +21,8 @@ import Services from "../../Pages/services";
 import UserBooking from "../../Pages/user_booking";
 import DayViewBookings from "../../Pages/bookings(day-view)";
 import UpdateServiceCenter from "../../Pages/service_centers/update";
-import BookAppointment from "../../Pages/book_appointment";
+import AddBooking from "../../Pages/add_booking";
+import UpdateBooking from "../../Pages/update_booking";
 
 export const Main = ({ children }) => {
   const navigate = useNavigate();
@@ -66,7 +65,8 @@ export const Main = ({ children }) => {
         <Route path="staff-management" element={<StaffManagement />} />
         <Route path="users/edit/:id" element={<EditUser />} />
         <Route path="bookings" element={<Bookings />} />
-        <Route path="book-appointment" element={<BookAppointment />} />
+        <Route path="add-booking" element={<AddBooking />} />
+        <Route path="update-booking/:id" element={<UpdateBooking />} />
         <Route path="services" element={<Services />} />
         <Route path="day-view-bookings" element={<DayViewBookings />} />
       </Route>

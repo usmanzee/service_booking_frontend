@@ -15,12 +15,24 @@ export const storageConstants = {
   selectedDashboardServiceCenter: "selectedDashboardServiceCenter",
 };
 
-export const roles = [
-  { id: 1, name: "ADMIN" },
-  { id: 2, name: "USER" },
-  { id: 3, name: "SERVICE_ADVISOR" },
-  { id: 4, name: "SERVICE_TECHNICIAN" },
-];
+export const rolesConstants = {
+  SUPER_ADMIN: "SUPER_ADMIN",
+  ADMIN: "ADMIN",
+  RECEPTIONIST: "RECEPTIONIST",
+  SERVICE_ADVISOR: "SERVICE_ADVISOR",
+  SERVICE_TECHNICIAN: "SERVICE_TECHNICIAN",
+  VIEW_ONLY: "VIEW_ONLY",
+};
+
+export const bookingStatusConstants = {
+  APPOINTMENT_BOOKED: "APPOINTMENT_BOOKED",
+  CUSTOMER_ARRIVED: "CUSTOMER_ARRIVED",
+  WORK_IN_PROGRESS: "WORK_IN_PROGRESS",
+  COMPLETED: "COMPLETED",
+  DELIVERED: "DELIVERED",
+  CANCELLED: "CANCELLED",
+  NO_SHOW: "NO_SHOW",
+};
 
 export const weekDays = [
   {
@@ -53,14 +65,56 @@ export const weekDays = [
   },
 ];
 
-export const pgRoutes = (roleId) => {
-  const userRoutes = [
+export const pgRoutes = (roleCode) => {
+  const receiptionRoutes = [
+    { name: "Dashboard", path: "/", icon: <HomeOutlined /> },
     {
-      name: "Services",
+      name: "Today Services",
       path: "/services",
       icon: <FundProjectionScreenOutlined />,
     },
+    {
+      name: "Staff Management",
+      path: "/staff-management",
+      icon: <UserSwitchOutlined />,
+    },
     { name: "Bookings", path: "/bookings", icon: <TableOutlined /> },
+    {
+      name: "Bookings(Search)",
+      path: "/day-view-bookings",
+      icon: <LayoutOutlined />,
+    },
+  ];
+  const serviceAdvisorRoutes = [
+    {
+      name: "Today Services",
+      path: "/services",
+      icon: <FundProjectionScreenOutlined />,
+    },
+    {
+      name: "Bookings(Search)",
+      path: "/day-view-bookings",
+      icon: <LayoutOutlined />,
+    },
+  ];
+  const serviceTechnicianRoutes = [
+    {
+      name: "Today Services",
+      path: "/services",
+      icon: <FundProjectionScreenOutlined />,
+    },
+    {
+      name: "Bookings(Search)",
+      path: "/day-view-bookings",
+      icon: <LayoutOutlined />,
+    },
+  ];
+  const viewOnlyRoutes = [
+    {
+      name: "Today Services",
+      path: "/services",
+      icon: <FundProjectionScreenOutlined />,
+    },
     {
       name: "Bookings(Search)",
       path: "/day-view-bookings",
@@ -70,16 +124,35 @@ export const pgRoutes = (roleId) => {
   const adminRoutes = [
     { name: "Dashboard", path: "/", icon: <HomeOutlined /> },
     {
-      name: "Services",
+      name: "Today Services",
+      path: "/services",
+      icon: <FundProjectionScreenOutlined />,
+    },
+    {
+      name: "Staff Management",
+      path: "/staff-management",
+      icon: <UserSwitchOutlined />,
+    },
+    { name: "Bookings", path: "/bookings", icon: <TableOutlined /> },
+    {
+      name: "Bookings(Search)",
+      path: "/day-view-bookings",
+      icon: <LayoutOutlined />,
+    },
+  ];
+  const superAdminRoutes = [
+    { name: "Dashboard", path: "/", icon: <HomeOutlined /> },
+    {
+      name: "Today Services",
       path: "/services",
       icon: <FundProjectionScreenOutlined />,
     },
     { name: "Users", path: "/users", icon: <UserAddOutlined /> },
-    {
-      name: "Vehicle Models",
-      path: "/vehicle-models",
-      icon: <CarOutlined />,
-    },
+    // {
+    //   name: "Vehicle Models",
+    //   path: "/vehicle-models",
+    //   icon: <CarOutlined />,
+    // },
     {
       name: "Service Centers",
       path: "/service-centers",
@@ -98,16 +171,20 @@ export const pgRoutes = (roleId) => {
     },
   ];
 
-  switch (roleId) {
-    case 1:
+  switch (roleCode) {
+    case rolesConstants.SUPER_ADMIN:
+      return superAdminRoutes;
+    case rolesConstants.ADMIN:
       return adminRoutes;
-    case 2:
-      return userRoutes;
-    case 3:
-      return userRoutes;
-    case 4:
-      return userRoutes;
+    case rolesConstants.RECEPTIONIST:
+      return receiptionRoutes;
+    case rolesConstants.SERVICE_ADVISOR:
+      return serviceAdvisorRoutes;
+    case rolesConstants.SERVICE_TECHNICIAN:
+      return serviceTechnicianRoutes;
+    case rolesConstants.VIEW_ONLY:
+      return viewOnlyRoutes;
     default:
-      return userRoutes;
+      return receiptionRoutes;
   }
 };

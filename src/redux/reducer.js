@@ -2,6 +2,7 @@ import { combineReducers } from "redux";
 import types from "./types";
 
 import { initialState } from "./initial_state";
+import { bookingStatusConstants } from "../constants";
 
 const authReducer = (state = initialState.auth, action) => {
   switch (action.type) {
@@ -466,32 +467,59 @@ const bookingTransactionsReducer = (
   action
 ) => {
   switch (action.type) {
-    case types.BOOKING_TRANSACTIONS_FETCH:
+    case types.BOOKING_TRANSACTIONS_BY_MONTH_AND_SERVICE_CENTER_FETCH:
+      console.log(action.payload);
       return {
         ...state,
-        loading: true,
         byMonthAndServiceCenter: {
           ...state.byMonthAndServiceCenter,
-          loading: true,
+          // loading: true,
+          ...(action.payload === "REFRESH" && { refreshing: true }),
+          ...(action.payload === "FETCH" && { loading: true }),
         },
       };
-    case types.BOOKING_TRANSACTIONS_DATA:
+    case types.BOOKING_TRANSACTIONS_BY_MONTH_AND_SERVICE_CENTER_DATA:
       return {
         ...state,
-        loading: false,
-        list: action.payload,
         byMonthAndServiceCenter: {
           ...state.byMonthAndServiceCenter,
           loading: false,
+          refreshing: false,
           list: action.payload,
         },
       };
-    case types.BOOKING_TRANSACTIONS_ERROR:
+    case types.BOOKING_TRANSACTIONS_BY_MONTH_AND_SERVICE_CENTER_ERROR:
       return {
         ...state,
-        loading: false,
         byMonthAndServiceCenter: {
           ...state.byMonthAndServiceCenter,
+          loading: false,
+          refreshing: false,
+        },
+      };
+
+    case types.BOOKING_TRANSACTION_DETAILS_FETCH:
+      return {
+        ...state,
+        detail: {
+          ...state.detail,
+          loading: true,
+        },
+      };
+    case types.BOOKING_TRANSACTION_DETAILS_DATA:
+      return {
+        ...state,
+        detail: {
+          ...state.detail,
+          loading: false,
+          data: action.payload,
+        },
+      };
+    case types.BOOKING_TRANSACTION_DETAILS_ERROR:
+      return {
+        ...state,
+        detail: {
+          ...state.detail,
           loading: false,
         },
       };
@@ -499,7 +527,6 @@ const bookingTransactionsReducer = (
     case types.BOOKING_TRANSACTIONS_BY_MONTH_FETCH:
       return {
         ...state,
-        loading: true,
         byMonth: {
           ...state.byMonth,
           loading: true,
@@ -508,7 +535,6 @@ const bookingTransactionsReducer = (
     case types.BOOKING_TRANSACTIONS_BY_MONTH_DATA:
       return {
         ...state,
-        loading: false,
         list: action.payload,
         byMonth: {
           ...state.byMonth,
@@ -519,7 +545,6 @@ const bookingTransactionsReducer = (
     case types.BOOKING_TRANSACTIONS_BY_MONTH_ERROR:
       return {
         ...state,
-        loading: false,
         byMonth: {
           ...state.byMonth,
           loading: false,
@@ -528,7 +553,6 @@ const bookingTransactionsReducer = (
     case types.BOOKING_TRANSACTIONS_BY_TODAY_SERVICE_CENTER_FETCH:
       return {
         ...state,
-        loading: true,
         byTodayAndServiceCenter: {
           ...state.byTodayAndServiceCenter,
           loading: true,
@@ -537,8 +561,6 @@ const bookingTransactionsReducer = (
     case types.BOOKING_TRANSACTIONS_BY_TODAY_SERVICE_CENTER_DATA:
       return {
         ...state,
-        loading: false,
-        list: action.payload,
         byTodayAndServiceCenter: {
           ...state.byTodayAndServiceCenter,
           loading: false,
@@ -548,7 +570,6 @@ const bookingTransactionsReducer = (
     case types.BOOKING_TRANSACTIONS_BY_TODAY_SERVICE_CENTER_ERROR:
       return {
         ...state,
-        loading: false,
         byTodayAndServiceCenter: {
           ...state.byTodayAndServiceCenter,
           loading: false,
@@ -557,7 +578,6 @@ const bookingTransactionsReducer = (
     case types.BOOKING_TRANSACTIONS_BY_DATE_SERVICE_CENTER_FETCH:
       return {
         ...state,
-        loading: true,
         byDateAndServiceCenter: {
           ...state.byDateAndServiceCenter,
           loading: true,
@@ -566,8 +586,6 @@ const bookingTransactionsReducer = (
     case types.BOOKING_TRANSACTIONS_BY_DATE_SERVICE_CENTER_DATA:
       return {
         ...state,
-        loading: false,
-        list: action.payload,
         byDateAndServiceCenter: {
           ...state.byDateAndServiceCenter,
           loading: false,
@@ -577,10 +595,45 @@ const bookingTransactionsReducer = (
     case types.BOOKING_TRANSACTIONS_BY_DATE_SERVICE_CENTER_ERROR:
       return {
         ...state,
-        loading: false,
         byDateAndServiceCenter: {
           ...state.byDateAndServiceCenter,
           loading: false,
+        },
+      };
+    case types.SEARCH_APPOINTMENTS_FETCH:
+      return {
+        ...state,
+        searchAppointments: {
+          ...state.searchAppointments,
+          ...(action.payload === "REFRESH" && { refreshing: true }),
+          ...(action.payload === "FETCH" && { loading: true }),
+        },
+      };
+    case types.SEARCH_APPOINTMENTS_DATA:
+      return {
+        ...state,
+        searchAppointments: {
+          ...state.searchAppointments,
+          loading: false,
+          refreshing: false,
+          list: action.payload,
+        },
+      };
+    case types.SEARCH_APPOINTMENTS_ERROR:
+      return {
+        ...state,
+        searchAppointments: {
+          ...state.searchAppointments,
+          loading: false,
+          refreshing: false,
+        },
+      };
+    case types.SEARCH_APPOINTMENTS_RESET:
+      return {
+        ...state,
+        searchAppointments: {
+          ...state.searchAppointments,
+          list: initialState.searchAppointments,
         },
       };
     case types.BOOKING_TRANSACTION_CREATE_FETCH:
@@ -594,7 +647,6 @@ const bookingTransactionsReducer = (
         ...state,
         addLoading: false,
         addSuccess: true,
-        list: [...state.list, action.payload],
         byMonthAndServiceCenter: {
           ...state.byMonthAndServiceCenter,
           list: [...state.byMonthAndServiceCenter.list, action.payload],
@@ -613,29 +665,34 @@ const bookingTransactionsReducer = (
         updateSuccess: false,
       };
     case types.BOOKING_TRANSACTION_UPDATE_SUCCESS:
-      let newList = state.list;
       let newByMonthAndServiceCenter = state.byMonthAndServiceCenter.list;
-      if (action.payload.statusId === 6) {
-        newList = state.list.filter((item) => item.id !== action.payload.id);
+      if (
+        action.payload.statusCode === bookingStatusConstants.CANCELLED ||
+        bookingStatusConstants.NO_SHOW
+      ) {
         newByMonthAndServiceCenter = state.byMonthAndServiceCenter.list.filter(
           (item) => item.id !== action.payload.id
         );
       } else {
-        newList = state.list.map((item) =>
-          item.id === action.payload.id ? action.payload : item
-        );
         newByMonthAndServiceCenter = state.byMonthAndServiceCenter.list.map(
           (item) => (item.id === action.payload.id ? action.payload : item)
         );
       }
+      const updatedSearchAppointments = state.searchAppointments.list.map(
+        (item) =>
+          item.id === action.payload.id ? { ...item, ...action.payload } : item
+      );
       return {
         ...state,
         updateLoading: false,
         updateSuccess: true,
-        list: newList,
         byMonthAndServiceCenter: {
           ...state.byMonthAndServiceCenter,
           list: newByMonthAndServiceCenter,
+        },
+        searchAppointments: {
+          ...state.searchAppointments,
+          list: updatedSearchAppointments,
         },
       };
     case types.BOOKING_TRANSACTION_UPDATE_ERROR:
@@ -905,18 +962,22 @@ const searchAppointmentsReducer = (
     case types.SEARCH_APPOINTMENTS_FETCH:
       return {
         ...state,
-        loading: true,
+        // loading: true,
+        ...(action.payload === "REFRESH" && { refreshing: true }),
+        ...(action.payload === "FETCH" && { loading: true }),
       };
     case types.SEARCH_APPOINTMENTS_DATA:
       return {
         ...state,
         loading: false,
+        refreshing: false,
         list: action.payload,
       };
     case types.SEARCH_APPOINTMENTS_ERROR:
       return {
         ...state,
         loading: false,
+        refreshing: false,
       };
     case types.SEARCH_APPOINTMENTS_RESET:
       return initialState.searchAppointments;
@@ -1054,7 +1115,7 @@ const rootReducer = combineReducers({
   vehicleOperationsByMillage: vehicleOperationsByMillageReducer,
   customerHistory: customerHistoryReducer,
   customerOTP: customerSendOTPReducer,
-  searchAppointments: searchAppointmentsReducer,
+  // searchAppointments: searchAppointmentsReducer,
   serviceCentersNextAvailableDates: serviceCentersNextAvailableDatesReducer,
   customersByRegNumber: customersByRegNumberReducer,
   masterHolidays: masterHolidaysReducer,

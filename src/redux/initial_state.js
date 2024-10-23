@@ -81,10 +81,13 @@ const availableTimeSlotsState = {
 };
 
 const bookingTransactionsState = {
-  loading: false,
-  list: [],
+  detail: {
+    loading: false,
+    data: null,
+  },
   byMonthAndServiceCenter: {
     loading: false,
+    refreshing: false,
     list: [],
   },
   byMonth: {
@@ -97,6 +100,11 @@ const bookingTransactionsState = {
   },
   byDateAndServiceCenter: {
     loading: false,
+    list: [],
+  },
+  searchAppointments: {
+    loading: false,
+    refreshing: false,
     list: [],
   },
   addLoading: false,
@@ -148,11 +156,6 @@ const customerOTPState = {
   verifiedLoading: false,
 };
 
-const searchAppointmentsState = {
-  loading: false,
-  list: [],
-};
-
 const serviceCentersNextAvailableDatesState = {
   loading: false,
   list: [],
@@ -195,7 +198,6 @@ const initialState = {
   vehicleOperationsByMillage: vehicleOperationsByMillageState,
   customerHistory: customerHistoryState,
   customerOTP: customerOTPState,
-  searchAppointments: searchAppointmentsState,
   serviceCentersNextAvailableDates: serviceCentersNextAvailableDatesState,
   customersByRegNumber: customersByRegNumberState,
   masterHolidays: masterHolidaysState,

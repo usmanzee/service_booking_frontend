@@ -1,8 +1,17 @@
 import React from "react";
-import "./index.css";
-import { Card, Col, Image, Radio, Row, Select, Table, Typography } from "antd";
 import {
-  UAEFormatNumber,
+  Card,
+  Col,
+  Image,
+  Popover,
+  Row,
+  Select,
+  Table,
+  Typography,
+} from "antd";
+import {
+  convertFloatToHoursMinutes,
+  hexToRgba,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
 import {
@@ -18,10 +27,20 @@ import {
 } from "../../redux/BookingTransactionActions";
 import { getBookingStatusesFetch } from "../../redux/actions";
 import { FullScreen, useFullScreenHandle } from "react-full-screen";
-import processGIF from "../../assets/images/process_1.gif";
+import processGIF from "../../assets/images/process.gif";
 import moment from "moment";
+import { bookingStatusConstants, rolesConstants } from "../../constants";
 
 const { Text } = Typography;
+
+const {
+  SUPER_ADMIN,
+  ADMIN,
+  RECEPTIONIST,
+  SERVICE_ADVISOR,
+  SERVICE_TECHNICIAN,
+  VIEW_ONLY,
+} = rolesConstants;
 
 const Services = () => {
   const dispatch = useDispatch();
@@ -40,11 +59,11 @@ const Services = () => {
 
   const [isFullScreen, setIsFullScreen] = React.useState(false);
   const [todayDate] = React.useState(moment().format("DD-MM-YYYY"));
-  //   const [todayDate] = React.useState("15-02-2024");
+  // const [todayDate] = React.useState("29-09-2024");
   const [selectedServiceCenter, setSelectedServiceCenter] =
     React.useState(null);
 
-  const [filteredTransactions, setFilteredTransactions] = React.useState(null);
+  const [filteredTransactions, setFilteredTransactions] = React.useState([]);
 
   React.useEffect(() => {
     dispatch(getBookingStatusesFetch(navigate));
@@ -90,16 +109,17 @@ const Services = () => {
       const sortedTransaction = bookingTransactions
         .filter(
           (transaction) =>
-            transaction.statusId !== 5 || transaction.statusId !== 6
+            transaction.statusCode !== bookingStatusConstants.CANCELLED ||
+            transaction.statusCode !== bookingStatusConstants.NO_SHOW
         )
-        .sort((a, b) => b.statusId - a.statusId);
+        .sort((a, b) => b.statusCode - a.statusCode);
       setFilteredTransactions(sortedTransaction);
     } else {
       setFilteredTransactions([]);
     }
   }, [bookingTransactions]);
 
-  const handleStatusChange = async (newStatusId, appointment) => {
+  const handleStatusChange = async (newStatusCode, appointment) => {
     const requestData = {
       ...appointment,
       date: moment(appointment.bookingDate).format("MMM,DD YYYY"),
@@ -108,33 +128,67 @@ const Services = () => {
       vehicleModel: appointment.vehicleModelCode.toString(),
       vehicleModelYear: appointment.vehicleModelYear.toString(),
       vehicleRegNo: appointment.vehicleRegNumber.toString(),
-      statusId: newStatusId,
+      statusCode: newStatusCode,
+      actionType: "updateStatus",
     };
     await dispatch(updateBooking(navigate, requestData));
   };
 
+  const renderIdText = (row) => {
+    return (
+      <Popover
+        overlayStyle={{ whiteSpace: "pre-line" }}
+        placement="top"
+        title="Services"
+        content={
+          <>
+            <ul style={{ paddingLeft: "24px" }}>
+              {row.vehicleOperations &&
+                row.vehicleOperations.map((item) => (
+                  <li>
+                    {`${item.name} (${convertFloatToHoursMinutes(
+                      item.timeHours === 0
+                        ? item.extraServiceHours
+                        : item.timeHours
+                    )})`}
+                    <br />
+                  </li>
+                ))}
+            </ul>
+          </>
+        }
+      >
+        <Text style={{ textDecoration: "underline" }}>{row.id}</Text>
+      </Popover>
+    );
+  };
+
   const columns = [
     {
-      title: "Booking ID",
+      title: "ID",
       dataIndex: "id",
       key: "id",
+      width: 100,
       render: (value, row) => {
-        return row.statusId === 3 ? (
-          <>
-            {/* <Radio checked={true}>{value}</Radio> */}
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "row",
-                alignItems: "center",
-              }}
-            >
-              <Image width={20} src={processGIF} />
-              <div style={{ marginLeft: "5px" }}>{value}</div>
-            </div>
-          </>
-        ) : (
-          value
+        return (
+          <div style={{ cursor: "pointer" }}>
+            {row.statusCode === bookingStatusConstants.WORK_IN_PROGRESS ? (
+              <>
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "row",
+                    alignItems: "center",
+                  }}
+                >
+                  <Image width={20} src={processGIF} preview={false} />
+                  <div style={{ marginLeft: "5px" }}>{renderIdText(row)}</div>
+                </div>
+              </>
+            ) : (
+              renderIdText(row)
+            )}
+          </div>
         );
       },
     },
@@ -142,9 +196,21 @@ const Services = () => {
       title: "Booking Time",
       dataIndex: "slotStartTime",
       key: "slotStartTime",
-      render: (value) => {
-        return twenty4HourTo12Hour(value);
+      width: 90,
+      render(value, row) {
+        return {
+          props: {
+            style: {
+              backgroundColor: row.statusColorCode
+                ? hexToRgba(row.statusColorCode, 0.1)
+                : "transparent",
+            },
+          },
+          children: twenty4HourTo12Hour(value),
+        };
       },
+      sorter: (a, b) => a.slotStartTime.localeCompare(b.slotStartTime),
+      defaultSortOrder: "ascend",
     },
     {
       title: "Service Advisor",
@@ -165,27 +231,27 @@ const Services = () => {
       key: "customerMobile",
     },
     {
-      title: "Customer Email",
-      dataIndex: "customerEmail",
-      key: "customerEmail",
-    },
-    {
-      title: "Vehicle Reg. Number",
+      title: "Reg. Number",
       dataIndex: "vehicleRegNumber",
       key: "vehicleRegNumber",
     },
     {
-      title: "Vehicle Model",
+      title: "VIN. Number",
+      dataIndex: "vinNumber",
+      key: "vinNumber",
+    },
+    {
+      title: "Model",
       dataIndex: "vehicleModelName",
       key: "vehicleModelName",
     },
     {
-      title: "Vehicle Model Year",
+      title: "Model Year",
       dataIndex: "vehicleModelYear",
       key: "vehicleModelYear",
     },
     {
-      title: "Vehicle Milage(KM)",
+      title: "Milage(KM)",
       dataIndex: "kmReading",
       key: "kmReading",
       render: (value) => {
@@ -193,27 +259,55 @@ const Services = () => {
       },
     },
     {
+      title: "Remarks/Notes",
+      dataIndex: "remarks",
+      key: "remarks",
+      render: (value) => (value ? value : "---"),
+    },
+    {
       title: "Booking Status",
       dataIndex: "statusName",
       key: "statusName",
       fixed: "right",
-      width: 200,
       render: (value, row) => {
-        return (
-          <Select
-            style={{ width: "100%" }}
-            defaultValue={row.statusId}
-            disabled={row.statusId === 5}
-            onChange={(newValue) => handleStatusChange(newValue, row)}
-          >
-            {bookingStatuses.map((item) => {
-              return <Select.Option value={item.id}>{item.name}</Select.Option>;
-            })}
-          </Select>
-        );
+        return {
+          props: {
+            style: {
+              backgroundColor: row.statusColorCode
+                ? hexToRgba(row.statusColorCode, 0.1)
+                : "transparent",
+            },
+          },
+          children:
+            profile && profile.roleCode === VIEW_ONLY ? (
+              value
+            ) : (
+              <Select
+                style={{ width: "100%" }}
+                defaultValue={row.statusCode}
+                disabled={row.statusCode === bookingStatusConstants.CANCELLED}
+                onChange={(newValue) => handleStatusChange(newValue, row)}
+              >
+                {bookingStatuses.map((item) => {
+                  return (
+                    <Select.Option value={item.code}>{item.name}</Select.Option>
+                  );
+                })}
+              </Select>
+            ),
+        };
       },
+      sorter: (a, b) => a.statusCode.localeCompare(b.statusCode),
     },
   ];
+
+  const onRow = (record) => ({
+    style: {
+      backgroundColor: record.statusColorCode
+        ? hexToRgba(record.statusColorCode, 0.5)
+        : "transparent",
+    },
+  });
 
   return (
     <>
@@ -257,7 +351,10 @@ const Services = () => {
                   style={{ display: "flex", justifyContent: "space-between" }}
                 >
                   <div>
-                    <DatabaseOutlined /> <Text>Today Bookings</Text>
+                    <DatabaseOutlined />{" "}
+                    <Text>
+                      {`Today Appointments(${filteredTransactions.length})`}{" "}
+                    </Text>
                   </div>
                   {isFullScreen ? (
                     <FullscreenExitOutlined
@@ -286,27 +383,8 @@ const Services = () => {
                   bookingStatusesLoading
                 }
                 pagination={false}
-                rowClassName={(record, index) =>
-                  record.statusId === 1
-                    ? "customer-awaiting"
-                    : record.statusId === 2
-                    ? "customer-arrived"
-                    : record.statusId === 3
-                    ? "in-proces-row"
-                    : ""
-                }
-                onRow={(record) => {
-                  return {
-                    props: {
-                      style: { backgroundColor: "red" },
-                    },
-                    onDoubleClick: () => {
-                      // setActiveRecord(record);
-                      // setIsModalVisible(true);
-                      console.log(record);
-                    },
-                  };
-                }}
+                rowHoverable={false}
+                onRow={onRow}
               />
             </Card>
           </Col>

@@ -94,7 +94,7 @@ const Login = () => {
             textAlign: "center",
           }}
         >
-          <p> Copyright © 2024</p>
+          <p> Copyright © {new Date().getFullYear()}</p>
         </Footer>
       </Layout>
     </>

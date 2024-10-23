@@ -88,7 +88,7 @@ export const updateUserAction =
         apiVersion: "baseUrl",
         headers: { Authorization: "Bearer " + getToken() },
       };
-      const response = await API.put(config)(
+      const response = await API.post(config)(
         `/api/user/update/${userId}`,
         requestData
       );
@@ -97,7 +97,7 @@ export const updateUserAction =
         payload: response.data,
       });
       message.success("User Updated Successfully.");
-      navigate(-1);
+      // navigate(-1);
     } catch (error) {
       handleError(error, navigate, dispatch);
       dispatch({

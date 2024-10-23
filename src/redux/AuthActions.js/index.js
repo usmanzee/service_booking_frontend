@@ -28,17 +28,10 @@ export const authAction = (authToken, navigate) => async (dispatch) => {
     dispatch({
       type: types.AUTH_SUCCESS,
     });
-    const redirectUrl =
-      response.data.redirectUrl && response.data.redirectUrl !== ""
-        ? response.data.redirectUrl
-        : localStorage.getItem("redirectUrl") || null;
-    if (redirectUrl) {
-      localStorage.removeItem("redirectUrl");
-      // navigate(decodeURIComponent(redirectUrl));
-      navigate("/bookings");
-    } else {
-      navigate("/bookings");
-    }
+    const redirectUrl = response.data.redirecturl
+      ? response.data.redirecturl
+      : "/day-view-bookings";
+    navigate(decodeURIComponent(redirectUrl));
     message.success("Logged In.");
   } catch (error) {
     dispatch({
@@ -61,7 +54,10 @@ export const loginAction = (requestData, navigate) => async (dispatch) => {
     dispatch({
       type: types.USER_LOGIN_SUCCESS,
     });
-    navigate("/bookings");
+    const redirectUrl = response.data.redirecturl
+      ? response.data.redirecturl
+      : "/day-view-bookings";
+    navigate(decodeURIComponent(redirectUrl));
     message.success("Logged In.");
   } catch (error) {
     dispatch({

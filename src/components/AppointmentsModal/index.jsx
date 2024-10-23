@@ -1,44 +1,52 @@
 import * as React from "react";
-
-import { Button, Modal, Select, Table } from "antd";
 import {
-  UAEFormatNumber,
+  Avatar,
+  Button,
+  Modal,
+  Popover,
+  Select,
+  Table,
+  theme,
+  Typography,
+} from "antd";
+import {
+  convertFloatToHoursMinutes,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
 import { useDispatch } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { updateBooking } from "../../redux/BookingTransactionActions";
 import moment from "moment";
 import { ArrowRightOutlined, EditOutlined } from "@ant-design/icons";
 
+const { Text } = Typography;
+
 export const AppointmentsModal = (props) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const { token } = theme.useToken();
   const {
     open,
     onOk,
     onCancel,
     appointments,
     setAppointments,
-    selectedAppointment,
-    setSelectedAppointment,
     bookingStatusesLoading,
     bookingStatuses,
     updateBookingLoading,
     updateBookingSuccess,
-    onCarryForwardClick,
   } = props;
 
   const [appointmentToUpdate, setAppointmentToUpdate] = React.useState(null);
-  const [updatedStatusId, setUpdatedStatusId] = React.useState(null);
+  const [updatedStatusCode, setUpdatedStatusCode] = React.useState(null);
 
   React.useEffect(() => {
-    if (updateBookingSuccess && appointmentToUpdate && updatedStatusId) {
+    if (updateBookingSuccess && appointmentToUpdate && updatedStatusCode) {
       const newList = appointments.map((item) =>
         item.id === appointmentToUpdate.id
           ? {
               ...item,
-              statusId: updatedStatusId,
+              statusCode: updatedStatusCode,
             }
           : item
       );
@@ -46,9 +54,9 @@ export const AppointmentsModal = (props) => {
     }
   }, [updateBookingSuccess]);
 
-  const handleStatusChange = async (newStatusId, appointment) => {
+  const handleStatusChange = async (newStatusCode, appointment) => {
     setAppointmentToUpdate(appointment);
-    setUpdatedStatusId(newStatusId);
+    setUpdatedStatusCode(newStatusCode);
     const requestData = {
       ...appointment,
       date: moment(appointment.bookingDate).format("MMM,DD YYYY"),
@@ -57,21 +65,78 @@ export const AppointmentsModal = (props) => {
       vehicleModel: appointment.vehicleModelCode.toString(),
       vehicleModelYear: appointment.vehicleModelYear.toString(),
       vehicleRegNo: appointment.vehicleRegNumber.toString(),
-      statusId: newStatusId,
+      statusCode: newStatusCode,
+      actionType: "updateStatus",
     };
     await dispatch(updateBooking(navigate, requestData));
   };
 
   const columns = [
     {
+      title: "ID",
+      dataIndex: "id",
+      key: "id",
+      fixed: "left",
+      width: 80,
+      render: (_, row) => {
+        return (
+          <Popover
+            overlayStyle={{ whiteSpace: "pre-line" }}
+            placement="top"
+            title="Services"
+            content={
+              <>
+                <ul style={{ paddingLeft: "24px" }}>
+                  {row.vehicleOperations &&
+                    row.vehicleOperations.map((item) => (
+                      <li>
+                        {`${item.name} (${convertFloatToHoursMinutes(
+                          item.timeHours === 0
+                            ? item.extraServiceHours
+                            : item.timeHours
+                        )})`}
+                        <br />
+                      </li>
+                    ))}
+                </ul>
+              </>
+            }
+          >
+            <Text style={{ textDecoration: "underline", cursor: "pointer" }}>
+              {row.id}
+            </Text>
+          </Popover>
+        );
+      },
+    },
+    {
       title: "Booking Date",
       dataIndex: "bookingDate",
       key: "bookingDate",
+      width: 100,
+      render: (value, row) => {
+        return (
+          <>
+            {row.carryForwardBookingId && (
+              <Avatar
+                style={{
+                  backgroundColor: token.colorWarningBorder,
+                  color: token.colorWarningTextActive,
+                }}
+              >
+                CF
+              </Avatar>
+            )}
+            {` ${value}`}
+          </>
+        );
+      },
     },
     {
       title: "Booking Time",
       dataIndex: "slotStartTime",
       key: "slotStartTime",
+      width: 80,
       render: (value) => {
         return twenty4HourTo12Hour(value);
       },
@@ -80,71 +145,87 @@ export const AppointmentsModal = (props) => {
       title: "Customer Name",
       dataIndex: "customerName",
       key: "customerName",
+      width: 180,
     },
     {
       title: "Customer Mobile",
       dataIndex: "customerMobile",
       key: "customerMobile",
+      width: 100,
     },
     {
-      title: "Customer Email",
-      dataIndex: "customerEmail",
-      key: "customerEmail",
-    },
-    {
-      title: "Vehicle Reg. Number",
+      title: "Reg. Number",
       dataIndex: "vehicleRegNumber",
       key: "vehicleRegNumber",
+      width: 120,
     },
     {
-      title: "Vehicle Model",
+      title: "VIN. Number",
+      dataIndex: "vinNumber",
+      key: "vinNumber",
+      width: 120,
+    },
+    {
+      title: "Model",
       dataIndex: "vehicleModelName",
       key: "vehicleModelName",
+      width: 150,
     },
     {
-      title: "Vehicle Model Year",
+      title: "Year",
       dataIndex: "vehicleModelYear",
       key: "vehicleModelYear",
+      width: 50,
     },
     {
-      title: "Vehicle Milage(KM)",
+      title: "Milage(KM)",
       dataIndex: "kmReading",
       key: "kmReading",
+      width: 100,
       render: (value) => {
         return `${value} KM`;
       },
     },
     {
-      title: "Booking Created At",
+      title: "Created At",
       dataIndex: "bookingDateTime",
       key: "bookingDateTime",
+      width: 180,
     },
     {
       title: "Booking Created By",
       dataIndex: "bookingBy",
       key: "bookingBy",
+      width: 180,
+      render: (value, row) => {
+        return row.bookingUserName ? row.bookingUserName : value;
+      },
     },
-    // {
-    //   title: "Status",
-    //   dataIndex: "statusId",
-    //   key: "statusId",
-    // },
+    {
+      title: "Remarks/Notes",
+      dataIndex: "remarks",
+      key: "remarks",
+      fixed: "right",
+      width: 180,
+      render: (value) => (value ? value : "---"),
+    },
     {
       title: "Booking Status",
-      dataIndex: "statusId",
-      key: "statusId",
+      dataIndex: "statusCode",
+      key: "statusCode",
       fixed: "right",
       width: 220,
       render: (value, row) => {
         return (
           <Select
             style={{ width: "100%" }}
-            defaultValue={row.statusId}
-            disabled={row.statusId === 5}
+            value={row.statusCode}
             onChange={(newValue) => handleStatusChange(newValue, row)}
           >
             {bookingStatuses.map((item) => {
-              return <Select.Option value={item.id}>{item.name}</Select.Option>;
+              return (
+                <Select.Option value={item.code}>{item.name}</Select.Option>
+              );
             })}
           </Select>
         );
@@ -154,34 +235,37 @@ export const AppointmentsModal = (props) => {
       title: "Actions",
       key: "action",
       fixed: "right",
-      width: 270,
+      width: 160,
       render: (row, value) => {
         return (
           <>
-            <div>
-              <Button
-                type="primary"
-                icon={<EditOutlined />}
-                iconPosition="start"
-                onClick={() => {
-                  var now = new Date().getTime();
-                  setSelectedAppointment({ ...row, uuid: now });
-                  onOk();
-                }}
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              <Link
+                to={`/update-booking/${row.id}`}
+                target="_blank"
+                style={{ marginBottom: "8px" }}
               >
-                Update
-              </Button>
-              <Button
-                type="dashed"
-                icon={<ArrowRightOutlined />}
-                iconPosition="start"
-                style={{ marginLeft: "8px" }}
-                onClick={() => {
-                  onCarryForwardClick(row);
-                }}
+                <Button
+                  type="primary"
+                  icon={<EditOutlined />}
+                  iconPosition="start"
+                  style={{ width: "140px" }}
+                >
+                  Update
+                </Button>
+              </Link>
+              <Link
+                to={`/add-booking?serviceCenterCode=${row.locationCode}&carryForward=${row.id}`}
+                target="_blank"
               >
-                Carry Forward
-              </Button>
+                <Button
+                  type="dashed"
+                  icon={<ArrowRightOutlined />}
+                  iconPosition="start"
+                >
+                  Carry Forward
+                </Button>
+              </Link>
             </div>
           </>
         );
@@ -203,18 +287,21 @@ export const AppointmentsModal = (props) => {
           setAppointments([]);
           onCancel();
         }}
-        width={1300}
+        width={"90%"}
         cancelButtonProps={{ style: { display: "none" } }}
       >
         <Table
           bordered
           rowKey="id"
           size="middle"
-          // scroll={{ x: "fit-content" }}
-          scroll={{ x: "calc(800px + 50%)" }}
+          // scroll={{ x: "calc(20%)" }}
+          scroll={{ x: "fit-content" }}
           columns={columns}
           dataSource={appointments}
-          pagination={false}
+          pagination={{
+            pageSize: 10,
+            showSizeChanger: false,
+          }}
           loading={bookingStatusesLoading || updateBookingLoading}
         />
       </Modal>

@@ -5,6 +5,32 @@ import { getToken } from "../../utils/common";
 
 import { handleError } from "../actions";
 
+export const getBookingTransactionsDetails =
+  (navigate, id) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.BOOKING_TRANSACTION_DETAILS_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken() },
+      };
+      const url = `/api/bookingtransaction/${id}`;
+
+      const response = await API.get(config)(url);
+      const data = response.data;
+      dispatch({
+        type: types.BOOKING_TRANSACTION_DETAILS_DATA,
+        payload: data ? data : null,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.BOOKING_TRANSACTION_DETAILS_ERROR,
+      });
+    }
+  };
+
 export const getBookingTransactionsByTodayAndServiceCenter =
   (navigate, date, serviceCenterCode, isUpdate = false) =>
   async (dispatch) => {
@@ -67,15 +93,14 @@ export const getBookingTransactionsByDateAndServiceCenter =
     }
   };
 
-export const getBookingTransactions =
-  (navigate, date, serviceCenterCode, isUpdate = false) =>
+export const getBookingTransactionsByMonthAndServiceCenter =
+  (navigate, date, serviceCenterCode, isRefresh = false) =>
   async (dispatch) => {
     try {
-      if (!isUpdate) {
-        dispatch({
-          type: types.BOOKING_TRANSACTIONS_FETCH,
-        });
-      }
+      dispatch({
+        type: types.BOOKING_TRANSACTIONS_BY_MONTH_AND_SERVICE_CENTER_FETCH,
+        payload: isRefresh ? "REFRESH" : "FETCH",
+      });
       const config = {
         apiVersion: "baseUrl",
         headers: { Authorization: "Bearer " + getToken() },
@@ -85,16 +110,14 @@ export const getBookingTransactions =
       const response = await API.get(config)(url);
       const data = response.data;
       dispatch({
-        type: types.BOOKING_TRANSACTIONS_DATA,
+        type: types.BOOKING_TRANSACTIONS_BY_MONTH_AND_SERVICE_CENTER_DATA,
         payload: data,
       });
     } catch (error) {
-      if (!isUpdate) {
-        handleError(error, navigate, dispatch);
-        dispatch({
-          type: types.BOOKING_TRANSACTIONS_ERROR,
-        });
-      }
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.BOOKING_TRANSACTIONS_BY_MONTH_AND_SERVICE_CENTER_ERROR,
+      });
     }
   };
 export const getBookingTransactionsByMonth =
@@ -136,12 +159,15 @@ export const searchAppointments =
     customerMobileNumber = null,
     customerName = null,
     serviceCenterCode = null,
-    serviceAdvisorUserId = null
+    serviceAdvisorUserId = null,
+    statusCodes = null,
+    isRefresh = false
   ) =>
   async (dispatch) => {
     try {
       dispatch({
         type: types.SEARCH_APPOINTMENTS_FETCH,
+        payload: isRefresh ? "REFRESH" : "FETCH",
       });
       const config = {
         apiVersion: "baseUrl",
@@ -188,6 +214,17 @@ export const searchAppointments =
           query += `&serviceAdvisorUserId=${serviceAdvisorUserId}`;
         } else {
           query += `?serviceAdvisorUserId=${serviceAdvisorUserId}`;
+        }
+      }
+      if (statusCodes) {
+        if (query) {
+          query += `&statusCodes=${
+            statusCodes.length ? statusCodes.toString() : null
+          }`;
+        } else {
+          query += `?statusCodes=${
+            statusCodes.length ? statusCodes.toString() : null
+          }`;
         }
       }
       const url = `/api/bookingtransaction/search${query}`;
@@ -246,7 +283,7 @@ export const updateBooking = (navigate, requestData) => async (dispatch) => {
         "Content-Type": "multipart/form-data",
       },
     };
-    const response = await API.put(config)(
+    const response = await API.post(config)(
       "/api/bookingtransaction/update",
       requestData
     );

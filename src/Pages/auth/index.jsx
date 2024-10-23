@@ -1,13 +1,11 @@
 import React, { useEffect } from "react";
-
-import { Layout, Row, Col, Typography, Spin } from "antd";
+import { Layout, Row, Col, Typography, Spin, Result } from "antd";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
-
 import { logoutAction, authAction } from "../../redux/actions";
 
 const { Title } = Typography;
-const { Header, Footer, Content } = Layout;
+const { Footer, Content } = Layout;
 
 const Auth = () => {
   const navigate = useNavigate();
@@ -17,61 +15,58 @@ const Auth = () => {
   const search = location.search;
   let urlParams = new URLSearchParams(search);
 
-  const authLoading = useSelector((state) => state.auth.loading);
+  const { loading: authLoading, error: authError } = useSelector(
+    (state) => state.auth
+  );
 
   useEffect(() => {
     if (urlParams.get("token")) {
-      console.log("AUTH HERE");
       //Do Authentication
       dispatch(logoutAction(navigate));
       dispatch(authAction(urlParams.get("token"), navigate));
-    } else {
-      // navigate("/unauthorized");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <>
-      <Layout>
-        <Header style={{ background: "#fff" }}></Header>
-        <Content style={{ margin: "60px" }}>
-          {authLoading ? (
-            <Spin tip="Authenticating, please wait...">
-              <Row>
-                <Col
-                  xs={{ span: 24, offset: 0 }}
-                  lg={{ span: 6, offset: 9 }}
-                  md={{ span: 12 }}
-                >
-                  <Title className="mb-15">Authenticating</Title>
-                  {/* <Title level={5}>Authenticating! Please wait...</Title> */}
-                </Col>
-              </Row>
-            </Spin>
-          ) : (
+      {/* <Layout> */}
+      <Content
+        style={{
+          height: "100vh",
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        {authLoading ? (
+          <Spin tip="Authenticating, please wait...">
             <Row>
-              <Col
-                xs={{ span: 24, offset: 0 }}
-                lg={{ span: 6, offset: 9 }}
-                md={{ span: 12 }}
-              >
-                <Title className="mb-15">UnAuthorized</Title>
-                {/* <Title level={5}>Authenticating! Please wait...</Title> */}
+              <Col span={24}>
+                <Title className="mb-15">Authenticating</Title>
               </Col>
             </Row>
-          )}
-        </Content>
-        <Footer
-          style={{
-            bottom: "0px",
-            position: "fixed",
-            width: "100%",
-            textAlign: "center",
-          }}
-        >
-          <p> Copyright © 2024</p>
-        </Footer>
-      </Layout>
+          </Spin>
+        ) : authError ? (
+          <Result
+            status="500"
+            title="Server Error"
+            subTitle="Sorry, something went wrong. Please contact support."
+          />
+        ) : (
+          ""
+        )}
+      </Content>
+      <Footer
+        style={{
+          bottom: "0px",
+          position: "fixed",
+          width: "100%",
+          textAlign: "center",
+        }}
+      >
+        <p> Copyright © {new Date().getFullYear()}</p>
+      </Footer>
+      {/* </Layout> */}
     </>
   );
 };

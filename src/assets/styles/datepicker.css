@@ -1,0 +1,51 @@
+:root {
+  /* MG colors */
+  /* --primary-color: #a03232;
+  --keyboard-selected-color: #cb6167; */
+
+  /* Skoda colors */
+  --primary-color: #4ba82e;
+  --keyboard-selected-color: #81c26c;
+
+  --hover-color: gray;
+}
+
+.react-datepicker,
+.react-datepicker__month-container {
+  width: 100%;
+}
+
+.react-datepicker__day {
+  margin: 0.5rem !important;
+  padding: 0.8rem 1.5rem;
+  margin-left: 0.1rem;
+}
+
+.react-datepicker__day-name {
+  margin: 0px !important;
+  padding: 2rem;
+  font-weight: bold;
+}
+
+.react-datepicker__day--selected {
+  background: var(--primary-color) !important; /* Using the Skoda color */
+  color: #fff !important;
+}
+
+.react-datepicker__day--keyboard-selected:hover {
+  background: var(--hover-color);
+}
+
+.react-datepicker__day--today {
+  border: 1.5px dotted var(--primary-color); /* Using the Skoda color */
+  border-radius: 5px;
+}
+
+.react-datepicker__day--keyboard-selected {
+  background: var(--keyboard-selected-color) !important;
+  color: #000 !important;
+}
+
+.react-datepicker__day--keyboard-selected:hover {
+  background: var(--hover-color);
+}

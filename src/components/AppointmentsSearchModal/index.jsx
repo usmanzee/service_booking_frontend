@@ -1,45 +1,49 @@
 import * as React from "react";
-
 import {
+  Avatar,
   Button,
   Col,
   DatePicker,
   Input,
   Modal,
+  Popover,
   Row,
-  Select,
   Space,
   Table,
   Typography,
   message,
+  theme,
 } from "antd";
 import {
-  UAEFormatNumber,
+  convertFloatToHoursMinutes,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
-import {
-  searchAppointments,
-  updateBooking,
-} from "../../redux/BookingTransactionActions";
-import moment from "moment";
+import { Link, useNavigate } from "react-router-dom";
+import { searchAppointments } from "../../redux/BookingTransactionActions";
 import types from "../../redux/types";
+import { ArrowRightOutlined, EditOutlined } from "@ant-design/icons";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 export const AppointmentsSearchModal = (props) => {
   const dateFormat = "DD-MM-YYYY";
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { open, onOk, onCancel, selectedAppointment, setSelectedAppointment } =
-    props;
+  const { token } = theme.useToken();
 
-  const { loading: searchAppointmentsLoading, list: searchAppointmentsData } =
-    useSelector((state) => state.searchAppointments);
+  const { open, onOk, onCancel, profile } = props;
 
-  const [appointmentToUpdate, setAppointmentToUpdate] = React.useState(null);
-  const [updatedStatusId, setUpdatedStatusId] = React.useState(null);
+  const { searchAppointments: searchAppointmentsBookings } = useSelector(
+    (state) => state.bookingTransactions
+  );
+
+  const {
+    loading: searchAppointmentsLoading,
+    refreshing: searchAppointmentsRefreshing,
+    list: searchAppointmentsData,
+  } = searchAppointmentsBookings;
+
   const [date, setDate] = React.useState(null);
   const [dateStr, setDateStr] = React.useState(null);
   const [customerName, setCustomerName] = React.useState(null);
@@ -48,109 +52,203 @@ export const AppointmentsSearchModal = (props) => {
 
   const columns = [
     {
+      title: "ID",
+      dataIndex: "id",
+      key: "id",
+      fixed: "left",
+      width: 80,
+      render: (_, row) => {
+        return (
+          <Popover
+            overlayStyle={{ whiteSpace: "pre-line" }}
+            placement="top"
+            title="Services"
+            content={
+              <>
+                <ul style={{ paddingLeft: "24px" }}>
+                  {row.vehicleOperations &&
+                    row.vehicleOperations.map((item) => (
+                      <li>
+                        {`${item.name} (${convertFloatToHoursMinutes(
+                          item.timeHours === 0
+                            ? item.extraServiceHours
+                            : item.timeHours
+                        )})`}
+                        <br />
+                      </li>
+                    ))}
+                </ul>
+              </>
+            }
+          >
+            <Text style={{ textDecoration: "underline", cursor: "pointer" }}>
+              {row.id}
+            </Text>
+          </Popover>
+        );
+      },
+    },
+    {
       title: "Booking Date",
       dataIndex: "bookingDate",
       key: "bookingDate",
+      width: 100,
+      render: (value, row) => {
+        return (
+          <>
+            {row.carryForwardBookingId && (
+              <Avatar
+                style={{
+                  backgroundColor: token.colorWarningBorder,
+                  color: token.colorWarningTextActive,
+                }}
+              >
+                CF
+              </Avatar>
+            )}
+            {` ${value}`}
+          </>
+        );
+      },
+      sorter: (a, b) => new Date(a.bookingDate) - new Date(b.bookingDate),
+      defaultSortOrder: "descend",
     },
     {
       title: "Booking Time",
       dataIndex: "slotStartTime",
       key: "slotStartTime",
+      width: 80,
       render: (value) => {
         return twenty4HourTo12Hour(value);
+      },
+      sorter: (a, b) => a.slotStartTime.localeCompare(b.slotStartTime),
+      // defaultSortOrder: "ascend",
+    },
+    {
+      title: "Service Center",
+      dataIndex: "serviceCenterName",
+      key: "serviceCenterName",
+      width: 120,
+      render: (value) => {
+        return value ? value : "N/A";
       },
     },
     {
       title: "Customer Name",
       dataIndex: "customerName",
       key: "customerName",
+      width: 180,
     },
     {
       title: "Customer Mobile",
       dataIndex: "customerMobile",
       key: "customerMobile",
+      width: 100,
     },
     {
-      title: "Customer Email",
-      dataIndex: "customerEmail",
-      key: "customerEmail",
-    },
-    {
-      title: "Vehicle Reg. Number",
+      title: "Reg. Number",
       dataIndex: "vehicleRegNumber",
       key: "vehicleRegNumber",
+      width: 120,
     },
     {
-      title: "Vehicle Model",
+      title: "VIN. Number",
+      dataIndex: "vinNumber",
+      key: "vinNumber",
+      width: 120,
+    },
+    {
+      title: "Model",
       dataIndex: "vehicleModelName",
       key: "vehicleModelName",
+      width: 150,
     },
     {
-      title: "Vehicle Model Year",
+      title: "Year",
       dataIndex: "vehicleModelYear",
       key: "vehicleModelYear",
+      width: 50,
     },
     {
-      title: "Vehicle Milage(KM)",
+      title: "Milage(KM)",
       dataIndex: "kmReading",
       key: "kmReading",
+      width: 100,
       render: (value) => {
         return `${value} KM`;
       },
     },
     {
-      title: "Booking Created At",
+      title: "Created At",
       dataIndex: "bookingDateTime",
       key: "bookingDateTime",
+      width: 180,
     },
     {
       title: "Booking Created By",
       dataIndex: "bookingBy",
       key: "bookingBy",
+      width: 180,
+      render: (value, row) => {
+        return row.bookingUserName ? row.bookingUserName : value;
+      },
     },
-    // {
-    //   title: "Status",
-    //   dataIndex: "statusId",
-    //   key: "statusId",
-    // },
+    {
+      title: "Remarks/Notes",
+      dataIndex: "remarks",
+      key: "remarks",
+      fixed: "right",
+      width: 180,
+      render: (value) => (value ? value : "---"),
+    },
     {
       title: "Booking Status",
       dataIndex: "statusName",
       key: "statusName",
       fixed: "right",
-      width: 200,
-      // render: (value, row) => {
-      //   return (
-      //     <Select
-      //       style={{ width: "100%" }}
-      //       defaultValue={row.statusId}
-      //       disabled={row.statusId === 5}
-      //       onChange={(newValue) => handleStatusChange(newValue, row)}
-      //     >
-      //       {/* {bookingStatuses.map((item) => {
-      //         return <Select.Option value={item.id}>{item.name}</Select.Option>;
-      //       })} */}
-      //     </Select>
-      //   );
-      // },
+      width: 180,
     },
     {
       title: "Action",
       key: "action",
       fixed: "right",
+      width: 160,
       render: (row, value) => {
+        const userCanEdit = profile.serviceCenters.find(
+          (item) => item.code === row.locationCode
+        );
         return (
           <Space size="middle">
-            <Button
-              type="link"
-              onClick={() => {
-                var now = new Date().getTime();
-                setSelectedAppointment({ ...row, uuid: now });
-                onOk();
-              }}
-            >
-              Update
-            </Button>
+            {userCanEdit && (
+              <div style={{ display: "flex", flexDirection: "column" }}>
+                <Link
+                  to={`/update-booking/${row.id}`}
+                  target="_blank"
+                  style={{ marginBottom: "8px" }}
+                >
+                  <Button
+                    type="primary"
+                    icon={<EditOutlined />}
+                    iconPosition="start"
+                    style={{ width: "140px" }}
+                  >
+                    Update
+                  </Button>
+                </Link>
+                <Link
+                  to={`/add-booking?serviceCenterCode=${row.locationCode}&carryForward=${row.id}`}
+                  target="_blank"
+                >
+                  <Button
+                    type="dashed"
+                    icon={<ArrowRightOutlined />}
+                    iconPosition="start"
+                  >
+                    Carry Forward
+                  </Button>
+                </Link>
+              </div>
+            )}
           </Space>
         );
       },
@@ -182,7 +280,7 @@ export const AppointmentsSearchModal = (props) => {
           onCancel();
           resetFormAndData();
         }}
-        width={1200}
+        width={"90%"}
         cancelButtonProps={{ style: { display: "none" } }}
       >
         <Row gutter={8} style={{ margin: "16px 0px" }}>
@@ -273,8 +371,11 @@ export const AppointmentsSearchModal = (props) => {
           scroll={{ x: "fit-content" }}
           columns={columns}
           dataSource={searchAppointmentsData}
-          pagination={false}
           loading={searchAppointmentsLoading}
+          pagination={{
+            pageSize: 10,
+            showSizeChanger: false,
+          }}
         />
       </Modal>
     </>

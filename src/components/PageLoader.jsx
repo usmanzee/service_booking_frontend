@@ -6,14 +6,13 @@ export const PageLoader = () => {
     <>
       <div
         style={{
-          position: "absolute",
-          top: "50%",
-          left: "55%",
-          transform: "translate(-50%, -50%)",
-          textAlign: "center",
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          height: "80vh",
         }}
       >
-        <Spin />
+        <Spin size="large" />
       </div>
     </>
   );

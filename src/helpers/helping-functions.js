@@ -126,50 +126,90 @@ export const twenty4HourTo12Hour = (value) => {
   return moment(value, "h:mm:ss").format("hh:mm A");
 };
 
-export const getTechniciansTotalAvailableTime = (numberOfTechnicians) => {
-  const percentage = 85;
+export const getTechniciansTotalAvailableTime = (
+  numberOfTechnicians,
+  percentage = 85
+) => {
   const technicianWorkingHours = 10;
-  return Math.floor(
-    (percentage / 100) * (numberOfTechnicians * technicianWorkingHours)
-  );
+  // return Math.floor(
+  //   (percentage / 100) * (numberOfTechnicians * technicianWorkingHours)
+  // );
+  return (percentage / 100) * (numberOfTechnicians * technicianWorkingHours);
 };
 
 export const convertFloatToHoursMinutes = (value) => {
+  const isNegative = value < 0; // Check if the value is negative
+  value = Math.abs(value); // Work with the absolute value
+
   var hours = Math.floor(value);
   var minutes = Math.floor((value - hours) * 60);
 
+  let result = "";
+
   if (hours < 1) {
     if (minutes === 1) {
-      return "1 mint";
+      result = "1 mint";
     } else if (minutes > 1) {
-      return minutes + " mints";
+      result = minutes + " mints";
     } else {
-      return "0 hrs";
+      result = "0 hrs";
     }
   } else if (hours === 1) {
     if (minutes === 1) {
-      return "1 hr 1 mint";
+      result = "1 hr 1 mint";
     } else if (minutes > 1) {
-      return "1 hr " + minutes + " mints";
+      result = "1 hr " + minutes + " mints";
     } else {
-      return "1 hr";
+      result = "1 hr";
     }
   } else {
     if (minutes === 1) {
-      return hours + " hrs 1 mint";
+      result = hours + " hrs 1 mint";
     } else if (minutes > 1) {
-      return hours + " hrs " + minutes + " mints";
+      result = hours + " hrs " + minutes + " mints";
     } else {
-      return hours + " hrs";
+      result = hours + " hrs";
     }
   }
+
+  // If the original value was negative, prepend a minus sign
+  return isNegative ? `-${result}` : result;
 };
 
-export const getTransactionsByDate = (bookedTransactions, date) => {
-  return bookedTransactions.filter(
-    (bookingTransaction) => bookingTransaction.bookingDate === date
+export const getTransactionsByDate = (transactions, date) => {
+  return transactions.filter(
+    (item) => item.bookingDate === date && !item.carryForwardBookingId
   );
 };
+
+export const getCarryForwardTransactionsByDate = (transactions, date) => {
+  return transactions.filter(
+    (item) => item.bookingDate === date && item.carryForwardBookingId
+  );
+};
+
+export const getTransactionsByDateAndSlot = (transactions, date, slotCode) => {
+  return transactions.filter(
+    (item) =>
+      item.bookingDate === date &&
+      item.slotCode === slotCode &&
+      !item.carryForwardBookingId
+  );
+};
+
+export const getCarryForwardTransactionsByDateAndSlot = (
+  transactions,
+  date,
+  slotCode
+) => {
+  return transactions.filter(
+    (item) =>
+      item.bookingDate === date &&
+      item.slotCode === slotCode &&
+      item.carryForwardBookingId
+  );
+};
+
 export const getAvailableTechniciansByDate = (
   technicians,
   date,
@@ -205,7 +245,7 @@ export const getAvailableTechniciansByDate = (
   });
 };
 
-export const getBookedHoursByDate = (dateTransactions) => {
+export const getTransactionsBookedHoursByDate = (dateTransactions) => {
   let dateBookedHours = 0;
   for (var transaction of dateTransactions) {
     let transactionDoneTime = 0;
@@ -222,4 +262,23 @@ export const getBookedHoursByDate = (dateTransactions) => {
     dateBookedHours += transactionDoneTime;
   }
   return dateBookedHours;
+};
+
+// Function to convert hex to rgba with a 70% opacity
+export const hexToRgba = (hex, alpha = 1) => {
+  let r = 0,
+    g = 0,
+    b = 0;
+
+  // Expand shorthand form (e.g. "03F") to full form (e.g. "0033FF")
+  if (hex.length === 4) {
+    r = parseInt(hex[1] + hex[1], 16);
+    g = parseInt(hex[2] + hex[2], 16);
+    b = parseInt(hex[3] + hex[3], 16);
+  } else if (hex.length === 7) {
+    r = parseInt(hex[1] + hex[2], 16);
+    g = parseInt(hex[3] + hex[4], 16);
+    b = parseInt(hex[5] + hex[6], 16);
+  }
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 };

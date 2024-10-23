@@ -532,7 +532,7 @@ export const getMasterHolidaysByMonth =
     }
   };
 
-export const serviceCenterEmployeeLeavesByMonth =
+export const getServiceCenterEmployeeLeaves =
   (navigate, requestData, actionType = "month") =>
   async (dispatch) => {
     try {

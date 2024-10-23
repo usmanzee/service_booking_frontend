@@ -12,6 +12,7 @@ import {
   Spin,
   Card,
   DatePicker,
+  Result,
 } from "antd";
 import { useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
@@ -23,7 +24,17 @@ import {
   getServiceCentersFetch,
   updateUserAction,
 } from "../../redux/actions";
+import { PageLoader } from "../../components";
+import { rolesConstants } from "../../constants";
 
+const {
+  SUPER_ADMIN,
+  ADMIN,
+  RECEPTIONIST,
+  SERVICE_ADVISOR,
+  SERVICE_TECHNICIAN,
+  VIEW_ONLY,
+} = rolesConstants;
 const EditUser = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -31,6 +42,9 @@ const EditUser = () => {
   const [form] = Form.useForm();
 
   const [selectedCodes, setSelectedCodes] = useState([]);
+
+  const profileLoading = useSelector((state) => state.profile.loading);
+  const profile = useSelector((state) => state.profile.data);
 
   const usersLoading = useSelector((state) => state.users.loading);
   const users = useSelector((state) => state.users.list);
@@ -50,7 +64,7 @@ const EditUser = () => {
     (state) => state.users.updateUserLoading
   );
 
-  const [selectedRoleId, setSelectedRoleId] = useState(null);
+  const [selectedRoleCode, setSelectedRoleCode] = useState(null);
   const [selectedFromDate, setSelectedFromDate] = useState(null);
 
   useEffect(() => {
@@ -70,7 +84,7 @@ const EditUser = () => {
           return serviceCenter.code;
         }
       );
-      setSelectedRoleId(userDetail.roleId);
+      setSelectedRoleCode(userDetail.roleCode);
       setSelectedCodes(selectedCentersCodesData);
       if (userDetail.serviceCenters && userDetail.serviceCenters.length) {
         const userServiceCenter = userDetail.serviceCenters[0];
@@ -89,7 +103,7 @@ const EditUser = () => {
         userDetail["from_date"] = null;
         userDetail["to_date"] = null;
       }
-      userDetail["role_id"] = userDetail.roleId;
+      userDetail["role_code"] = userDetail.roleCode;
       userDetail["servicecenter_codes"] = selectedCentersCodesData;
       form.setFieldsValue(userDetail);
     }
@@ -121,13 +135,7 @@ const EditUser = () => {
       });
     }
     let obj = {};
-    if (values.role_id === 1 || values.role_id === 2) {
-      obj = {
-        ...values,
-        servicecenter_codes: centerCodesToAdd,
-        delete_servicecenter_codes: centerCodesToDelete,
-      };
-    } else {
+    if ([SERVICE_ADVISOR, SERVICE_TECHNICIAN].includes(values.role_code)) {
       obj = {
         ...values,
         serviceCenterCode: values["servicecenter_code"],
@@ -136,19 +144,32 @@ const EditUser = () => {
           ? values["to_date"].format("YYYY-MM-DD")
           : null,
       };
+    } else {
+      obj = {
+        ...values,
+        servicecenter_codes: centerCodesToAdd,
+        delete_servicecenter_codes: centerCodesToDelete,
+      };
     }
     obj["user_id"] = values["id"];
-    console.log(obj);
     dispatch(updateUserAction(params.id, obj, navigate));
   };
 
   return (
     <>
       <div>
-        {usersLoading ||
-        rolesLoading ||
-        serviceCentersLoading ||
-        userDetailLoading ? (
+        {profileLoading ? (
+          <PageLoader />
+        ) : profile && profile.roleCode !== SUPER_ADMIN ? (
+          <Result
+            status="403"
+            title="Unauthorized"
+            subTitle="Sorry, you are not authorized to access this page."
+          />
+        ) : usersLoading ||
+          rolesLoading ||
+          serviceCentersLoading ||
+          userDetailLoading ? (
           <div style={{ textAlign: "center", padding: "24px" }}>
             <Spin />
           </div>
@@ -220,7 +241,7 @@ const EditUser = () => {
                       </Col>
                       <Col span={8}>
                         <Form.Item
-                          name="role_id"
+                          name="role_code"
                           label="Role"
                           rules={[
                             {
@@ -231,12 +252,12 @@ const EditUser = () => {
                         >
                           <Select
                             onChange={(value) => {
-                              setSelectedRoleId(value);
+                              setSelectedRoleCode(value);
                             }}
                           >
                             {roles.map((role) => {
                               return (
-                                <Select.Option value={role.id}>
+                                <Select.Option value={role.code}>
                                   {role.name}
                                 </Select.Option>
                               );
@@ -245,7 +266,100 @@ const EditUser = () => {
                         </Form.Item>
                       </Col>
                     </Row>
-                    {selectedRoleId === 1 || selectedRoleId === 2 ? (
+                    {[SERVICE_ADVISOR, SERVICE_TECHNICIAN].includes(
+                      selectedRoleCode
+                    ) ? (
+                      <Row gutter={12}>
+                        <Col span={8}>
+                          <Form.Item
+                            name="servicecenter_code"
+                            label="Service Center"
+                            rules={[
+                              {
+                                required: true,
+                                message: "Please select Service Center",
+                              },
+                            ]}
+                          >
+                            <Select
+                              placeholder="Select Service Center"
+                              showSearch
+                              optionFilterProp="children"
+                              filterOption={(input, option) => {
+                                return (
+                                  option.children
+                                    .toLowerCase()
+                                    .indexOf(input.toLowerCase()) >= 0
+                                );
+                              }}
+                              style={{ width: "100%" }}
+                            >
+                              {serviceCenters.map((serviceCenter) => {
+                                return (
+                                  <Select.Option key={serviceCenter.code}>
+                                    {serviceCenter.name}
+                                  </Select.Option>
+                                );
+                              })}
+                            </Select>
+                          </Form.Item>
+                        </Col>
+                        <Col span={8}>
+                          <Form.Item
+                            name="from_date"
+                            label="From Date"
+                            rules={[
+                              {
+                                required: true,
+                                message: "Please select From Date",
+                              },
+                            ]}
+                          >
+                            <DatePicker
+                              placeholder="Select From Date"
+                              disabledDate={(current) => {
+                                let customDate = dayjs().subtract(1, "day");
+                                return dayjs(customDate) >= current;
+                              }}
+                              onChange={(value, dateString) => {
+                                if (!value) {
+                                  form.setFieldsValue({
+                                    to_date: null,
+                                  });
+                                }
+                                setSelectedFromDate(dateString);
+                              }}
+                              style={{ width: "100%" }}
+                            />
+                          </Form.Item>
+                        </Col>
+                        <Col span={8}>
+                          <Form.Item
+                            name="to_date"
+                            label="To Date"
+                            rules={[
+                              {
+                                required: false,
+                                message: "Please Select To Date",
+                              },
+                            ]}
+                          >
+                            <DatePicker
+                              placeholder="Select To Date"
+                              disabled={!selectedFromDate}
+                              disabledDate={(current) => {
+                                return (
+                                  selectedFromDate &&
+                                  current &&
+                                  current < dayjs(selectedFromDate)
+                                );
+                              }}
+                              style={{ width: "100%" }}
+                            />
+                          </Form.Item>
+                        </Col>
+                      </Row>
+                    ) : (
                       <Row>
                         <Col span={24}>
                           <Form.Item
@@ -286,143 +400,7 @@ const EditUser = () => {
                           </Form.Item>
                         </Col>
                       </Row>
-                    ) : (
-                      <Row gutter={12}>
-                        <Col span={8}>
-                          <Form.Item
-                            name="servicecenter_code"
-                            label="Service Center"
-                            rules={[
-                              {
-                                required: true,
-                                message: "Please select Service Center",
-                              },
-                            ]}
-                          >
-                            <Select
-                              placeholder="Select Service Center"
-                              showSearch
-                              optionFilterProp="children"
-                              filterOption={(input, option) => {
-                                return (
-                                  option.children
-                                    .toLowerCase()
-                                    .indexOf(input.toLowerCase()) >= 0
-                                );
-                              }}
-                              style={{ width: "100%" }}
-                            >
-                              {serviceCenters.map((serviceCenter) => {
-                                return (
-                                  <Select.Option key={serviceCenter.code}>
-                                    {serviceCenter.name}
-                                  </Select.Option>
-                                );
-                              })}
-                            </Select>
-                          </Form.Item>
-                        </Col>
-                        <Col span={8}>
-                          <Form.Item
-                            initialValue={null}
-                            name="from_date"
-                            label="From Date"
-                            rules={[
-                              {
-                                required: true,
-                                message: "Please select From Date",
-                              },
-                            ]}
-                          >
-                            <DatePicker
-                              placeholder="Select From Date"
-                              format="YYYY-MM-DD"
-                              disabledDate={(current) => {
-                                let customDate = moment().subtract(1, "day");
-                                return moment(customDate) >= current;
-                              }}
-                              onChange={(value, dateString) => {
-                                if (!value) {
-                                  form.setFieldsValue({
-                                    to_date: null,
-                                  });
-                                }
-                                setSelectedFromDate(dateString);
-                              }}
-                              style={{ width: "100%" }}
-                            />
-                          </Form.Item>
-                        </Col>
-                        <Col span={8}>
-                          <Form.Item
-                            name="to_date"
-                            label="To Date"
-                            rules={[
-                              {
-                                required: false,
-                                message: "Please Select To Date",
-                              },
-                            ]}
-                          >
-                            <DatePicker
-                              placeholder="Select To Date"
-                              format="YYYY-MM-DD"
-                              disabled={!selectedFromDate}
-                              disabledDate={(current) => {
-                                return (
-                                  selectedFromDate &&
-                                  current &&
-                                  current < moment(selectedFromDate)
-                                );
-                              }}
-                              style={{ width: "100%" }}
-                            />
-                          </Form.Item>
-                        </Col>
-                      </Row>
                     )}
-                    {/* <Row>
-                      <Col span={24}>
-                        <Form.Item
-                          name="servicecenter_codes"
-                          label="Service Centers"
-                          rules={[
-                            {
-                              required: true,
-                              message: "Please select Companies",
-                            },
-                          ]}
-                        >
-                          <Select
-                            mode="multiple"
-                            style={{ width: "100%" }}
-                            placeholder="Please Select Service Centers"
-                            optionFilterProp="children"
-                            filterOption={(input, option) => {
-                              return (
-                                option.children
-                                  .map((x) => x.toLowerCase())
-                                  .indexOf(input.toLowerCase()) >= 0
-                              );
-                            }}
-                            onChange={(value) => {
-                              console.log(value);
-                            }}
-                          >
-                            {serviceCenters.map((serviceCenter) => {
-                              return (
-                                <Select.Option
-                                  key={`key-${serviceCenter.code}`}
-                                  value={serviceCenter.code}
-                                >
-                                  {serviceCenter.code} - {serviceCenter.name}
-                                </Select.Option>
-                              );
-                            })}
-                          </Select>
-                        </Form.Item>
-                      </Col>
-                    </Row> */}
                     <Row justify="space-between">
                       <Col>
                         <Button
@@ -430,7 +408,7 @@ const EditUser = () => {
                           type="primary"
                           onClick={() => navigate(-1)}
                         >
-                          Cancel
+                          Back
                         </Button>
                       </Col>
                       <Col>

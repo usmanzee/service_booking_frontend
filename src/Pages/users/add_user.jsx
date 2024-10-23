@@ -12,6 +12,7 @@ import {
   Card,
   Tag,
   DatePicker,
+  Result,
 } from "antd";
 import dayjs from "dayjs";
 import { useNavigate } from "react-router-dom";
@@ -26,11 +27,23 @@ import {
 } from "../../redux/actions";
 import { PageLoader } from "../../components";
 import Search from "antd/es/input/Search";
+import { rolesConstants } from "../../constants";
 
+const {
+  SUPER_ADMIN,
+  ADMIN,
+  RECEPTIONIST,
+  SERVICE_ADVISOR,
+  SERVICE_TECHNICIAN,
+  VIEW_ONLY,
+} = rolesConstants;
 const AddUser = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const [form] = Form.useForm();
+
+  const profileLoading = useSelector((state) => state.profile.loading);
+  const profile = useSelector((state) => state.profile.data);
 
   const usersLoading = useSelector((state) => state.users.loading);
   const users = useSelector((state) => state.users.list);
@@ -51,7 +64,7 @@ const AddUser = () => {
   const [filterEmployees, setFilterEmployees] = useState([]);
   const [filterUsers, setFilterUsers] = useState([]);
 
-  const [selectedRoleId, setSelectedRoleId] = useState(null);
+  const [selectedRoleCode, setSelectedRoleCode] = useState(null);
   const [selectedFromDate, setSelectedFromDate] = useState(null);
 
   useEffect(() => {
@@ -63,11 +76,11 @@ const AddUser = () => {
 
   useEffect(() => {
     if (roles.length) {
-      const roleId = roles[0].id;
+      const roleCode = roles[0].code;
       form.setFieldsValue({
-        role_id: roleId,
+        role_code: roleCode,
       });
-      setSelectedRoleId(roleId);
+      setSelectedRoleCode(roleCode);
     }
   }, [roles, form]);
 
@@ -103,9 +116,7 @@ const AddUser = () => {
     if (selectedEmployee)
       return message.error("This Employee has already been added.");
     let obj = {};
-    if (values.role_id === 1 || values.role_id === 2) {
-      obj = values;
-    } else {
+    if ([SERVICE_ADVISOR, SERVICE_TECHNICIAN].includes(values.role_code)) {
       obj = {
         ...values,
         serviceCenterCode: values["servicecenter_code"],
@@ -114,6 +125,8 @@ const AddUser = () => {
           ? values["to_date"].format("YYYY-MM-DD")
           : null,
       };
+    } else {
+      obj = values;
     }
     console.log(obj);
     dispatch(addUserAction(obj, navigate));
@@ -144,7 +157,7 @@ const AddUser = () => {
       title: "Email",
       dataIndex: "email",
       key: "email",
-      render: (value, row, index) => {
+      render: (_, row) => {
         return row.email ? row.email : "N/A";
       },
     },
@@ -152,23 +165,23 @@ const AddUser = () => {
       title: "Service Centers",
       dataIndex: "serviceCenters",
       key: "serviceCenters",
-      render: (value, row, index) => {
-        return row.roleId === 1 || row.roleId === 2 ? (
+      render: (_, row) => {
+        return [SERVICE_ADVISOR, SERVICE_TECHNICIAN].includes(row.roleCode) ? (
           row.serviceCenters.length ? (
-            row.serviceCenters.map((company) => <Tag>{company.code}</Tag>)
+            <Tag>{`${row.serviceCenters[0].code} (${dayjs(
+              row.serviceCenters[0].fromDate
+            ).format("YYYY-MM-DD")} - ${
+              row.serviceCenters[0].toDate
+                ? dayjs(row.serviceCenters[0].toDate).format("YYYY-MM-DD")
+                : "Continue"
+            })`}</Tag>
           ) : (
-            "N/A"
+            "---"
           )
         ) : row.serviceCenters.length ? (
-          <Tag>{`${row.serviceCenters[0].code} (${dayjs(
-            row.serviceCenters[0].fromDate
-          ).format("YYYY-MM-DD")} - ${
-            row.serviceCenters[0].toDate
-              ? dayjs(row.serviceCenters[0].toDate).format("YYYY-MM-DD")
-              : "Continue"
-          })`}</Tag>
+          row.serviceCenters.map((company) => <Tag>{company.code}</Tag>)
         ) : (
-          ""
+          "---"
         );
       },
     },
@@ -197,58 +210,131 @@ const AddUser = () => {
 
   return (
     <>
-      <div>
-        {usersLoading &&
-        rolesLoading &&
-        employeesLoading &&
+      {profileLoading ? (
+        <PageLoader />
+      ) : profile && profile.roleCode !== SUPER_ADMIN ? (
+        <Result
+          status="403"
+          title="Unauthorized"
+          subTitle="Sorry, you are not authorized to access this page."
+        />
+      ) : usersLoading ||
+        rolesLoading ||
+        employeesLoading ||
         serviceCentersLoading ? (
-          <PageLoader />
-        ) : (
-          <div>
-            <Card style={{ borderRadius: "8px" }}>
-              <Row>
-                <Col
-                  xs={{ span: 24, offset: 0 }}
-                  sm={{ span: 18, offset: 3 }}
-                  md={{ span: 12, offset: 6 }}
-                  lg={{ span: 12, offset: 6 }}
-                  xl={{ span: 12, offset: 6 }}
+        <PageLoader />
+      ) : (
+        <div>
+          <Card style={{ borderRadius: "8px" }}>
+            <Row>
+              <Col
+                xs={{ span: 24, offset: 0 }}
+                sm={{ span: 18, offset: 3 }}
+                md={{ span: 12, offset: 6 }}
+                lg={{ span: 12, offset: 6 }}
+                xl={{ span: 12, offset: 6 }}
+              >
+                <Divider>
+                  <h1 style={{ fontSize: "24px", fontWeight: "600" }}>
+                    Add New User
+                  </h1>
+                </Divider>
+              </Col>
+            </Row>
+            <Row justify="space-between">
+              <Col
+                xs={{ span: 24, offset: 0 }}
+                sm={{ span: 18, offset: 3 }}
+                md={{ span: 12, offset: 6 }}
+                lg={{ span: 12, offset: 6 }}
+                xl={{ span: 12, offset: 6 }}
+              >
+                <Form
+                  layout="vertical"
+                  form={form}
+                  onFinish={onFormSubmit}
+                  autoComplete="off"
                 >
-                  <Divider>
-                    <h1 style={{ fontSize: "24px", fontWeight: "600" }}>
-                      Add New User
-                    </h1>
-                  </Divider>
-                </Col>
-              </Row>
-              <Row justify="space-between">
-                <Col
-                  xs={{ span: 24, offset: 0 }}
-                  sm={{ span: 18, offset: 3 }}
-                  md={{ span: 12, offset: 6 }}
-                  lg={{ span: 12, offset: 6 }}
-                  xl={{ span: 12, offset: 6 }}
-                >
-                  <Form
-                    layout="vertical"
-                    form={form}
-                    onFinish={onFormSubmit}
-                    autoComplete="off"
-                  >
-                    <Row gutter={16}>
-                      <Col span={16}>
+                  <Row gutter={16}>
+                    <Col span={16}>
+                      <Form.Item
+                        name="emp_id"
+                        label="Employee"
+                        rules={[
+                          {
+                            required: true,
+                            message: "Please select Employee",
+                          },
+                        ]}
+                      >
+                        <Select
+                          placeholder="Select Employee"
+                          showSearch
+                          optionFilterProp="children"
+                          filterOption={(input, option) => {
+                            return (
+                              option.children
+                                .toLowerCase()
+                                .indexOf(input.toLowerCase()) >= 0
+                            );
+                          }}
+                        >
+                          {filterEmployees.map((employee) => {
+                            return (
+                              <Select.Option value={employee.employeeId}>
+                                {`${employee.employeeId} - ${employee.name}`}
+                              </Select.Option>
+                            );
+                          })}
+                        </Select>
+                      </Form.Item>
+                    </Col>
+                    <Col span={8}>
+                      <Form.Item
+                        name="role_code"
+                        label="Role"
+                        rules={[
+                          {
+                            required: true,
+                            message: "Please select Role",
+                          },
+                        ]}
+                      >
+                        <Select
+                          value={selectedRoleCode}
+                          onChange={(value) => {
+                            setSelectedRoleCode(value);
+                          }}
+                          placeholder="Select Role"
+                        >
+                          {roles.map((role) => {
+                            return (
+                              <Select.Option value={role.code}>
+                                {role.name}
+                              </Select.Option>
+                            );
+                          })}
+                        </Select>
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                  {[SERVICE_ADVISOR, SERVICE_TECHNICIAN].includes(
+                    selectedRoleCode
+                  ) ? (
+                    <Row gutter={12}>
+                      <Col span={8}>
                         <Form.Item
-                          name="emp_id"
-                          label="Employee"
+                          name="servicecenter_code"
+                          label="Service Center"
                           rules={[
                             {
                               required: true,
-                              message: "Please select Employee",
+                              message: "Please select Service Center",
                             },
                           ]}
                         >
                           <Select
-                            placeholder="Select Employee"
+                            placeholder="Select Service Center"
                             showSearch
                             optionFilterProp="children"
                             filterOption={(input, option) => {
@@ -258,11 +344,12 @@ const AddUser = () => {
                                   .indexOf(input.toLowerCase()) >= 0
                               );
                             }}
+                            style={{ width: "100%" }}
                           >
-                            {filterEmployees.map((employee) => {
+                            {serviceCenters.map((serviceCenter) => {
                               return (
-                                <Select.Option value={employee.employeeId}>
-                                  {`${employee.employeeId} - ${employee.name}`}
+                                <Select.Option key={serviceCenter.code}>
+                                  {serviceCenter.name}
                                 </Select.Option>
                               );
                             })}
@@ -271,26 +358,93 @@ const AddUser = () => {
                       </Col>
                       <Col span={8}>
                         <Form.Item
-                          name="role_id"
-                          label="Role"
+                          name="from_date"
+                          label="From Date"
                           rules={[
                             {
                               required: true,
-                              message: "Please select Role",
+                              message: "Please select From Date",
+                            },
+                          ]}
+                        >
+                          <DatePicker
+                            placeholder="Select From Date"
+                            disabledDate={(current) => {
+                              let customDate = dayjs().subtract(1, "day");
+                              return dayjs(customDate) >= current;
+                            }}
+                            onChange={(value, dateString) => {
+                              if (!value) {
+                                form.setFieldsValue({
+                                  to_date: null,
+                                });
+                              }
+                              setSelectedFromDate(dateString);
+                            }}
+                            style={{ width: "100%" }}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col span={8}>
+                        <Form.Item
+                          name="to_date"
+                          label="To Date"
+                          rules={[
+                            {
+                              required: false,
+                              message: "Please Select To Date",
+                            },
+                          ]}
+                        >
+                          <DatePicker
+                            placeholder="Select To Date"
+                            disabled={!selectedFromDate}
+                            disabledDate={(current) => {
+                              return (
+                                selectedFromDate &&
+                                current &&
+                                current < dayjs(selectedFromDate)
+                              );
+                            }}
+                            style={{ width: "100%" }}
+                          />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                  ) : (
+                    <Row>
+                      <Col span={24}>
+                        <Form.Item
+                          name="servicecenter_codes"
+                          label="Service Centers"
+                          rules={[
+                            {
+                              required: true,
+                              message: "Please select Service Centers",
                             },
                           ]}
                         >
                           <Select
-                            value={selectedRoleId}
-                            onChange={(value) => {
-                              setSelectedRoleId(value);
-                            }}
-                            placeholder="Select Role"
-                          >
-                            {roles.map((role) => {
+                            mode="multiple"
+                            placeholder="Select Service Centers"
+                            showSearch
+                            optionFilterProp="children"
+                            filterOption={(input, option) => {
                               return (
-                                <Select.Option value={role.id}>
-                                  {role.name}
+                                option.children
+                                  .toLowerCase()
+                                  .indexOf(input.toLowerCase()) >= 0
+                              );
+                            }}
+                            style={{ width: "100%" }}
+                          >
+                            {serviceCenters.map((serviceCenter) => {
+                              return (
+                                <Select.Option
+                                  key={serviceCenter.code}
+                                  // value={company.id}
+                                >
+                                  {serviceCenter.name}
                                 </Select.Option>
                               );
                             })}
@@ -298,210 +452,79 @@ const AddUser = () => {
                         </Form.Item>
                       </Col>
                     </Row>
-                    {selectedRoleId === 1 || selectedRoleId === 2 ? (
-                      <Row>
-                        <Col span={24}>
-                          <Form.Item
-                            name="servicecenter_codes"
-                            label="Service Centers"
-                            rules={[
-                              {
-                                required: true,
-                                message: "Please select Service Centers",
-                              },
-                            ]}
-                          >
-                            <Select
-                              mode="multiple"
-                              placeholder="Select Service Centers"
-                              showSearch
-                              optionFilterProp="children"
-                              filterOption={(input, option) => {
-                                return (
-                                  option.children
-                                    .toLowerCase()
-                                    .indexOf(input.toLowerCase()) >= 0
-                                );
-                              }}
-                              style={{ width: "100%" }}
-                            >
-                              {serviceCenters.map((serviceCenter) => {
-                                return (
-                                  <Select.Option
-                                    key={serviceCenter.code}
-                                    // value={company.id}
-                                  >
-                                    {serviceCenter.name}
-                                  </Select.Option>
-                                );
-                              })}
-                            </Select>
-                          </Form.Item>
-                        </Col>
-                      </Row>
-                    ) : (
-                      <Row gutter={12}>
-                        <Col span={8}>
-                          <Form.Item
-                            name="servicecenter_code"
-                            label="Service Center"
-                            rules={[
-                              {
-                                required: true,
-                                message: "Please select Service Center",
-                              },
-                            ]}
-                          >
-                            <Select
-                              placeholder="Select Service Center"
-                              showSearch
-                              optionFilterProp="children"
-                              filterOption={(input, option) => {
-                                return (
-                                  option.children
-                                    .toLowerCase()
-                                    .indexOf(input.toLowerCase()) >= 0
-                                );
-                              }}
-                              style={{ width: "100%" }}
-                            >
-                              {serviceCenters.map((serviceCenter) => {
-                                return (
-                                  <Select.Option key={serviceCenter.code}>
-                                    {serviceCenter.name}
-                                  </Select.Option>
-                                );
-                              })}
-                            </Select>
-                          </Form.Item>
-                        </Col>
-                        <Col span={8}>
-                          <Form.Item
-                            name="from_date"
-                            label="From Date"
-                            rules={[
-                              {
-                                required: true,
-                                message: "Please select From Date",
-                              },
-                            ]}
-                          >
-                            <DatePicker
-                              placeholder="Select From Date"
-                              disabledDate={(current) => {
-                                let customDate = dayjs().subtract(1, "day");
-                                return dayjs(customDate) >= current;
-                              }}
-                              onChange={(value, dateString) => {
-                                if (!value) {
-                                  form.setFieldsValue({
-                                    to_date: null,
-                                  });
-                                }
-                                setSelectedFromDate(dateString);
-                              }}
-                              style={{ width: "100%" }}
-                            />
-                          </Form.Item>
-                        </Col>
-                        <Col span={8}>
-                          <Form.Item
-                            name="to_date"
-                            label="To Date"
-                            rules={[
-                              {
-                                required: false,
-                                message: "Please Select To Date",
-                              },
-                            ]}
-                          >
-                            <DatePicker
-                              placeholder="Select To Date"
-                              disabled={!selectedFromDate}
-                              disabledDate={(current) => {
-                                return (
-                                  selectedFromDate &&
-                                  current &&
-                                  current < dayjs(selectedFromDate)
-                                );
-                              }}
-                              style={{ width: "100%" }}
-                            />
-                          </Form.Item>
-                        </Col>
-                      </Row>
-                    )}
-                    <Row>
-                      <Col span={24}>
-                        <Button
-                          type="primary"
-                          htmlType="submit"
-                          //   block
-                          loading={addUserLoading}
-                          // onClick={() => handleSubmitClick()}
-                        >
-                          Submit
-                        </Button>
-                      </Col>
-                    </Row>
-                  </Form>
-                </Col>
-                <Col
-                  xs={{ span: 24, offset: 0 }}
-                  sm={{ span: 18, offset: 0 }}
-                  md={{ span: 12, offset: 0 }}
-                  lg={{ span: 12, offset: 0 }}
-                  xl={{ span: 12, offset: 0 }}
-                ></Col>
-              </Row>
-            </Card>
-
-            <Card style={{ borderRadius: "8px", marginTop: "8px" }}>
-              <Row style={{ marginBottom: "16px" }}>
-                <Col span={6}>
-                  <Search
-                    disabled={usersLoading}
-                    placeholder="Search existing employees"
-                    allowClear
-                    enterButton="Search"
-                    onSearch={(value) => {
-                      const searchUsers = users.filter((user) => {
-                        return (
-                          user.userName
-                            .toLowerCase()
-                            .includes(value.trim().toLowerCase()) ||
-                          user.employeeId.trim().includes(value.trim())
-                        );
-                      });
-                      setFilterUsers(searchUsers);
-                      // console.log(value);
-                    }}
-                  />
-                </Col>
-              </Row>
-              <Row>
-                <Col md={{ span: 24, offset: 0 }}>
-                  <Table
-                    bordered
-                    dataSource={filterUsers}
-                    columns={usersTableColumns}
-                    pagination={false}
-                    rowKey="user_id"
-                    loading={{
-                      indicator: (
-                        <div>
-                          <Spin />
-                        </div>
-                      ),
-                      spinning: usersLoading,
-                    }}
-                  />
-                </Col>
-              </Row>
-            </Card>
-          </div>
-        )}
-      </div>
+                  )}
+                  <Row>
+                    <Col span={24}>
+                      <Button
+                        type="primary"
+                        htmlType="submit"
+                        //   block
+                        loading={addUserLoading}
+                        // onClick={() => handleSubmitClick()}
+                      >
+                        Submit
+                      </Button>
+                    </Col>
+                  </Row>
+                </Form>
+              </Col>
+              <Col
+                xs={{ span: 24, offset: 0 }}
+                sm={{ span: 18, offset: 0 }}
+                md={{ span: 12, offset: 0 }}
+                lg={{ span: 12, offset: 0 }}
+                xl={{ span: 12, offset: 0 }}
+              ></Col>
+            </Row>
+          </Card>
+          <Card style={{ borderRadius: "8px", marginTop: "8px" }}>
+            <Row style={{ marginBottom: "16px" }}>
+              <Col span={6}>
+                <Search
+                  disabled={usersLoading}
+                  placeholder="Search existing employees"
+                  allowClear
+                  enterButton="Search"
+                  onSearch={(value) => {
+                    const searchUsers = users.filter((user) => {
+                      return (
+                        user.userName
+                          .toLowerCase()
+                          .includes(value.trim().toLowerCase()) ||
+                        user.employeeId.trim().includes(value.trim())
+                      );
+                    });
+                    setFilterUsers(searchUsers);
+                    // console.log(value);
+                  }}
+                />
+              </Col>
+            </Row>
+            <Row>
+              <Col md={{ span: 24, offset: 0 }}>
+                <Table
+                  bordered
+                  dataSource={filterUsers}
+                  columns={usersTableColumns}
+                  pagination={{
+                    pageSize: 10,
+                    showSizeChanger: false,
+                  }}
+                  rowKey="user_id"
+                  loading={{
+                    indicator: (
+                      <div>
+                        <Spin />
+                      </div>
+                    ),
+                    spinning: usersLoading,
+                  }}
+                />
+              </Col>
+            </Row>
+          </Card>
+        </div>
+      )}
     </>
   );
 };

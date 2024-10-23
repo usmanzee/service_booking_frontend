@@ -1,19 +1,22 @@
 import { Row, Col, Layout, Divider, Typography, Avatar, Spin } from "antd";
 import { Navigate, Outlet, useNavigate } from "react-router-dom";
-// import appLogo from "../../assets/images/ali_sons_plain_logo.png";
-// import appLogo from "../../assets/images/app_logo.png";
-import appLogo from "../../assets/images/app_logo1.png";
+// import appLogo from "../../assets/images/app_logo1.png";
 import { AppSidebar, AppFooter, AppHeader } from "../../components";
 import { useDispatch, useSelector } from "react-redux";
 import { useEffect } from "react";
-import { getProfileAction } from "../../redux/AuthActions.js";
+import { getProfileAction } from "../../redux/actions";
+import appConfig from "../../appConfig";
 
 const { Title } = Typography;
 const { Sider, Content } = Layout;
 
+const appCode = process.env.REACT_APP_CODE;
+const { logoName } = appConfig[appCode] || {};
+
 const ProtectedRoutes = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const appLogo = require(`../../assets/images/${logoName}`);
   const isAuthenticated = localStorage.getItem("token") ? true : false;
   const profileLoading = useSelector((state) => state.profile.loading);
   const profile = useSelector((state) => state.profile.data);
@@ -26,12 +29,6 @@ const ProtectedRoutes = () => {
       dispatch(getProfileAction(navigate));
     }
   }, [isAuthenticated]);
-
-  // useEffect(() => {
-  //   if (profile && profile.roleId !== 1) {
-  //     navigate("/bookings");
-  //   }
-  // }, [navigate, profile]);
 
   return isAuthenticated === true ? (
     <Layout hasSider>

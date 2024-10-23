@@ -12,6 +12,7 @@ import {
   message,
   Checkbox,
   DatePicker,
+  Result,
 } from "antd";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
@@ -20,11 +21,12 @@ import {
   addDeleteServiceCenterHoliday,
   getServiceCentersFetch,
 } from "../../redux/actions";
-import { weekDays } from "../../constants";
+import { rolesConstants, weekDays } from "../../constants";
 import {
   getAllDaysInMonth,
   padTo2Digits,
 } from "../../helpers/helping-functions";
+import { PageLoader } from "../../components";
 
 var isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
 var isSameOrAfter = require("dayjs/plugin/isSameOrAfter");
@@ -43,6 +45,9 @@ const ServiceCenters = () => {
   const [form] = Form.useForm();
   const [editingKey, setEditingKey] = useState("");
 
+  const { loading: profileLoading, data: profile } = useSelector(
+    (state) => state.profile
+  );
   const {
     loading: serviceCentersLoading,
     list: serviceCenters,
@@ -327,38 +332,50 @@ const ServiceCenters = () => {
         title={<Title level={4}>Service Centers</Title>}
         style={{ borderRadius: "8px" }}
       >
-        <Row justify="space-between" style={{ marginBottom: "10px" }}>
-          <Col span={20}>
-            <Row gutter={[4]}>
-              <Col span={6}>
-                <DatePicker
-                  style={{ width: "100%" }}
-                  allowClear={false}
-                  picker="month"
-                  defaultValue={dayjs(dayjs(), dateMonthFormat)}
-                  format={dateMonthFormat}
-                  onChange={(date, dateString) => {
-                    setSelectedMonth(date.month() + 1);
-                    setSelectedYear(date.year());
-                  }}
+        {profileLoading ? (
+          <PageLoader />
+        ) : profile && profile.roleCode !== rolesConstants.SUPER_ADMIN ? (
+          <Result
+            status="403"
+            title="Unauthorized"
+            subTitle="Sorry, you are not authorized to access this page."
+          />
+        ) : (
+          <>
+            <Row justify="space-between" style={{ marginBottom: "10px" }}>
+              <Col span={20}>
+                <Row gutter={[4]}>
+                  <Col span={6}>
+                    <DatePicker
+                      style={{ width: "100%" }}
+                      allowClear={false}
+                      picker="month"
+                      defaultValue={dayjs(dayjs(), dateMonthFormat)}
+                      format={dateMonthFormat}
+                      onChange={(date, dateString) => {
+                        setSelectedMonth(date.month() + 1);
+                        setSelectedYear(date.year());
+                      }}
+                    />
+                  </Col>
+                </Row>
+              </Col>
+            </Row>
+            <Row>
+              <Col md={{ span: 24, offset: 0 }}>
+                <Table
+                  bordered
+                  columns={monthDatesColumns}
+                  dataSource={tableData}
+                  pagination={false}
+                  rowKey="code"
+                  scroll={{ x: "fit-content" }}
+                  loading={serviceCentersLoading || addDeleteHolidayLoading}
                 />
               </Col>
             </Row>
-          </Col>
-        </Row>
-        <Row>
-          <Col md={{ span: 24, offset: 0 }}>
-            <Table
-              bordered
-              columns={monthDatesColumns}
-              dataSource={tableData}
-              pagination={false}
-              rowKey="code"
-              scroll={{ x: "fit-content" }}
-              loading={serviceCentersLoading || addDeleteHolidayLoading}
-            />
-          </Col>
-        </Row>
+          </>
+        )}
       </Card>
     </>
   );
