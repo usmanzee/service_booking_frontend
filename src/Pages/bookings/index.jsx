@@ -52,13 +52,21 @@ import {
   getStaffHolidaysByServiceCenter,
 } from "../../redux/actions";
 import { Link, useNavigate } from "react-router-dom";
-import { rolesConstants, storageConstants } from "../../constants";
+import {
+  bookingStatusConstants,
+  rolesConstants,
+  storageConstants,
+} from "../../constants";
+import appConfig from "../../appConfig";
 
 var isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
 var isSameOrAfter = require("dayjs/plugin/isSameOrAfter");
 
 dayjs.extend(isSameOrBefore);
 dayjs.extend(isSameOrAfter);
+
+const appCode = process.env.REACT_APP_CODE;
+const { showSendSMS } = appConfig[appCode] || {};
 
 const { Title, Text } = Typography;
 
@@ -1014,6 +1022,9 @@ const Bookings = () => {
         bookingStatuses={bookingStatuses}
         updateBookingLoading={updateBookingLoading}
         updateBookingSuccess={updateBookingSuccess}
+        showSendSMS={showSendSMS}
+        themeToken={token}
+        bookingStatusConstants={bookingStatusConstants}
       />
 
       <AppointmentsSearchModal

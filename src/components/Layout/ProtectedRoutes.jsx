@@ -1,6 +1,6 @@
 import { Row, Col, Layout, Divider, Typography, Avatar, Spin } from "antd";
 import { Navigate, Outlet, useNavigate } from "react-router-dom";
-// import appLogo from "../../assets/images/app_logo1.png";
+// import appLogo from "../../assets/images/logo.png";
 import { AppSidebar, AppFooter, AppHeader } from "../../components";
 import { useDispatch, useSelector } from "react-redux";
 import { useEffect } from "react";

@@ -13,6 +13,7 @@ import {
   Avatar,
   theme,
   Popover,
+  Modal,
 } from "antd";
 import dayjs from "dayjs";
 
@@ -38,13 +39,18 @@ import {
   PlusOutlined,
 } from "@ant-design/icons";
 import { bookingStatusConstants, rolesConstants } from "../../constants";
+import appConfig from "../../appConfig";
+
 dayjs.extend(customParseFormat);
-// const dateFormat = "YYYY-MM-DD";
+
 const dateFormat = "DD-MM-YYYY";
 const currentDate = dayjs();
 const currentDateString = currentDate.format(dateFormat);
 
 const { Title, Text } = Typography;
+
+const appCode = process.env.REACT_APP_CODE;
+const { showSendSMS } = appConfig[appCode] || {};
 
 const {
   SUPER_ADMIN,
@@ -101,6 +107,7 @@ const DayViewBookings = (props) => {
       bookingStatusConstants.COMPLETED,
     ]);
   const [selectedOnce, setSelectedOnce] = React.useState(false);
+  const [sendSmsToCustomer, setSendSmsToCustomer] = React.useState(false);
 
   React.useEffect(() => {
     dispatch(getBookingStatusesFetch(navigate));
@@ -139,7 +146,7 @@ const DayViewBookings = (props) => {
       );
       setSelectedOnce(true);
     } else {
-      console.log("Component re-rendered or waiting for selection");
+      // console.log("Component re-rendered or waiting for selection");
     }
     return () => {};
   }, [
@@ -154,7 +161,6 @@ const DayViewBookings = (props) => {
   React.useEffect(() => {
     let intervalId;
     const refreshAppointments = async () => {
-      console.log("dateStr: ", dateStr);
       try {
         dispatch(
           searchAppointments(
@@ -201,6 +207,79 @@ const DayViewBookings = (props) => {
   }, [serviceCenterStaff]);
 
   const handleStatusChange = async (newStatusCode, appointment) => {
+    if (newStatusCode === appointment.statusCode) {
+      return;
+    }
+    const showSMSOption =
+      showSendSMS &&
+      (newStatusCode == bookingStatusConstants.CANCELLED ||
+        newStatusCode === bookingStatusConstants.COMPLETED ||
+        newStatusCode === bookingStatusConstants.DELIVERED);
+
+    const modalInstance = Modal.confirm({
+      width: showSMSOption ? "30%" : "25%",
+      title: !showSMSOption
+        ? `Update Status`
+        : `Update Status & Send SMS Confirmation"`,
+      content: !showSMSOption
+        ? `Are you sure you want to update the status to  "${newStatusCode}"?`
+        : `Are you sure you want to update the status & notify customer via SMS alert about the new "${newStatusCode}" status?`,
+      closable: true,
+      footer: (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            marginTop: 16,
+          }}
+        >
+          <Button danger type="primary" onClick={() => modalInstance.destroy()}>
+            Cancel
+          </Button>
+
+          <div>
+            {showSMSOption && (
+              <Button
+                type="primary"
+                onClick={() => {
+                  updateBookingStatus(newStatusCode, appointment, true);
+                  modalInstance.destroy();
+                }}
+                style={{
+                  marginLeft: 8,
+                  background: token.colorWarningText,
+                }}
+              >
+                Update & Send SMS
+              </Button>
+            )}
+
+            <Button
+              type="default"
+              onClick={() => {
+                updateBookingStatus(newStatusCode, appointment, false);
+                modalInstance.destroy();
+              }}
+              style={{
+                marginLeft: 8,
+                background: token.colorSuccessText,
+                color: token.colorWhite,
+                borderColor: "transparent",
+              }}
+            >
+              {!showSMSOption ? "Update" : "Only Update"}
+            </Button>
+          </div>
+        </div>
+      ),
+    });
+  };
+
+  const updateBookingStatus = (
+    newStatusCode,
+    appointment,
+    sendSmsToCustomer
+  ) => {
     const requestData = {
       ...appointment,
       date: moment(appointment.bookingDate).format("MMM,DD YYYY"),
@@ -210,9 +289,10 @@ const DayViewBookings = (props) => {
       vehicleModelYear: appointment.vehicleModelYear.toString(),
       vehicleRegNo: appointment.vehicleRegNumber.toString(),
       statusCode: newStatusCode,
+      sendSmsToCustomer,
       actionType: "updateStatus",
     };
-    await dispatch(updateBooking(navigate, requestData));
+    dispatch(updateBooking(navigate, requestData));
   };
 
   const initialColumns = [
@@ -369,7 +449,6 @@ const DayViewBookings = (props) => {
       dataIndex: "bookingBy",
       key: "bookingBy",
       render: (value, row) => {
-        console.log("row: ", row);
         return row.bookingUserName ? row.bookingUserName : value;
       },
     },
@@ -390,19 +469,21 @@ const DayViewBookings = (props) => {
         return profile && profile.roleCode === VIEW_ONLY ? (
           value
         ) : (
-          <Select
-            style={{ width: "100%" }}
-            // defaultValue={row.statusCode}
-            value={value}
-            disabled={row.statusCode === bookingStatusConstants.CANCELLED}
-            onChange={(newValue) => handleStatusChange(newValue, row)}
-          >
-            {bookingStatuses.map((item) => {
-              return (
-                <Select.Option value={item.code}>{item.name}</Select.Option>
-              );
-            })}
-          </Select>
+          <>
+            <Select
+              style={{ width: "100%" }}
+              // defaultValue={row.statusCode}
+              value={value}
+              disabled={row.statusCode === bookingStatusConstants.CANCELLED}
+              onChange={(newValue) => handleStatusChange(newValue, row)}
+            >
+              {bookingStatuses.map((item) => {
+                return (
+                  <Select.Option value={item.code}>{item.name}</Select.Option>
+                );
+              })}
+            </Select>
+          </>
         );
       },
       sorter: (a, b) => a.statusCode.localeCompare(b.statusCode),
@@ -639,8 +720,7 @@ const DayViewBookings = (props) => {
             >{`Appointments Count: (${searchAppointmentsData.length})`}</Title>
           </Col>
           {profile &&
-            (profile.roleCode === ADMIN ||
-              profile.roleCode === RECEPTIONIST) && (
+            [SUPER_ADMIN, ADMIN, RECEPTIONIST].includes(profile.roleCode) && (
               <Col
                 span={4}
                 style={{ display: "flex", justifyContent: "flex-end" }}

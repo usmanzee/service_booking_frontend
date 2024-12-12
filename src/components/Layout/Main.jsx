@@ -52,7 +52,9 @@ export const Main = ({ children }) => {
       />
       <Route path="/auth" element={<Auth />} />
       <Route path="/unauthorized" element={<Unauthorized />} />
+
       <Route path="/login" element={<Login />} />
+
       <Route element={<ProtectedRoutes />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="users" element={<AddUser />} />

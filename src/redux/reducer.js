@@ -898,56 +898,87 @@ const customerHistoryReducer = (
   }
 };
 
-const customerSendOTPReducer = (state = initialState.customerOTP, action) => {
+const publicUserBookingReducer = (
+  state = initialState.publicUserBooking,
+  action
+) => {
   switch (action.type) {
     case types.CUSTOMER_SEND_OTP_FETCH:
       return {
         ...state,
-        sentLoading: true,
-        sent: false,
+        otpSentLoading: true,
+        otpSentSuccess: false,
       };
     case types.CUSTOMER_SEND_OTP_SUCCESS:
       return {
         ...state,
-        sentLoading: false,
-        sent: true,
+        otpSentLoading: false,
+        otpSentSuccess: true,
       };
     case types.CUSTOMER_SEND_OTP_ERROR:
       return {
         ...state,
-        sentLoading: false,
-        sent: false,
+        otpSentLoading: false,
+        otpSentSuccess: false,
       };
     case types.CUSTOMER_SEND_OTP_RESET:
       return {
         ...state,
-        sentLoading: false,
-        sent: false,
+        otpSentLoading: false,
+        otpSentSuccess: false,
       };
 
     case types.CUSTOMER_VERIFY_OTP_FETCH:
       return {
         ...state,
-        verifiedLoading: true,
-        verified: false,
+        otpVerifyLoading: true,
+        otpVerifySuccess: false,
       };
     case types.CUSTOMER_VERIFY_OTP_SUCCESS:
       return {
         ...state,
-        verifiedLoading: false,
-        verified: true,
+        otpVerifyLoading: false,
+        otpVerifySuccess: true,
       };
     case types.CUSTOMER_VERIFY_OTP_ERROR:
       return {
         ...state,
-        verifiedLoading: false,
-        verified: false,
+        otpVerifyLoading: false,
+        otpVerifySuccess: false,
       };
     case types.CUSTOMER_VERIFY_OTP_RESET:
       return {
         ...state,
-        verifiedLoading: false,
-        verified: false,
+        otpVerifyLoading: false,
+        otpVerifySuccess: false,
+      };
+    case types.PUBLIC_BOOKING_CREATE_FETCH:
+      return {
+        ...state,
+        bookingLoading: true,
+        bookingSuccess: false,
+        bookingErrorMessage: null,
+      };
+    case types.PUBLIC_BOOKING_CREATE_SUCCESS:
+      return {
+        ...state,
+        bookingLoading: false,
+        bookingSuccess: true,
+        bookingErrorMessage: null,
+      };
+    case types.PUBLIC_BOOKING_CREATE_ERROR:
+      return {
+        ...state,
+        bookingLoading: false,
+        bookingSuccess: false,
+        bookingErrorMessage: action.payload,
+      };
+    case types.PUBLIC_BOOKING_CREATE_RESET:
+      return {
+        ...state,
+        bookingLoading: false,
+        bookingSuccess: false,
+        bookingErrorMessage: null,
       };
     default:
       return state;
@@ -1114,7 +1145,7 @@ const rootReducer = combineReducers({
   vehicleOperations: vehicleOperationsReducer,
   vehicleOperationsByMillage: vehicleOperationsByMillageReducer,
   customerHistory: customerHistoryReducer,
-  customerOTP: customerSendOTPReducer,
+  publicUserBooking: publicUserBookingReducer,
   // searchAppointments: searchAppointmentsReducer,
   serviceCentersNextAvailableDates: serviceCentersNextAvailableDatesReducer,
   customersByRegNumber: customersByRegNumberReducer,

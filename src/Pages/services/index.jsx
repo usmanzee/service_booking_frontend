@@ -1,12 +1,15 @@
 import React from "react";
 import {
+  Button,
   Card,
   Col,
   Image,
+  Modal,
   Popover,
   Row,
   Select,
   Table,
+  theme,
   Typography,
 } from "antd";
 import {
@@ -30,6 +33,10 @@ import { FullScreen, useFullScreenHandle } from "react-full-screen";
 import processGIF from "../../assets/images/process.gif";
 import moment from "moment";
 import { bookingStatusConstants, rolesConstants } from "../../constants";
+import appConfig from "../../appConfig";
+
+const appCode = process.env.REACT_APP_CODE;
+const { showSendSMS } = appConfig[appCode] || {};
 
 const { Text } = Typography;
 
@@ -45,6 +52,8 @@ const {
 const Services = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const { token } = theme.useToken();
+
   const handleFullScreen = useFullScreenHandle();
 
   const { loading: profileLoading, data: profile } = useSelector(
@@ -112,7 +121,10 @@ const Services = () => {
             transaction.statusCode !== bookingStatusConstants.CANCELLED ||
             transaction.statusCode !== bookingStatusConstants.NO_SHOW
         )
-        .sort((a, b) => b.statusCode - a.statusCode);
+        .sort((a, b) =>
+          // b.statusCode - a.statusCode &&
+          a.customerName.localeCompare(b.customerName)
+        );
       setFilteredTransactions(sortedTransaction);
     } else {
       setFilteredTransactions([]);
@@ -120,6 +132,79 @@ const Services = () => {
   }, [bookingTransactions]);
 
   const handleStatusChange = async (newStatusCode, appointment) => {
+    if (newStatusCode === appointment.statusCode) {
+      return;
+    }
+    const showSMSOption =
+      showSendSMS &&
+      (newStatusCode == bookingStatusConstants.CANCELLED ||
+        newStatusCode === bookingStatusConstants.COMPLETED ||
+        newStatusCode === bookingStatusConstants.DELIVERED);
+
+    const modalInstance = Modal.confirm({
+      width: showSMSOption ? "30%" : "25%",
+      title: !showSMSOption
+        ? `Update Status`
+        : `Update Status & Send SMS Confirmation"`,
+      content: !showSMSOption
+        ? `Are you sure you want to update the status to  "${newStatusCode}"?`
+        : `Are you sure you want to update the status & notify customer via SMS alert about the new "${newStatusCode}" status?`,
+      closable: true,
+      footer: (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            marginTop: 16,
+          }}
+        >
+          <Button danger type="primary" onClick={() => modalInstance.destroy()}>
+            Cancel
+          </Button>
+
+          <div>
+            {showSMSOption && (
+              <Button
+                type="primary"
+                onClick={() => {
+                  updateBookingStatus(newStatusCode, appointment, true);
+                  modalInstance.destroy();
+                }}
+                style={{
+                  marginLeft: 8,
+                  background: token.colorWarningText,
+                }}
+              >
+                Update & Send SMS
+              </Button>
+            )}
+
+            <Button
+              type="default"
+              onClick={() => {
+                updateBookingStatus(newStatusCode, appointment, false);
+                modalInstance.destroy();
+              }}
+              style={{
+                marginLeft: 8,
+                background: token.colorSuccessText,
+                color: token.colorWhite,
+                borderColor: "transparent",
+              }}
+            >
+              {!showSMSOption ? "Update" : "Only Update"}
+            </Button>
+          </div>
+        </div>
+      ),
+    });
+  };
+
+  const updateBookingStatus = async (
+    newStatusCode,
+    appointment,
+    sendSmsToCustomer
+  ) => {
     const requestData = {
       ...appointment,
       date: moment(appointment.bookingDate).format("MMM,DD YYYY"),
@@ -129,6 +214,7 @@ const Services = () => {
       vehicleModelYear: appointment.vehicleModelYear.toString(),
       vehicleRegNo: appointment.vehicleRegNumber.toString(),
       statusCode: newStatusCode,
+      sendSmsToCustomer,
       actionType: "updateStatus",
     };
     await dispatch(updateBooking(navigate, requestData));
@@ -225,6 +311,33 @@ const Services = () => {
       dataIndex: "customerName",
       key: "customerName",
     },
+    // {
+    //   title: "Customer Name",
+    //   dataIndex: "customerName",
+    //   key: "customerName",
+    //   sorter: (a, b) => a.customerName.localeCompare(b.customerName),
+    //   sortOrder: "ascend",
+    //   showSorterTooltip: false,
+    //   sortIcon: () => null,
+    //   onHeaderCell: () => ({
+    //     style: {
+    //       cursor: "default",
+    //       // background: token.colorBorder,
+    //     },
+    //   }),
+    //   render(value, row) {
+    //     return {
+    //       props: {
+    //         style: {
+    //           backgroundColor: row.statusColorCode
+    //             ? hexToRgba(row.statusColorCode, 0.1)
+    //             : "transparent",
+    //         },
+    //       },
+    //       children: value,
+    //     };
+    //   },
+    // },
     {
       title: "Customer Mobile",
       dataIndex: "customerMobile",

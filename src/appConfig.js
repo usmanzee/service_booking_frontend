@@ -9,6 +9,7 @@ const appConfig = {
     userBookingTC:
       "Inter Emirates Motors - MG UAE highly recommend early booking for your upcoming vehicle service appointment to ensure prompt and efficient assistance.",
     userBookingNumber: "800 64 823",
+    showSendSMS: true,
   },
   SKODA: {
     primaryColor: process.env.REACT_APP_SKODA_COLOR_PRIMARY,
@@ -20,6 +21,7 @@ const appConfig = {
     userBookingTC:
       "SKODA UAE highly recommend early booking for your upcoming vehicle service appointment to ensure prompt and efficient assistance.",
     userBookingNumber: "800 64 823",
+    showSendSMS: false,
   },
 };
 

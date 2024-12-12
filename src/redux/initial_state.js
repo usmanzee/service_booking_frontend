@@ -149,11 +149,14 @@ const customerHistoryState = {
   list: [],
 };
 
-const customerOTPState = {
-  sentLoading: false,
-  sent: false,
-  verified: false,
-  verifiedLoading: false,
+const publicUserBookingState = {
+  otpSentLoading: false,
+  otpSentSuccess: false,
+  otpVerifyLoading: false,
+  otpVerifySuccess: false,
+  bookingLoading: false,
+  bookingSuccess: false,
+  bookingErrorMessage: null,
 };
 
 const serviceCentersNextAvailableDatesState = {
@@ -197,7 +200,7 @@ const initialState = {
   vehicleOperations: vehicleOperationsState,
   vehicleOperationsByMillage: vehicleOperationsByMillageState,
   customerHistory: customerHistoryState,
-  customerOTP: customerOTPState,
+  publicUserBooking: publicUserBookingState,
   serviceCentersNextAvailableDates: serviceCentersNextAvailableDatesState,
   customersByRegNumber: customersByRegNumberState,
   masterHolidays: masterHolidaysState,

@@ -4,6 +4,7 @@ import dayjs from "dayjs";
 import {
   Button,
   Card,
+  Checkbox,
   Col,
   Descriptions,
   Divider,
@@ -66,12 +67,16 @@ import "react-datepicker/dist/react-datepicker.css";
 import "../../assets/styles/datepicker.css";
 import { PageLoader } from "../../components";
 import { rolesConstants } from "../../constants";
+import appConfig from "../../appConfig";
 
 var isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
 var isSameOrAfter = require("dayjs/plugin/isSameOrAfter");
 
 dayjs.extend(isSameOrBefore);
 dayjs.extend(isSameOrAfter);
+
+const appCode = process.env.REACT_APP_CODE;
+const { showSendSMS } = appConfig[appCode] || {};
 
 const formInitialState = {
   customerName: "",
@@ -240,6 +245,7 @@ const AddBooking = () => {
   // const [isCarryForward, setIsCarryForward] = React.useState(false);
   const [selectedServiceAdvisor, setSelectedServiceAdvisor] =
     React.useState(null);
+  const [sendSmsToCustomer, setSendSmsToCustomer] = React.useState(false);
 
   React.useEffect(() => {
     dispatch(getSlotsFetch(navigate));
@@ -432,7 +438,6 @@ const AddBooking = () => {
    * SHOW EXTRA HOURS FIELD
    */
   React.useEffect(() => {
-    console.log("selectedVehicleOperations: ", selectedVehicleOperations);
     const extraOperation = selectedVehicleOperations.find(
       (item) => item.timeHours === 0
     );
@@ -809,8 +814,9 @@ const AddBooking = () => {
         ? bookingFormValues.serviceAdvisor.toString()
         : null,
       ...(carryForwardId && { carryForwardBookingId: carryForwardId }),
+      sendSmsToCustomer,
     };
-    console.log("requestData: ", requestData);
+    // console.log("requestData: ", requestData);
     await dispatch(createNewBooking(navigate, requestData));
   };
 
@@ -833,6 +839,7 @@ const AddBooking = () => {
       const validated = await isCustomFormValidated();
       if (validated) {
         const values = bookingForm.getFieldsValue();
+
         setBookingFormValues((prevState) => ({
           ...prevState,
           ...values,
@@ -1785,6 +1792,18 @@ const AddBooking = () => {
               </Form.Item>
             </Col>
           </Row>
+          {showSendSMS && (
+            <Row>
+              <Col span={24}>
+                <Checkbox
+                  checked={sendSmsToCustomer}
+                  onChange={(e) => setSendSmsToCustomer(e.target.checked)}
+                >
+                  Send SMS To Customer
+                </Checkbox>
+              </Col>
+            </Row>
+          )}
         </Form>
       </>
     );
@@ -1797,6 +1816,17 @@ const AddBooking = () => {
         <Row justify="center">
           <Col span={24}>
             <Card style={{ marginTop: "20px" }}>
+              {showSendSMS && (
+                <>
+                  <Divider style={{ margin: "10px 0px" }} orientation="left">
+                    Notifications
+                  </Divider>
+                  <div style={divContainer}>
+                    <Text type="secondary">Send SMS To Customer:</Text>
+                    <Text strong>{sendSmsToCustomer ? "YES" : "NO"}</Text>
+                  </div>
+                </>
+              )}
               <Divider style={{ margin: "10px 0px" }} orientation="left">
                 Date & Time / Location
               </Divider>

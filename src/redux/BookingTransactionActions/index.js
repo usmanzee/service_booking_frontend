@@ -263,7 +263,12 @@ export const createNewBooking = (navigate, requestData) => async (dispatch) => {
       type: types.BOOKING_TRANSACTION_CREATE_SUCCESS,
       payload: response.data,
     });
-    message.success("Booking Created Successfully!");
+
+    message.success(
+      requestData.isPublicUser
+        ? "Your Booking has been done, don't forget to visit."
+        : "Booking Created Successfully!"
+    );
   } catch (error) {
     handleError(error, navigate, dispatch);
     dispatch({
@@ -299,3 +304,35 @@ export const updateBooking = (navigate, requestData) => async (dispatch) => {
     });
   }
 };
+
+export const createNewPublicBooking =
+  (navigate, requestData) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.PUBLIC_BOOKING_CREATE_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: {
+          Authorization: "Bearer " + getToken(),
+        },
+      };
+      await API.post(config)(
+        "/api/bookingtransaction/public-create",
+        requestData
+      );
+      dispatch({
+        type: types.PUBLIC_BOOKING_CREATE_SUCCESS,
+      });
+
+      message.success("Your Booking has been done, don't forget to visit.");
+    } catch (error) {
+      // handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.PUBLIC_BOOKING_CREATE_ERROR,
+        payload: error.message
+          ? error.message
+          : "Something went wrong, Please try again in few minutes",
+      });
+    }
+  };

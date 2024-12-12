@@ -1,11 +1,11 @@
 :root {
   /* MG colors */
-  /* --primary-color: #a03232;
-  --keyboard-selected-color: #cb6167; */
+  --primary-color: #a03232;
+  --keyboard-selected-color: #cb6167;
 
   /* Skoda colors */
-  --primary-color: #4ba82e;
-  --keyboard-selected-color: #81c26c;
+  /* --primary-color: #4ba82e;
+  --keyboard-selected-color: #81c26c; */
 
   --hover-color: gray;
 }

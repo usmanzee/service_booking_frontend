@@ -4,6 +4,7 @@ import dayjs from "dayjs";
 import {
   Button,
   Card,
+  Checkbox,
   Col,
   Descriptions,
   Divider,
@@ -66,12 +67,16 @@ import "react-datepicker/dist/react-datepicker.css";
 import "../../assets/styles/datepicker.css";
 import { PageLoader } from "../../components";
 import { bookingStatusConstants, rolesConstants } from "../../constants";
+import appConfig from "../../appConfig";
 
 var isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
 var isSameOrAfter = require("dayjs/plugin/isSameOrAfter");
 
 dayjs.extend(isSameOrBefore);
 dayjs.extend(isSameOrAfter);
+
+const appCode = process.env.REACT_APP_CODE;
+const { showSendSMS } = appConfig[appCode] || {};
 
 const formInitialState = {
   customerName: "",
@@ -234,6 +239,7 @@ const UpdateBooking = () => {
   const [isCarryForward, setIsCarryForward] = React.useState(false);
   const [selectedServiceAdvisor, setSelectedServiceAdvisor] =
     React.useState(null);
+  const [sendSmsToCustomer, setSendSmsToCustomer] = React.useState(false);
 
   React.useEffect(() => {
     dispatch(getSlotsFetch(navigate));
@@ -409,10 +415,13 @@ const UpdateBooking = () => {
    * SET FIRST BOOKING STATUS
    */
   React.useEffect(() => {
-    if (bookingStatuses.length) {
-      setSelectedBookingStatus(bookingStatuses[0]);
+    if (bookingStatuses.length && appointmentDetail) {
+      const status = bookingStatuses.find(
+        (item) => item.code === appointmentDetail.statusCode
+      );
+      setSelectedBookingStatus(status ? status : bookingStatuses[0]);
     }
-  }, [bookingStatuses]);
+  }, [bookingStatuses, appointmentDetail]);
 
   React.useEffect(() => {
     if (updateBookingSuccess) {
@@ -723,6 +732,7 @@ const UpdateBooking = () => {
       serviceAdvisorId: bookingFormValues.serviceAdvisor
         ? bookingFormValues.serviceAdvisor.toString()
         : null,
+      sendSmsToCustomer,
     };
     // console.log("requestData: ", requestData);
     // await dispatch(createNewBooking(navigate, requestData));
@@ -751,6 +761,8 @@ const UpdateBooking = () => {
     requestData["deleteVehicleOperationIds"] = operationsIdsToDelete;
     requestData["extraServiceHours"] =
       bookingFormValues.extraServiceHours.toString();
+
+    // console.log(requestData);
     await dispatch(updateBooking(navigate, requestData));
   };
 
@@ -1718,6 +1730,7 @@ const UpdateBooking = () => {
                           (item) => item.code === value
                         );
                         setSelectedBookingStatus(status);
+                        setSendSmsToCustomer(false);
                       }}
                     >
                       {bookingStatuses.map((bookingStatus) => {
@@ -1752,6 +1765,28 @@ const UpdateBooking = () => {
               </Form.Item>
             </Col>
           </Row>
+          {showSendSMS && (
+            <Row>
+              <Col span={24}>
+                <Checkbox
+                  disabled={
+                    selectedBookingStatus.code ==
+                      bookingStatusConstants.APPOINTMENT_BOOKED ||
+                    selectedBookingStatus.code ==
+                      bookingStatusConstants.NO_SHOW ||
+                    selectedBookingStatus.code ==
+                      bookingStatusConstants.WORK_IN_PROGRESS ||
+                    selectedBookingStatus.code ==
+                      bookingStatusConstants.CUSTOMER_ARRIVED
+                  }
+                  checked={sendSmsToCustomer}
+                  onChange={(e) => setSendSmsToCustomer(e.target.checked)}
+                >
+                  Send SMS To Customer
+                </Checkbox>
+              </Col>
+            </Row>
+          )}
         </Form>
       </>
     );
@@ -1764,6 +1799,17 @@ const UpdateBooking = () => {
         <Row justify="center">
           <Col span={24}>
             <Card style={{ marginTop: "20px" }}>
+              {showSendSMS && (
+                <>
+                  <Divider style={{ margin: "10px 0px" }} orientation="left">
+                    Notifications
+                  </Divider>
+                  <div style={divContainer}>
+                    <Text type="secondary">Send SMS To Customer:</Text>
+                    <Text strong>{sendSmsToCustomer ? "YES" : "NO"}</Text>
+                  </div>
+                </>
+              )}
               <Divider style={{ margin: "10px 0px" }} orientation="left">
                 Date & Time / Location
               </Divider>

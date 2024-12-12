@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import "./user_booking.css";
 import {
   Button,
@@ -15,13 +15,15 @@ import {
   Select,
   theme,
   Typography,
+  Grid,
+  Spin,
 } from "antd";
+
 import dayjs from "dayjs";
 import bgImage from "../../assets/images/user_booking_image.jpg";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
-  createNewBooking,
   customerOTPVerify,
   customerSendOTP,
   getAvailableSlotsFetch,
@@ -29,13 +31,13 @@ import {
   getMasterHolidaysByMonth,
   getServiceCentersFetch,
   getServiceStaff,
-  getSlotsFetch,
   getStaffHolidaysByServiceCenter,
   getVehicleModelsFetch,
   getVehicleOprationsAction,
   getVehicleOprationsByMillageAction,
   searchCustomersByMobileRegOrVinNumber,
   getServiceCenterEmployeeLeaves,
+  createNewPublicBooking,
 } from "../../redux/actions";
 import {
   getAvailableTechniciansByDate,
@@ -45,22 +47,30 @@ import {
   padTo2Digits,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
-import { CheckCircleOutlined, RightOutlined } from "@ant-design/icons";
+import {
+  ArrowLeftOutlined,
+  CheckCircleOutlined,
+  RightOutlined,
+} from "@ant-design/icons";
 import types from "../../redux/types";
 import { rolesConstants } from "../../constants";
 import appConfig from "../../appConfig";
+import moment from "moment";
 
 const appCode = process.env.REACT_APP_CODE;
 const { userBookingText, userBookingTC, userBookingNumber } =
   appConfig[appCode] || {};
 
+const { useBreakpoint } = Grid;
 const { Content } = Layout;
 const { Title, Text } = Typography;
 
 const UserBooking = () => {
+  const screens = useBreakpoint();
   const {
-    token: { colorPrimary, colorSuccess },
+    token: { colorPrimary, colorSuccess, colorError, colorInfo },
   } = theme.useToken();
+
   const [mobileNumberForm] = Form.useForm();
   const [otpForm] = Form.useForm();
   const [userForm] = Form.useForm();
@@ -68,9 +78,6 @@ const UserBooking = () => {
   const navigate = useNavigate();
   const dateFormat = "YYYY-MM-DD";
 
-  const { loading: allSlotsLoading, list: allSlots } = useSelector(
-    (state) => state.timeSlots
-  );
   const { loading: availableSlotsLoading, list: availableSlots } = useSelector(
     (state) => state.availableTimeSlots
   );
@@ -102,11 +109,14 @@ const UserBooking = () => {
     useSelector((state) => state.bookingTransactions);
 
   const {
-    sentLoading: otpSentLoading,
-    sent: otpSent,
-    verifiedLoading: otpVerifiedLoading,
-    verified: otpVerified,
-  } = useSelector((state) => state.customerOTP);
+    otpSentLoading,
+    otpSentSuccess,
+    otpVerifyLoading,
+    otpVerifySuccess,
+    bookingLoading,
+    bookingSuccess,
+    bookingErrorMessage,
+  } = useSelector((state) => state.publicUserBooking);
 
   const { loading: bookingTransactionsLoading, list: bookingTransactions } =
     byDateAndServiceCenterBookings;
@@ -119,10 +129,10 @@ const UserBooking = () => {
     list: vehicleOperationsByMillage,
   } = useSelector((state) => state.vehicleOperationsByMillage);
 
-  const { addLoading: createBookingLoading, addSuccess: createBookingSuccess } =
-    useSelector((state) => state.bookingTransactions);
-
   const [selectedDate, setSelectedDate] = useState(dayjs().format(dateFormat));
+  const [filteredServiceCenters, setFilteredServiceCenters] = React.useState(
+    []
+  );
   const [selectedServiceCenter, setSelectedServiceCenter] =
     React.useState(null);
 
@@ -140,20 +150,38 @@ const UserBooking = () => {
   const [selectedVehicleModel, setSelectedVehicleModel] = React.useState(null);
   const [kmReading, setkmReading] = React.useState("");
 
+  const [timeLeft, setTimeLeft] = useState(0);
+  const otpInputRef = useRef(null);
+
   React.useEffect(() => {
-    dispatch(getSlotsFetch(navigate));
+    // dispatch(getSlotsFetch(navigate));
     dispatch(getVehicleModelsFetch(navigate));
     dispatch(getServiceCentersFetch(navigate));
     dispatch(getVehicleOprationsAction(navigate));
     dispatch(getVehicleOprationsByMillageAction(navigate));
-  }, []);
+  }, [dispatch, navigate]);
+
+  useEffect(() => {
+    if (timeLeft > 0) {
+      const timer = setTimeout(() => setTimeLeft((prev) => prev - 1), 1000);
+      return () => clearTimeout(timer);
+    } else {
+      setTimeout(0);
+    }
+  }, [timeLeft]);
 
   React.useEffect(() => {
     if (serviceCenters.length) {
-      setSelectedServiceCenter(serviceCenters[0]);
-      userForm.setFieldsValue({
-        serviceCenterCode: serviceCenters[0].code,
-      });
+      const filteredCenters = serviceCenters.filter(
+        (item) => item.code !== "MG10"
+      );
+      if (filteredCenters.length) {
+        setSelectedServiceCenter(filteredCenters[0]);
+        userForm.setFieldsValue({
+          serviceCenterCode: filteredCenters[0].code,
+        });
+      }
+      setFilteredServiceCenters(filteredCenters);
     }
   }, [userForm, serviceCenters]);
 
@@ -254,19 +282,32 @@ const UserBooking = () => {
   }, [selectedDate, staffHolidays, serviceTechnicians, bookingTransactions]);
 
   useEffect(() => {
-    if (step === 1 && otpSent) {
+    if (step === 1 && otpSentSuccess) {
       setStep(2);
     }
-  }, [step, otpSent]);
+  }, [step, otpSentSuccess]);
 
   useEffect(() => {
-    if (step === 2 && otpVerified) {
-      dispatch(
-        searchCustomersByMobileRegOrVinNumber(navigate, userPhoneNumber)
-      );
-      setStep(3);
+    if (step === 2) {
+      if (otpSentSuccess) {
+        setTimeLeft(30);
+        otpInputRef.current?.focus();
+      }
+      if (otpVerifySuccess) {
+        dispatch(
+          searchCustomersByMobileRegOrVinNumber(navigate, userPhoneNumber)
+        );
+        setStep(3);
+      }
     }
-  }, [dispatch, navigate, userPhoneNumber, step, otpVerified]);
+  }, [
+    dispatch,
+    navigate,
+    userPhoneNumber,
+    step,
+    otpVerifySuccess,
+    otpSentSuccess,
+  ]);
 
   React.useEffect(() => {
     if (customer && step === 3) {
@@ -295,13 +336,13 @@ const UserBooking = () => {
       };
       userForm.setFieldsValue(formDataValues);
     }
-  }, [step, userForm, searchBy, customer, vehicleModels]);
+  }, [step, userForm, searchBy, customer, vehicleModels, userPhoneNumber]);
 
   useEffect(() => {
-    if (createBookingSuccess) {
+    if (bookingSuccess) {
       setStep(4);
     }
-  }, [createBookingSuccess]);
+  }, [bookingSuccess]);
 
   const handleOperationValuesSelect = (value) => {
     if (value) {
@@ -327,6 +368,8 @@ const UserBooking = () => {
       timeslot: values.slotCode,
       vehicleModel: values.vehicleModelId.toString(),
       vehicleModelYear: values.vehicleModelYear.toString(),
+      sendSmsToCustomer: true,
+      isPublicUser: true,
     };
 
     const searchedVehicleOperations = vehicleOperationsByMillage.filter(
@@ -383,7 +426,7 @@ const UserBooking = () => {
       );
       return;
     }
-    await dispatch(createNewBooking(navigate, requestData));
+    dispatch(createNewPublicBooking(navigate, requestData));
     const fdate2 = dayjs(selectedDate).format("DD-MM-YYYY");
     dispatch(
       getBookingTransactionsByDateAndServiceCenter(
@@ -392,6 +435,13 @@ const UserBooking = () => {
         selectedServiceCenter.code
       )
     );
+  };
+
+  const handleResendOTP = () => {
+    const payload = {
+      mobileNumber: `971${userPhoneNumber}`,
+    };
+    dispatch(customerSendOTP(navigate, payload)); // Resend OTP action
   };
 
   const renderStepOne = () => {
@@ -404,7 +454,7 @@ const UserBooking = () => {
         scrollToFirstError={true}
         onFinish={(values) => {
           const payload = {
-            mobileNumber: `+971${values.verifyMobileNumber}`,
+            mobileNumber: `971${values.verifyMobileNumber}`,
           };
           setUserPhoneNumber(values.verifyMobileNumber);
           dispatch(customerSendOTP(navigate, payload));
@@ -474,8 +524,14 @@ const UserBooking = () => {
         autoComplete="off"
         scrollToFirstError={true}
         onFinish={(values) => {
+          if (!/^\d*$/.test(values.otp)) {
+            message.error(
+              "Invalid OTP, Please enter the four digits valid OTP."
+            );
+            return;
+          }
           const payload = {
-            mobileNumber: `+971${userPhoneNumber}`,
+            mobileNumber: `971${userPhoneNumber}`,
             otp: values.otp,
           };
           dispatch(customerOTPVerify(navigate, payload));
@@ -484,8 +540,9 @@ const UserBooking = () => {
         <Row style={{ textAlign: "left" }}>
           <Col span={24}>
             <Text italic>
-              {` A FOUR digits OTP has been sent to +971${userPhoneNumber}, please check your Phone
-              and enter the OTP here.`}
+              A FOUR digits OTP has been sent to this mobile number
+              <Text strong> +971{userPhoneNumber}</Text>, please check your
+              Phone and enter the OTP here.
             </Text>
           </Col>
         </Row>
@@ -498,22 +555,58 @@ const UserBooking = () => {
               rules={[
                 {
                   required: true,
-                  message: "Please input OTP",
+                  message: "Please enter four digits OTP",
                 },
-                { len: 4, message: "OTP must be 4 digits." },
+                { len: 4, message: "OTP must be four digits." },
               ]}
+              style={{ marginBottom: 8 }}
             >
-              <Input
+              <Input.OTP
+                ref={otpInputRef}
+                length={4}
                 autoFocus={true}
                 size="large"
-                type="number"
+                type="tel"
+                pattern="[0-9]*"
                 placeholder="Enter OTP"
                 count={{
                   show: true,
                   len: 4,
                 }}
+                style={{ width: "100%" }}
               />
             </Form.Item>
+          </Col>
+        </Row>
+        <Row style={{ marginBottom: 16, textAlign: "center" }} justify="center">
+          <Col span={24}>
+            {timeLeft > 0 ? (
+              <>
+                <Text>{`Resend OTP In : `}</Text>
+                <Text
+                  strong
+                  style={{ color: colorPrimary }}
+                >{`${timeLeft} Seconds`}</Text>
+              </>
+            ) : (
+              <>
+                <Text>{`Didn't get the code? `}</Text>
+                <Text
+                  disabled={otpSentLoading}
+                  strong
+                  underline
+                  onClick={otpSentLoading ? () => null : handleResendOTP}
+                  style={{
+                    color: colorPrimary,
+                    cursor: otpSentLoading ? "not-allowed" : "pointer",
+                  }}
+                >
+                  {otpSentLoading
+                    ? "Sending OTP, Please wait..."
+                    : "Clik to resend"}
+                </Text>
+              </>
+            )}
           </Col>
         </Row>
         <Row>
@@ -523,7 +616,7 @@ const UserBooking = () => {
                 type="primary"
                 htmlType="submit"
                 block
-                loading={otpVerifiedLoading}
+                loading={otpVerifyLoading}
               >
                 SUBMIT
               </Button>
@@ -535,6 +628,7 @@ const UserBooking = () => {
   };
 
   const renderStepThree = () => {
+    const isSmallScreen = screens.xs;
     return (
       <Form
         form={userForm}
@@ -543,9 +637,6 @@ const UserBooking = () => {
         autoComplete="off"
         scrollToFirstError={true}
         initialValues={{
-          // ...(serviceCenters.length && {
-          //   serviceCenterCode: serviceCenters[0].code,
-          // }),
           date: dayjs(selectedDate, dateFormat),
         }}
         onFinish={submitForm}
@@ -553,7 +644,9 @@ const UserBooking = () => {
         <Row>
           <Col span={24}>
             <Form.Item
+              style={{ marginBottom: 4 }}
               label="Mobile Number"
+              labelStyle={{ fontSize: "10px" }}
               name="customerMobile"
               type="text"
               rules={[
@@ -569,7 +662,7 @@ const UserBooking = () => {
             >
               <Input
                 disabled={true}
-                size="large"
+                size={isSmallScreen ? "middle" : "large"}
                 addonBefore="+971"
                 type="number"
                 placeholder="Mobile Number(9 Digits) e.g; 50xxxxxxx"
@@ -591,6 +684,7 @@ const UserBooking = () => {
         <Row>
           <Col span={24}>
             <Form.Item
+              style={{ marginBottom: 4 }}
               label="Whatsapp Number"
               name="customerWhatsappNumber"
               autoFocus={true}
@@ -606,7 +700,8 @@ const UserBooking = () => {
               ]}
             >
               <Input
-                size="large"
+                // size="large"
+                size={isSmallScreen ? "middle" : "large"}
                 addonBefore="+971"
                 type="number"
                 placeholder="Whatsapp Number(9 Digits) e.g; 503817063"
@@ -624,6 +719,7 @@ const UserBooking = () => {
         <Row>
           <Col span={24}>
             <Form.Item
+              style={{ marginBottom: 4 }}
               label="Full Name"
               name="customerName"
               type="text"
@@ -634,7 +730,11 @@ const UserBooking = () => {
                 },
               ]}
             >
-              <Input size="large" placeholder="Full Name" />
+              <Input
+                // size="large"
+                size={isSmallScreen ? "middle" : "large"}
+                placeholder="Full Name"
+              />
             </Form.Item>
           </Col>
         </Row>
@@ -642,6 +742,7 @@ const UserBooking = () => {
         <Row>
           <Col span={24}>
             <Form.Item
+              style={{ marginBottom: 4 }}
               label="Email Address"
               name="customerEmail"
               type="email"
@@ -653,7 +754,11 @@ const UserBooking = () => {
                 },
               ]}
             >
-              <Input size="large" placeholder="Email Address" />
+              <Input
+                // size="large"
+                size={isSmallScreen ? "middle" : "large"}
+                placeholder="Email Address"
+              />
             </Form.Item>
           </Col>
         </Row>
@@ -662,6 +767,7 @@ const UserBooking = () => {
           <Row>
             <Col span={24}>
               <Form.Item
+                style={{ marginBottom: 4 }}
                 label="Service Center"
                 name="serviceCenterCode"
                 rules={[
@@ -673,16 +779,17 @@ const UserBooking = () => {
               >
                 <Select
                   // defaultValue={selectedServiceCenter.code}
-                  size="large"
+                  // size="large"
+                  size={isSmallScreen ? "middle" : "large"}
                   placeholder="Service Center"
                   onChange={(value) => {
-                    const center = serviceCenters.find(
+                    const center = filteredServiceCenters.find(
                       (item) => item.code === value
                     );
                     setSelectedServiceCenter(center);
                   }}
                 >
-                  {serviceCenters.map((serviceCenter) => {
+                  {filteredServiceCenters.map((serviceCenter) => {
                     return (
                       <Select.Option value={serviceCenter.code}>
                         {serviceCenter.name}
@@ -697,6 +804,7 @@ const UserBooking = () => {
         <Row>
           <Col span={24}>
             <Form.Item
+              style={{ marginBottom: 4 }}
               label="Vehicle Registeration Number"
               name="vehicleRegNo"
               type="text"
@@ -707,13 +815,18 @@ const UserBooking = () => {
                 },
               ]}
             >
-              <Input size="large" placeholder="Vehicle Registeration Number" />
+              <Input
+                // size="large"
+                size={isSmallScreen ? "middle" : "large"}
+                placeholder="Vehicle Registeration Number"
+              />
             </Form.Item>
           </Col>
         </Row>
         <Row>
           <Col span={24}>
             <Form.Item
+              style={{ marginBottom: 4 }}
               label="Vehicle Identification Number(VIN NUMBER)"
               name="vinNumber"
               type="text"
@@ -751,6 +864,7 @@ const UserBooking = () => {
         <Row>
           <Col span={24}>
             <Form.Item
+              style={{ marginBottom: 4 }}
               label="Vehicle Model"
               name="vehicleModelId"
               rules={[
@@ -761,7 +875,8 @@ const UserBooking = () => {
               ]}
             >
               <Select
-                size="large"
+                // size="large"
+                size={isSmallScreen ? "middle" : "large"}
                 placeholder="Vehicle Model"
                 onChange={(value) => {
                   const model = vehicleModels.find((item) => item.id === value);
@@ -783,6 +898,7 @@ const UserBooking = () => {
         <Row>
           <Col span={24}>
             <Form.Item
+              style={{ marginBottom: 4 }}
               label="Vehicle Model Year"
               name="vehicleModelYear"
               type="number"
@@ -794,7 +910,8 @@ const UserBooking = () => {
               ]}
             >
               <Input
-                size="large"
+                // size="large"
+                size={isSmallScreen ? "middle" : "large"}
                 type="number"
                 placeholder="Vehicle Model Year"
               />
@@ -805,6 +922,7 @@ const UserBooking = () => {
         <Row>
           <Col span={24}>
             <Form.Item
+              style={{ marginBottom: 4 }}
               label="Milage(KM)"
               name="KmReading"
               type="text"
@@ -816,7 +934,8 @@ const UserBooking = () => {
               ]}
             >
               <Input
-                size="large"
+                // size="large"
+                size={isSmallScreen ? "middle" : "large"}
                 addonAfter="KM"
                 type="number"
                 placeholder="Vehicle Milage(KM)"
@@ -830,6 +949,7 @@ const UserBooking = () => {
         <Row>
           <Col span={24}>
             <Form.Item
+              style={{ marginBottom: 4 }}
               label="Service Date"
               name="date"
               rules={[
@@ -842,7 +962,12 @@ const UserBooking = () => {
               <DatePicker
                 allowClear={false}
                 // defaultValue={dayjs(selectedDate, dateFormat)}
-                size="large"
+                // size="large"
+                disabledDate={(current) => {
+                  let customDate = moment().format("YYYY-MM-DD");
+                  return current && current < moment(customDate, "YYYY-MM-DD");
+                }}
+                size={isSmallScreen ? "middle" : "large"}
                 style={{ width: "100%" }}
                 onChange={(date, dateString) => {
                   const todayDate = date.date();
@@ -860,6 +985,7 @@ const UserBooking = () => {
         <Row>
           <Col span={24}>
             <Form.Item
+              style={{ marginBottom: 4 }}
               label="Select Time Slot"
               name="slotCode"
               rules={[
@@ -870,9 +996,15 @@ const UserBooking = () => {
               ]}
             >
               <Select
-                size="large"
-                placeholder="Select Time Slot"
+                // size="large"
+                size={isSmallScreen ? "middle" : "large"}
+                placeholder={
+                  availableSlotsLoading
+                    ? "Loading Time Slots, Please Wait..."
+                    : "Select Time Slot"
+                }
                 disabled={availableSlotsLoading}
+                loading={availableSlotsLoading}
                 notFoundContent={
                   <div
                     style={{
@@ -896,28 +1028,12 @@ const UserBooking = () => {
                           >
                             {dayjs(selectedDate).format("MMM, DD YYYY")}.
                           </span>
-                          {/* {`No available slot available at ${
-                            selectedServiceCenter && selectedServiceCenter.name
-                          } on ${dayjs(selectedDate).format("MMM, DD YYYY")}.`} */}
                         </div>
                       }
                     />
                   </div>
                 }
               >
-                {/* {allSlots.map((slot) => {
-              const isSlotAvailable = !availableSlots.find(
-                (avblSlot) => avblSlot.code === slot.code
-              );
-              return (
-                <Select.Option
-                  value={slot.code}
-                  disabled={isSlotAvailable}
-                >
-                  {twenty4HourTo12Hour(slot.startTime)}
-                </Select.Option>
-              );
-            })} */}
                 {availableSlots.map((slot) => {
                   return (
                     <Select.Option value={slot.code}>
@@ -929,90 +1045,6 @@ const UserBooking = () => {
             </Form.Item>
           </Col>
         </Row>
-        {/* <Row style={{ display: "" }}>
-          <Col span={24}>
-            <Form.Item
-              name="vehicleOperationIds"
-              label={`Service Operations`}
-              extra={`Remaining Hours: ${remainingHours} ${
-                remainingHours === 1 ? "Hr" : "Hrs"
-              }`}
-              rules={[
-                {
-                  required: true,
-                  message: "Please select Vehicle Service Operations",
-                },
-                {
-                  validator: async (rule, values, cb) => {
-                    if (values) {
-                      let selectedOperationsTime = 0;
-                      for (const id of values) {
-                        const operation = vehicleOperations.find(
-                          (item) => item.id === id
-                        );
-                        selectedOperationsTime += operation
-                          ? operation.timeHours
-                          : 0;
-                      }
-                      if (
-                        // selectedOperationsTime >
-                        // remainingHours + selectedHours
-                        remainingHours < 0
-                      ) {
-                        return Promise.reject(
-                          new Error(
-                            "This service can not be booked at this selected date and slot!"
-                          )
-                        );
-                      }
-                      return Promise.resolve();
-                    }
-                  },
-                },
-              ]}
-            >
-              <Select
-                disabled
-                size="large"
-                mode="multiple"
-                placeholder="Select Vehicle Service Operations"
-                showSearch
-                optionFilterProp="children"
-                onSelect={handleOperationValuesSelect}
-                onDeselect={handleOperationValuesDeSelect}
-                filterOption={(input, option) => {
-                  return (
-                    option.children
-                      .toLowerCase()
-                      .indexOf(input.toLowerCase()) >= 0
-                  );
-                }}
-                style={{ width: "100%" }}
-              >
-                {vehicleOperations.map((operation) => {
-                  return (
-                    <Select.Option
-                      value={operation.id}
-                      disabled={remainingHours < operation.timeHours}
-                    >
-                      <div
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                        }}
-                      >
-                        <Text>{operation.name}</Text>
-                        <Text type="secondary" italic>
-                          {`${convertFloatToHoursMinutes(operation.timeHours)}`}
-                        </Text>
-                      </div>
-                    </Select.Option>
-                  );
-                })}
-              </Select>
-            </Form.Item>
-          </Col>
-        </Row> */}
         <Row className="terms-row">
           <Col span={24}>
             <Text>
@@ -1023,9 +1055,11 @@ const UserBooking = () => {
             </Text>
           </Col>
         </Row>
+
         <Row>
           <Col>
             <Form.Item
+              style={{ marginBottom: 4 }}
               name="terms_checked"
               valuePropName="checked"
               rules={[
@@ -1039,6 +1073,21 @@ const UserBooking = () => {
             </Form.Item>
           </Col>
         </Row>
+
+        {bookingErrorMessage && (
+          <Row>
+            <Col span={24} style={{ display: "flex", flexDirection: "column" }}>
+              <Text strong style={{ color: colorError, marginBottom: 8 }}>
+                {bookingErrorMessage}
+              </Text>
+              {userBookingNumber && (
+                <Text strong style={{ color: colorInfo, marginBottom: 8 }}>
+                  {`For Further assistance please contact us on ${userBookingNumber}`}
+                </Text>
+              )}
+            </Col>
+          </Row>
+        )}
         <Row>
           <Col span={24}>
             <Form.Item style={{ marginBottom: "0px" }}>
@@ -1046,7 +1095,7 @@ const UserBooking = () => {
                 type="primary"
                 htmlType="submit"
                 block
-                loading={createBookingLoading}
+                loading={bookingLoading}
               >
                 SUBMIT
               </Button>
@@ -1059,7 +1108,31 @@ const UserBooking = () => {
 
   const renderForms = () => {
     return (
-      <Card style={{ borderRadius: "2px" }}>
+      <Card
+        title={
+          step === 2 && (
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-start",
+                cursor: "pointer",
+              }}
+              onClick={() => {
+                dispatch({
+                  type: types.CUSTOMER_SEND_OTP_RESET,
+                });
+                setStep(step - 1);
+              }}
+            >
+              <ArrowLeftOutlined style={{ color: colorPrimary }} />
+              <Text style={{ marginLeft: 4, color: colorPrimary }}>
+                Go Back
+              </Text>
+            </div>
+          )
+        }
+        style={{ borderRadius: "2px" }}
+      >
         <div style={{ display: step === 1 ? "" : "none" }}>
           {renderStepOne()}
         </div>
@@ -1072,6 +1145,39 @@ const UserBooking = () => {
         <div style={{ display: step === 4 ? "" : "none" }}>
           {renderBookingSuccess()}
         </div>
+
+        {step === 3 &&
+          (availableSlotsLoading ||
+            vehicleModelsLoading ||
+            staffHolidaysLoading ||
+            serviceCentersLoading ||
+            vehicleOperationsLoading ||
+            serviceCenterStaffLoading ||
+            bookingTransactionsLoading ||
+            vehicleOperationsByMillageLoading ||
+            serviceCenterEmployeesLeavesLoading ||
+            customerLoading) && (
+            <div
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                height: "100%",
+                backgroundColor: "rgba(255, 255, 255, 0.7)",
+                zIndex: 1000,
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                flexDirection: "column",
+              }}
+            >
+              <Spin style={{ marginBottom: "16px" }} />{" "}
+              {/* Spinner with margin */}
+              <Typography.Text>Loading, please wait...</Typography.Text>{" "}
+              {/* Loading text */}
+            </div>
+          )}
       </Card>
     );
   };
@@ -1093,18 +1199,20 @@ const UserBooking = () => {
         </Text>
         <div>
           <Button
+            type="primary"
             style={{
               marginTop: "12px",
-              color: colorPrimary,
-              paddingRight: "4px",
+              // color: colorPrimary,
+              paddingRight: 16,
+              paddingLeft: 16,
             }}
-            type="link"
             onClick={() => {
               mobileNumberForm.resetFields();
               otpForm.resetFields();
               userForm.resetFields();
               setSelectedDate(dayjs().format(dateFormat));
               userForm.setFieldValue("date", dayjs());
+              setSelectedServiceCenter(null);
               setSelectedVehicleModel(null);
               setWhatsappChanged(false);
               setStep(1);
@@ -1117,11 +1225,14 @@ const UserBooking = () => {
               dispatch({
                 type: types.AVAILABLE_SLOTS_RESET,
               });
+              dispatch({
+                type: types.PUBLIC_BOOKING_CREATE_RESET,
+              });
             }}
           >
-            Book Another
+            Continue
+            <RightOutlined style={{ fontSize: "12px" }} />
           </Button>
-          <RightOutlined style={{ fontSize: "12px", color: colorPrimary }} />
         </div>
       </div>
     );
@@ -1132,11 +1243,8 @@ const UserBooking = () => {
       <Content
         style={{
           height: step === 3 ? "100%" : "100vh",
-          //   backgroundImage: "linear-gradient(to left,#42275a, #734b6d)",
           background: `url(${bgImage})`,
           backgroundSize: "cover",
-          //   backgroundPosition: "bottom",
-          //   backgroundRepeat: "no-repeat",
         }}
       >
         <Row justify="center">
@@ -1144,62 +1252,29 @@ const UserBooking = () => {
             <div
               className="public-header"
               style={{
-                // position: "sticky",
-                // top: 0,
-                // zIndex: 1,
-                // width: "100%",
-                // alignItems: "center",
                 background: "transparent",
               }}
             >
               <div className="demo-logo" />
-              {/* <Row style={{ alignItems: "center" }} justify="space-between">
-                <Col></Col>
-                <Col>
-                  <Title
-                    level={5}
-                    style={{ marginTop: "12px", marginLeft: "5px" }}
-                  >
-                    Booking App
-                  </Title>
-                </Col>
-                <Col>
-                  <div style={{ display: "flex", flexDirection: "row" }}>
-                    <div>
-                      <Text style={{ marginLeft: "4px", fontSize: "20px" }}>
-                        Contact Us
-                      </Text>
-                    </div>
-                    <div style={{ marginLeft: "40px" }}>
-                      <Text style={{ marginLeft: "4px", fontSize: "20px" }}>
-                        More Info
-                      </Text>
-                    </div>
-                  </div>
-                </Col>
-              </Row> */}
             </div>
           </Col>
         </Row>
-        <Row
-          justify="center"
-          // style={{
-          //   padding: "40px 0px",
-          // }}
-          className="content-row"
-        >
-          <Col xs={24} sm={24} md={16} lg={16} xl={16}>
+        <Row justify="center" className="content-row">
+          <Col xs={24} sm={24} md={24} lg={20} xl={16}>
             <Row gutter={16}>
               <Col xs={24} sm={24} md={12} lg={12} xl={12}>
                 <Row>
                   <Col span={24}>
-                    <Title style={{ marginTop: "0px" }}>Book a Service</Title>
+                    <Title className="page-title">Book a Service</Title>
                   </Col>
-                  <Col span={24} className="mobile-forms">
-                    {renderForms()}
-                  </Col>
+                  {screens.xs && (
+                    <Col span={24} className="mobile-forms">
+                      {renderForms()}
+                    </Col>
+                  )}
+
                   <Col span={24}>
-                    <div>
+                    <div className="page-desc">
                       <Text strong style={{ fontSize: "18px" }}>
                         {userBookingText}
                       </Text>
@@ -1207,33 +1282,38 @@ const UserBooking = () => {
                   </Col>
                 </Row>
 
-                <div style={{ margin: "10px 0px" }}>
-                  <Text italic style={{ fontSize: "18px" }}>
-                    T&C*:
-                  </Text>
+                <div className="page-desc-tc" style={{ margin: "10px 0px" }}>
+                  <Text italic>T&C*:</Text>
                 </div>
-                <div style={{ margin: "10px 0px" }}>
+                <div className="page-desc-tc" style={{ margin: "10px 0px" }}>
                   <Text italic style={{ fontSize: "18px" }}>
                     {userBookingTC}
                   </Text>
                 </div>
-                {/* <div>
-                  <Text italic style={{ fontSize: "18px" }}>
-                    For Further assistance please contact us on{" "}
-                    {userBookingNumber}
-                  </Text>
-                </div> */}
+                {userBookingNumber && (
+                  <div className="page-desc-tc" style={{ margin: "10px 0px" }}>
+                    <Text italic style={{ fontSize: "18px" }}>
+                      {`For Further assistance please contact us on ${userBookingNumber}`}
+                    </Text>
+                  </div>
+                )}
               </Col>
-              <Col
-                xs={24}
-                sm={24}
-                md={12}
-                lg={12}
-                xl={12}
-                className="web-forms"
-              >
-                <Card style={{ borderRadius: "2px" }}>{renderForms()}</Card>
-              </Col>
+              {!screens.xs && (
+                // <Col span={24} className="web-forms">
+                //   {renderForms()}
+                // </Col>
+
+                <Col
+                  xs={24}
+                  sm={24}
+                  md={12}
+                  lg={12}
+                  xl={12}
+                  className="web-forms"
+                >
+                  <Card style={{ borderRadius: "2px" }}>{renderForms()}</Card>
+                </Col>
+              )}
             </Row>
           </Col>
         </Row>

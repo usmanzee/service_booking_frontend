@@ -470,7 +470,7 @@ export const customerOTPVerify =
         dispatch({
           type: types.CUSTOMER_VERIFY_OTP_ERROR,
         });
-        message.error("Invalid OTP code, please enter the right code.");
+        message.error("Invalid OTP, Please enter the four digits valid OTP.");
       }
     } catch (error) {
       handleError(error, navigate, dispatch);

@@ -2,11 +2,25 @@
   padding: 40px 0px;
 }
 
-@media (max-width: 768px) {
+/**
+* MOBILE
+*/
+@media (max-width: 767px) {
   .content-row {
-    padding: 0px;
-    text-align: center;
     padding: 8px;
+    /* text-align: center; */
+  }
+  .page-title {
+    margin-top: 0px;
+    text-align: center;
+  }
+  .page-desc {
+    text-align: center;
+    align-self: center;
+  }
+  .page-desc-tc {
+    text-align: center;
+    align-self: center;
   }
   .web-forms {
     display: none;
@@ -19,7 +33,25 @@
   }
 }
 
+/**
+* TABLET
+*/
 @media (min-width: 768px) {
+  .content-row {
+    padding: 16px;
+  }
+  .mobile-forms {
+    display: none;
+  }
+  .public-header {
+    height: 100px;
+  }
+}
+
+/**
+* DESKTOP
+*/
+@media (min-width: 1025px) {
   .mobile-forms {
     display: none;
   }

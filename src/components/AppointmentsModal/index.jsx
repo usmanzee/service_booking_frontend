@@ -24,7 +24,6 @@ const { Text } = Typography;
 export const AppointmentsModal = (props) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { token } = theme.useToken();
   const {
     open,
     onOk,
@@ -35,6 +34,9 @@ export const AppointmentsModal = (props) => {
     bookingStatuses,
     updateBookingLoading,
     updateBookingSuccess,
+    showSendSMS,
+    themeToken,
+    bookingStatusConstants,
   } = props;
 
   const [appointmentToUpdate, setAppointmentToUpdate] = React.useState(null);
@@ -55,6 +57,86 @@ export const AppointmentsModal = (props) => {
   }, [updateBookingSuccess]);
 
   const handleStatusChange = async (newStatusCode, appointment) => {
+    if (newStatusCode === appointment.statusCode) {
+      return;
+    }
+    const showSMSOption =
+      showSendSMS &&
+      (newStatusCode == bookingStatusConstants.CANCELLED ||
+        newStatusCode === bookingStatusConstants.COMPLETED ||
+        newStatusCode === bookingStatusConstants.DELIVERED);
+
+    const modalInstance = Modal.confirm({
+      width: showSMSOption ? "30%" : "25%",
+      title: !showSMSOption
+        ? `Update Status`
+        : `Update Status & Send SMS Confirmation"`,
+      content: !showSMSOption
+        ? `Are you sure you want to update the status to  "${newStatusCode}"?`
+        : `Are you sure you want to update the status & notify customer via SMS alert about the new "${newStatusCode}" status?`,
+      closable: true,
+      footer: (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            marginTop: 16,
+          }}
+        >
+          <Button
+            danger
+            type="primary"
+            onClick={() => modalInstance.destroy()}
+            disabled={updateBookingLoading}
+          >
+            Cancel
+          </Button>
+
+          <div>
+            {showSMSOption && (
+              <Button
+                type="primary"
+                onClick={() => {
+                  updateBookingStatus(newStatusCode, appointment, true);
+                  modalInstance.destroy();
+                }}
+                style={{
+                  marginLeft: 8,
+                  background: themeToken.colorWarningText,
+                }}
+                disabled={updateBookingLoading}
+              >
+                Update & Send SMS
+              </Button>
+            )}
+
+            <Button
+              type="default"
+              onClick={() => {
+                updateBookingStatus(newStatusCode, appointment, false);
+                modalInstance.destroy();
+              }}
+              style={{
+                marginLeft: 8,
+                background: themeToken.colorSuccessText,
+                color: themeToken.colorWhite,
+                borderColor: "transparent",
+              }}
+              disabled={updateBookingLoading}
+            >
+              {!showSMSOption ? "Update" : "Only Update"}
+            </Button>
+          </div>
+        </div>
+      ),
+    });
+  };
+
+  const updateBookingStatus = async (
+    newStatusCode,
+    appointment,
+    sendSmsToCustomer
+  ) => {
     setAppointmentToUpdate(appointment);
     setUpdatedStatusCode(newStatusCode);
     const requestData = {
@@ -66,9 +148,10 @@ export const AppointmentsModal = (props) => {
       vehicleModelYear: appointment.vehicleModelYear.toString(),
       vehicleRegNo: appointment.vehicleRegNumber.toString(),
       statusCode: newStatusCode,
+      sendSmsToCustomer,
       actionType: "updateStatus",
     };
-    await dispatch(updateBooking(navigate, requestData));
+    dispatch(updateBooking(navigate, requestData));
   };
 
   const columns = [
@@ -120,8 +203,8 @@ export const AppointmentsModal = (props) => {
             {row.carryForwardBookingId && (
               <Avatar
                 style={{
-                  backgroundColor: token.colorWarningBorder,
-                  color: token.colorWarningTextActive,
+                  backgroundColor: themeToken.colorWarningBorder,
+                  color: themeToken.colorWarningTextActive,
                 }}
               >
                 CF
