@@ -1124,6 +1124,31 @@ const serviceCenterEmployeesLeavesReducer = (
   }
 };
 
+const ramadanPeriodReducer = (state = initialState.ramadanPeriod, action) => {
+  switch (action.type) {
+    case types.RAMADAN_PERIOD_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.RAMADAN_PERIOD_DATA:
+      return {
+        ...state,
+        loading: false,
+        data: action.payload,
+      };
+    case types.RAMADAN_PERIOD_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    case types.RAMADAN_PERIOD_RESET:
+      return initialState.ramadanPeriod;
+    default:
+      return state;
+  }
+};
+
 const rootReducer = combineReducers({
   auth: authReducer,
   login: loginReducer,
@@ -1151,6 +1176,7 @@ const rootReducer = combineReducers({
   customersByRegNumber: customersByRegNumberReducer,
   masterHolidays: masterHolidaysReducer,
   serviceCenterEmployeesLeaves: serviceCenterEmployeesLeavesReducer,
+  ramadanPeriod: ramadanPeriodReducer,
 });
 
 export default rootReducer;

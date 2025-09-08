@@ -128,9 +128,10 @@ export const twenty4HourTo12Hour = (value) => {
 
 export const getTechniciansTotalAvailableTime = (
   numberOfTechnicians,
-  percentage = 85
+  percentage = 85,
+  isRamadanTime = false
 ) => {
-  const technicianWorkingHours = 10;
+  const technicianWorkingHours = isRamadanTime ? 8 : 10;
   // return Math.floor(
   //   (percentage / 100) * (numberOfTechnicians * technicianWorkingHours)
   // );

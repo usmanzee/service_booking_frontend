@@ -6,17 +6,28 @@ import { Main } from "./components";
 import appConfig from "./appConfig";
 
 const appCode = process.env.REACT_APP_CODE;
-const { metaTitle, primaryColor } = appConfig[appCode] || {};
+const brand = appConfig[appCode] || {};
+
+const { metaTitle, primaryColor, keyboardSelectedColor } = brand;
+
+if (primaryColor) {
+  document.documentElement.style.setProperty("--primary-color", primaryColor);
+}
+if (keyboardSelectedColor) {
+  document.documentElement.style.setProperty(
+    "--keyboard-selected-color",
+    keyboardSelectedColor
+  );
+}
 
 const App = () => {
   useEffect(() => {
-    console.log(metaTitle, primaryColor);
     if (metaTitle) {
       document.title = metaTitle;
     }
   }, []);
   return (
-    <ConfigProvider theme={{ token: { colorPrimary: `#${primaryColor}` } }}>
+    <ConfigProvider theme={{ token: { colorPrimary: `${primaryColor}` } }}>
       <BrowserRouter>
         <Main />
       </BrowserRouter>

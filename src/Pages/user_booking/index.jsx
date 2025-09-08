@@ -38,6 +38,7 @@ import {
   searchCustomersByMobileRegOrVinNumber,
   getServiceCenterEmployeeLeaves,
   createNewPublicBooking,
+  getRamadanPeriod,
 } from "../../redux/actions";
 import {
   getAvailableTechniciansByDate,
@@ -56,6 +57,9 @@ import types from "../../redux/types";
 import { rolesConstants } from "../../constants";
 import appConfig from "../../appConfig";
 import moment from "moment";
+
+var isBetween = require("dayjs/plugin/isBetween");
+dayjs.extend(isBetween);
 
 const appCode = process.env.REACT_APP_CODE;
 const { userBookingText, userBookingTC, userBookingNumber } =
@@ -108,6 +112,10 @@ const UserBooking = () => {
   const { byDateAndServiceCenter: byDateAndServiceCenterBookings } =
     useSelector((state) => state.bookingTransactions);
 
+  const { loading: ramadanPeriodLoading, data: ramadanPeriod } = useSelector(
+    (state) => state.ramadanPeriod
+  );
+
   const {
     otpSentLoading,
     otpSentSuccess,
@@ -159,6 +167,8 @@ const UserBooking = () => {
     dispatch(getServiceCentersFetch(navigate));
     dispatch(getVehicleOprationsAction(navigate));
     dispatch(getVehicleOprationsByMillageAction(navigate));
+    const currentYear = dayjs().year();
+    dispatch(getRamadanPeriod(navigate, currentYear));
   }, [dispatch, navigate]);
 
   useEffect(() => {
@@ -253,9 +263,19 @@ const UserBooking = () => {
             holiday.date === selectedDate
         );
       });
+      const formattedDate = dayjs(selectedDate);
+      const isRamadanPeriod = ramadanPeriod
+        ? formattedDate.isBetween(
+            dayjs(ramadanPeriod.fromDate),
+            dayjs(ramadanPeriod.toDate),
+            null,
+            "[]"
+          )
+        : false;
       const techniciansAvailableTime = getTechniciansTotalAvailableTime(
         availableTechnicians.length,
-        100
+        100,
+        isRamadanPeriod
       );
       const transactions = bookingTransactions.filter(
         (bookingTransaction) => bookingTransaction.bookingDate === selectedDate
@@ -279,7 +299,13 @@ const UserBooking = () => {
       setRemainingHours(0);
       setInitialRemainingHours(0);
     }
-  }, [selectedDate, staffHolidays, serviceTechnicians, bookingTransactions]);
+  }, [
+    selectedDate,
+    staffHolidays,
+    serviceTechnicians,
+    bookingTransactions,
+    ramadanPeriod,
+  ]);
 
   useEffect(() => {
     if (step === 1 && otpSentSuccess) {
@@ -414,9 +440,19 @@ const UserBooking = () => {
       staffHolidays,
       serviceCenterEmployeesLeaves
     );
+    const formattedDate = dayjs(selectedDate);
+    const isRamadanPeriod = ramadanPeriod
+      ? formattedDate.isBetween(
+          dayjs(ramadanPeriod.fromDate),
+          dayjs(ramadanPeriod.toDate),
+          null,
+          "[]"
+        )
+      : false;
     const techniciansAvailableTime = getTechniciansTotalAvailableTime(
       availableTechnicians.length,
-      100
+      100,
+      isRamadanPeriod
     );
     const dateBookedHours = getTransactionsBookedHoursByDate(dateTransactions);
     const technicianRemainingHours = techniciansAvailableTime - dateBookedHours;
@@ -1212,7 +1248,7 @@ const UserBooking = () => {
               userForm.resetFields();
               setSelectedDate(dayjs().format(dateFormat));
               userForm.setFieldValue("date", dayjs());
-              setSelectedServiceCenter(null);
+              // setSelectedServiceCenter(null);
               setSelectedVehicleModel(null);
               setWhatsappChanged(false);
               setStep(1);

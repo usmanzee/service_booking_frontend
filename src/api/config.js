@@ -1,22 +1,19 @@
-const {
-  REACT_APP_ENV,
-  REACT_APP_DEV_BASE_URL,
-  REACT_APP_STAGING_BASE_URL,
-  REACT_APP_PRODUCTION_BASE_URL,
-} = process.env;
+import appConfig from "../appConfig";
 
-const getBaseUrl = () => {
-  var baseUrl = REACT_APP_PRODUCTION_BASE_URL;
-  if (REACT_APP_ENV === "dev" || REACT_APP_ENV === "development") {
-    baseUrl = REACT_APP_DEV_BASE_URL;
-  } else if (REACT_APP_ENV === "staging") {
-    baseUrl = REACT_APP_STAGING_BASE_URL;
-  } else {
-    baseUrl = REACT_APP_PRODUCTION_BASE_URL;
+const appCode = process.env.REACT_APP_CODE;
+const appEnv = process.env.REACT_APP_ENV;
+
+export const getBaseUrl = () => {
+  const brandConfig = appConfig[appCode];
+  const baseUrl = brandConfig?.apiUrls?.[appEnv];
+
+  if (!baseUrl) {
+    console.error(`Base URL not found for ${appCode} in ${appEnv}`);
   }
-  console.log("baseUrl: ", baseUrl);
+
   return baseUrl;
 };
+
 export const defaultConfig = {
   api: {
     baseUrl: getBaseUrl(),
@@ -27,6 +24,7 @@ export const equipmentCalibrationFrontend = {
   config: defaultConfig,
 };
 
+// If window.env is injected externally (for runtime overrides):
 window.env = window.env || defaultConfig;
 equipmentCalibrationFrontend.config = { ...window.env };
 

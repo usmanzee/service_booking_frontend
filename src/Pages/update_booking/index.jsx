@@ -59,6 +59,7 @@ import {
   getBookingTransactionsByDateAndServiceCenter,
   getBookingTransactionsDetails,
   updateBooking,
+  getRamadanPeriod,
 } from "../../redux/actions";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import types from "../../redux/types";
@@ -71,9 +72,11 @@ import appConfig from "../../appConfig";
 
 var isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
 var isSameOrAfter = require("dayjs/plugin/isSameOrAfter");
+var isBetween = require("dayjs/plugin/isBetween");
 
 dayjs.extend(isSameOrBefore);
 dayjs.extend(isSameOrAfter);
+dayjs.extend(isBetween);
 
 const appCode = process.env.REACT_APP_CODE;
 const { showSendSMS } = appConfig[appCode] || {};
@@ -139,6 +142,11 @@ const UpdateBooking = () => {
   );
   const { loading: bookingStatusesLoading, list: bookingStatuses } =
     useSelector((state) => state.bookingStatuses);
+
+  const { loading: ramadanPeriodLoading, data: ramadanPeriod } = useSelector(
+    (state) => state.ramadanPeriod
+  );
+
   const {
     // loading: bookingTransactionsLoading,
     // list: bookingTransactions,
@@ -247,6 +255,8 @@ const UpdateBooking = () => {
     dispatch(getVehicleModelsFetch(navigate));
     dispatch(getVehicleOprationsAction(navigate));
     dispatch(getVehicleOprationsByMillageAction(navigate));
+    const currentYear = dayjs().year();
+    dispatch(getRamadanPeriod(navigate, currentYear));
   }, [dispatch, navigate]);
 
   React.useEffect(() => {
@@ -483,9 +493,20 @@ const UpdateBooking = () => {
           staffHolidays,
           serviceCenterEmployeesLeaves
         );
+        const formattedDate = dayjs(selectedDate);
+        const isRamadanPeriod = ramadanPeriod
+          ? formattedDate.isBetween(
+              dayjs(ramadanPeriod.fromDate),
+              dayjs(ramadanPeriod.toDate),
+              null,
+              "[]"
+            )
+          : false;
+
         const techniciansAvailableTime = getTechniciansTotalAvailableTime(
           availableTechnicians.length,
-          100
+          100,
+          isRamadanPeriod
         );
         const filteredBookings = bookingTransactions.filter(
           (item) => item.id !== appointmentDetail.id
@@ -505,6 +526,7 @@ const UpdateBooking = () => {
     staffHolidays,
     serviceCenterEmployeesLeaves,
     appointmentDetail,
+    ramadanPeriod,
   ]);
 
   React.useEffect(() => {
@@ -1546,18 +1568,18 @@ const UpdateBooking = () => {
                         required: true,
                         message: "Please select Vehicle Service Operations",
                       },
-                      {
-                        validator: async (rule, values, cb) => {
-                          if (values) {
-                            if (initialDateHours - selectedHours < 0) {
-                              return Promise.reject(
-                                new Error("Technicians Available Time Exceeds!")
-                              );
-                            }
-                            return Promise.resolve();
-                          }
-                        },
-                      },
+                      // {
+                      //   validator: async (rule, values, cb) => {
+                      //     if (values) {
+                      //       if (initialDateHours - selectedHours < 0) {
+                      //         return Promise.reject(
+                      //           new Error("Technicians Available Time Exceeds!")
+                      //         );
+                      //       }
+                      //       return Promise.resolve();
+                      //     }
+                      //   },
+                      // },
                     ]}
                   >
                     <Select
@@ -1679,13 +1701,13 @@ const UpdateBooking = () => {
                                   )
                                 );
                               }
-                              if (initialDateHours - selectedHours < 0) {
-                                return Promise.reject(
-                                  new Error(
-                                    "Extra time should not exceed the remaining time!"
-                                  )
-                                );
-                              }
+                              // if (initialDateHours - selectedHours < 0) {
+                              //   return Promise.reject(
+                              //     new Error(
+                              //       "Extra time should not exceed the remaining time!"
+                              //     )
+                              //   );
+                              // }
                               return Promise.resolve();
                             }
 

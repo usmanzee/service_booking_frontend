@@ -585,3 +585,37 @@ export const getServiceCenterEmployeeLeaves =
       });
     }
   };
+
+export const getRamadanPeriod = (navigate, year) => async (dispatch) => {
+  try {
+    dispatch({
+      type: types.RAMADAN_PERIOD_FETCH,
+    });
+    const config = {
+      apiVersion: "baseUrl",
+      headers: { Authorization: "Bearer " + getToken() },
+    };
+    let url = `/api/common/ramadan-timings`;
+    if (year) {
+      url += `?year=${year}`;
+    }
+    const response = await API.get(config)(url);
+    const data = response.data;
+
+    // const data = {
+    //   year: "2024",
+    //   fromDate: "2025-02-27",
+    //   toDate: "2025-02-27",
+    // };
+
+    dispatch({
+      type: types.RAMADAN_PERIOD_DATA,
+      payload: data,
+    });
+  } catch (error) {
+    handleError(error, navigate, dispatch);
+    dispatch({
+      type: types.RAMADAN_PERIOD_ERROR,
+    });
+  }
+};

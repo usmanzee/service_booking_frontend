@@ -59,6 +59,7 @@ import {
   getStaffHolidaysByServiceCenter,
   getBookingTransactionsByDateAndServiceCenter,
   getBookingTransactionsDetails,
+  getRamadanPeriod,
 } from "../../redux/actions";
 import { useLocation, useNavigate } from "react-router-dom";
 import types from "../../redux/types";
@@ -71,9 +72,11 @@ import appConfig from "../../appConfig";
 
 var isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
 var isSameOrAfter = require("dayjs/plugin/isSameOrAfter");
+var isBetween = require("dayjs/plugin/isBetween");
 
 dayjs.extend(isSameOrBefore);
 dayjs.extend(isSameOrAfter);
+dayjs.extend(isBetween);
 
 const appCode = process.env.REACT_APP_CODE;
 const { showSendSMS } = appConfig[appCode] || {};
@@ -144,6 +147,11 @@ const AddBooking = () => {
   );
   const { loading: bookingStatusesLoading, list: bookingStatuses } =
     useSelector((state) => state.bookingStatuses);
+
+  const { loading: ramadanPeriodLoading, data: ramadanPeriod } = useSelector(
+    (state) => state.ramadanPeriod
+  );
+
   const {
     // loading: bookingTransactionsLoading,
     // list: bookingTransactions,
@@ -253,6 +261,9 @@ const AddBooking = () => {
     dispatch(getVehicleModelsFetch(navigate));
     dispatch(getVehicleOprationsAction(navigate));
     dispatch(getVehicleOprationsByMillageAction(navigate));
+
+    const currentYear = dayjs().year();
+    dispatch(getRamadanPeriod(navigate, currentYear));
   }, [dispatch, navigate]);
 
   /**
@@ -519,9 +530,21 @@ const AddBooking = () => {
           staffHolidays,
           serviceCenterEmployeesLeaves
         );
+
+        const formattedDate = dayjs(selectedDate);
+        const isRamadanPeriod = ramadanPeriod
+          ? formattedDate.isBetween(
+              dayjs(ramadanPeriod.fromDate),
+              dayjs(ramadanPeriod.toDate),
+              null,
+              "[]"
+            )
+          : false;
+
         const techniciansAvailableTime = getTechniciansTotalAvailableTime(
           availableTechnicians.length,
-          100
+          100,
+          isRamadanPeriod
         );
         // const simpleBookingTransaction = bookingTransactions.filter(
         //   (item) => !item.carryForwardBookingId
@@ -540,6 +563,7 @@ const AddBooking = () => {
     serviceTechnicians,
     staffHolidays,
     serviceCenterEmployeesLeaves,
+    ramadanPeriod,
   ]);
 
   React.useEffect(() => {
@@ -2029,7 +2053,7 @@ const AddBooking = () => {
         }
         style={{ borderRadius: "8px" }}
       >
-        {profileLoading ? (
+        {profileLoading || ramadanPeriodLoading ? (
           <PageLoader />
         ) : profile &&
           ![

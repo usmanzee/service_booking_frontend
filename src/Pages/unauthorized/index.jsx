@@ -3,14 +3,17 @@ import { Layout, Result, Button } from "antd";
 
 import appConfig from "../../appConfig";
 
+const appEnv = process.env.REACT_APP_ENV;
 const appCode = process.env.REACT_APP_CODE;
-const { authReroute } = appConfig[appCode] || {};
 
 const { Footer, Content } = Layout;
 
 const handleRedirect = () => {
-  if (authReroute) {
-    window.location.href = authReroute; // This redirects and refreshes the page
+  const brandConfig = appConfig[appCode];
+  const redirectUrl = brandConfig?.authReroutes?.[appEnv];
+
+  if (redirectUrl) {
+    window.location.href = redirectUrl; // This redirects and refreshes the page
   } else {
     console.error("REDIRECT_URL is not defined in the .env file");
   }

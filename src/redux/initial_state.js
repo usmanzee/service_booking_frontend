@@ -179,6 +179,11 @@ const serviceCenterEmployeesLeavesState = {
   list: [],
 };
 
+const ramdanPeriodState = {
+  loading: false,
+  data: null,
+};
+
 const initialState = {
   auth: authState,
   screenLoader: screenLoaderState,
@@ -205,6 +210,7 @@ const initialState = {
   customersByRegNumber: customersByRegNumberState,
   masterHolidays: masterHolidaysState,
   serviceCenterEmployeesLeaves: serviceCenterEmployeesLeavesState,
+  ramadanPeriod: ramdanPeriodState,
 };
 
 export { initialState };

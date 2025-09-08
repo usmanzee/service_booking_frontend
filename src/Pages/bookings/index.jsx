@@ -50,6 +50,7 @@ import {
   getMasterHolidaysByMonth,
   getServiceCenterEmployeeLeaves,
   getStaffHolidaysByServiceCenter,
+  getRamadanPeriod,
 } from "../../redux/actions";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -61,9 +62,11 @@ import appConfig from "../../appConfig";
 
 var isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
 var isSameOrAfter = require("dayjs/plugin/isSameOrAfter");
+var isBetween = require("dayjs/plugin/isBetween");
 
 dayjs.extend(isSameOrBefore);
 dayjs.extend(isSameOrAfter);
+dayjs.extend(isBetween);
 
 const appCode = process.env.REACT_APP_CODE;
 const { showSendSMS } = appConfig[appCode] || {};
@@ -117,6 +120,10 @@ const Bookings = () => {
   const { loading: vehicleOperationsLoading, list: vehicleOperations } =
     useSelector((state) => state.vehicleOperations);
 
+  const { loading: ramadanPeriodLoading, data: ramadanPeriod } = useSelector(
+    (state) => state.ramadanPeriod
+  );
+
   const [selectedYear, setSelectedYear] = React.useState(dayjs().year());
   const [selectedMonth, setSelectedMonth] = React.useState(dayjs().month() + 1);
   const [selectedServiceCenter, setSelectedServiceCenter] =
@@ -147,9 +154,11 @@ const Bookings = () => {
   const [autoRefresh, setAutoRefresh] = React.useState(false);
 
   React.useEffect(() => {
+    const currentYear = dayjs().year();
     dispatch(getSlotsFetch(navigate));
     dispatch(getBookingStatusesFetch(navigate));
     dispatch(getVehicleOprationsAction(navigate));
+    dispatch(getRamadanPeriod(navigate, currentYear));
   }, [dispatch, navigate]);
 
   /**
@@ -385,12 +394,27 @@ const Bookings = () => {
           staffHolidays,
           serviceCenterEmployeesLeaves
         );
+
+        const isRamadanPeriod = ramadanPeriod
+          ? formattedDateKey.isBetween(
+              dayjs(ramadanPeriod.fromDate),
+              dayjs(ramadanPeriod.toDate),
+              null,
+              "[]"
+            )
+          : false;
+
         const techniciansTotalAvailableTime = getTechniciansTotalAvailableTime(
           availableTechnicians.length,
-          100
+          100,
+          isRamadanPeriod
         );
         const techniciansInitialAvailableTime =
-          getTechniciansTotalAvailableTime(availableTechnicians.length, 85);
+          getTechniciansTotalAvailableTime(
+            availableTechnicians.length,
+            85,
+            isRamadanPeriod
+          );
         /**
          * INCLUDE BOTH SIMPLE AND CARRY FORWARD FOR TECHNICIAN'S TIME
          */
@@ -447,6 +471,7 @@ const Bookings = () => {
     staffHolidays,
     masterHolidays,
     serviceCenterEmployeesLeaves,
+    ramadanPeriod,
   ]);
 
   /**
@@ -499,11 +524,15 @@ const Bookings = () => {
             ? slot.startTime >= monthDate.dayWorkingTime.startTime &&
               slot.endTime <= monthDate.dayWorkingTime.endTime
             : true;
+          const isSlotTimePassed =
+            monthDate.key === dayjs().format("YYYY-MM-DD") &&
+            dayjs().isAfter(dayjs(`${monthDate.key} ${slot.startTime}`));
           dataObject[monthDate.key] = {
             date: monthDate.key,
             slot: slot,
             day: monthDate.dayValue,
-            disabled: monthDate.disabled || !isInWorkingTime,
+            disabled:
+              monthDate.disabled || !isInWorkingTime || isSlotTimePassed,
             transactionsCount: slotTransactions.length,
             carryForwardTransactionsCount: slotCarryForwardTransactions.length,
             // availableSlots: slotAvailableAdvisors.length,
@@ -985,6 +1014,7 @@ const Bookings = () => {
                     bordered
                     rowKey="id"
                     size="middle"
+                    virtual
                     scroll={{ x: "fit-content" }}
                     // scroll={{ x: "fit-content", y: "calc(100vh - 150px)" }}
                     loading={{
@@ -1001,7 +1031,8 @@ const Bookings = () => {
                         serviceCenterEmployeesLeavesLoading ||
                         serviceCenterStaffLoading ||
                         vehicleOperationsLoading ||
-                        masterHolidaysLoading,
+                        masterHolidaysLoading ||
+                        ramadanPeriodLoading,
                     }}
                     pagination={false}
                   />
