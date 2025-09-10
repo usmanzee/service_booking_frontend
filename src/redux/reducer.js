@@ -216,6 +216,30 @@ const rolesReducer = (state = initialState.roles, action) => {
       return state;
   }
 };
+
+const brandsReducer = (state = initialState.brands, action) => {
+  switch (action.type) {
+    case types.BRANDS_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.BRANDS_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+      };
+    case types.BRANDS_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    default:
+      return state;
+  }
+};
+
 const employeesReducer = (state = initialState.employees, action) => {
   switch (action.type) {
     case types.EMPLOYEES_FETCH:
@@ -1156,6 +1180,7 @@ const rootReducer = combineReducers({
   users: usersReducer,
   employees: employeesReducer,
   roles: rolesReducer,
+  brands: brandsReducer,
   userServiceCenters: userServiceCentersReducer,
   serviceCenters: serviceCentersReducer,
   vehicleModels: vehicleModelsReducer,

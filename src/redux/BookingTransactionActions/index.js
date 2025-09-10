@@ -121,7 +121,7 @@ export const getBookingTransactionsByMonthAndServiceCenter =
     }
   };
 export const getBookingTransactionsByMonth =
-  (navigate, date, isUpdate = false) =>
+  (navigate, date, brandCode, isUpdate = false) =>
   async (dispatch) => {
     try {
       if (!isUpdate) {
@@ -131,7 +131,7 @@ export const getBookingTransactionsByMonth =
       }
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       const url = `/api/bookingtransaction/by-month?date=${date}`;
 

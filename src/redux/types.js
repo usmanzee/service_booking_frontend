@@ -38,6 +38,10 @@ const types = {
   ROLES_DATA: "ROLES/data",
   ROLES_ERROR: "ROLES/error",
 
+  BRANDS_FETCH: "BRANDS/fetch",
+  BRANDS_DATA: "BRANDS/data",
+  BRANDS_ERROR: "BRANDS/error",
+
   EMPLOYEES_FETCH: "EMPLOYEES/fetch",
   EMPLOYEES_DATA: "EMPLOYEES/data",
   EMPLOYEES_ERROR: "EMPLOYEES/error",

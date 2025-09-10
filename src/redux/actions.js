@@ -67,6 +67,30 @@ export const getRolesAction = (navigate) => async (dispatch) => {
     });
   }
 };
+
+export const getBrandsAction = (navigate) => async (dispatch) => {
+  try {
+    dispatch({
+      type: types.BRANDS_FETCH,
+    });
+    const config = {
+      apiVersion: "baseUrl",
+      headers: { Authorization: "Bearer " + getToken() },
+    };
+    const response = await API.get(config)("/api/common/brands?actionType=all");
+    const data = response.data;
+    dispatch({
+      type: types.BRANDS_DATA,
+      payload: data,
+    });
+  } catch (error) {
+    handleError(error, navigate, dispatch);
+    dispatch({
+      type: types.BRANDS_ERROR,
+    });
+  }
+};
+
 export const getEmployeesAction = (navigate) => async (dispatch) => {
   try {
     dispatch({
@@ -481,15 +505,16 @@ export const customerOTPVerify =
   };
 
 export const getServiceCentersNextAvailableDateFetch =
-  (navigate) => async (dispatch) => {
+  (navigate, brandCode) => async (dispatch) => {
     try {
       dispatch({
         type: types.SERVICE_CENTERS_NEXT_AVAILABLE_DATES_FETCH,
       });
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
+
       const response = await API.get(config)(
         "/api/common/service-centers-next-available-dates"
       );

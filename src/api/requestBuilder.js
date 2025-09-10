@@ -17,7 +17,7 @@ const buildRequest = (request, configData) => {
 
   const defaultHeaders = {
     "content-type": contentType,
-    app_code: REACT_APP_CODE ? REACT_APP_CODE : "MG",
+    // app_code: REACT_APP_CODE ? REACT_APP_CODE : "MG",
   };
 
   const apiUrl = api[apiVersion];

@@ -32,6 +32,11 @@ const usersState = {
   updateUserError: false,
 };
 
+const brandsState = {
+  loading: false,
+  list: [],
+};
+
 const rolesState = {
   loading: false,
   list: [],
@@ -191,6 +196,7 @@ const initialState = {
   profile: profileState,
   users: usersState,
   roles: rolesState,
+  brands: brandsState,
   employees: employeesState,
   serviceCenters: serviceCentersState,
   userServiceCenters: userServiceCentersState,
