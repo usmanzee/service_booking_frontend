@@ -17,6 +17,7 @@ const loginState = {
 const profileState = {
   loading: false,
   data: null,
+  selectedBrand: null,
 };
 
 const usersState = {
@@ -30,6 +31,9 @@ const usersState = {
   updateUserLoading: false,
   updateUserSuccess: false,
   updateUserError: false,
+  deleteUserLoading: false,
+  deleteUserSuccess: false,
+  deleteUserError: false,
 };
 
 const brandsState = {
@@ -43,6 +47,11 @@ const rolesState = {
 };
 
 const employeesState = {
+  loading: false,
+  list: [],
+};
+
+const bookingSourcesState = {
   loading: false,
   list: [],
 };
@@ -198,6 +207,7 @@ const initialState = {
   roles: rolesState,
   brands: brandsState,
   employees: employeesState,
+  bookingSources: bookingSourcesState,
   serviceCenters: serviceCentersState,
   userServiceCenters: userServiceCentersState,
   vehicleModels: vehicleModelsState,

@@ -1,19 +1,170 @@
 .header {
-  background: #fff;
-  margin: 8px 8px 0px;
-  border-radius: 8px;
+  background: linear-gradient(135deg, #fff 0%, #f8f9fa 100%);
+  margin: 0;
+  border-radius: 0;
   padding: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  transition: all 0.3s ease;
 }
+
+.header:hover {
+  box-shadow: 0 6px 25px rgba(0, 0, 0, 0.12);
+}
+
 .header-menu {
-  padding: 0 24px;
+  padding: 0 24px 0px 0px;
   align-items: center;
+  height: 64px;
 }
-.logo {
-  margin: 24px;
-  border-bottom: 1px solid #ededed;
+
+.menu-button {
+  padding: 8px;
+  font-size: 18px;
+  transition: all 0.3s ease;
 }
+
+.menu-button:hover {
+  background: rgba(var(--brand-color-rgb, 24, 144, 255), 0.1) !important;
+  color: var(--brand-color, #1890ff) !important;
+  transform: scale(1.1);
+}
+
+.brand-selector:hover {
+  background: rgba(var(--brand-color-rgb, 24, 144, 255), 0.05) !important;
+  border-color: var(--brand-color, #1890ff) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(var(--brand-color-rgb, 24, 144, 255), 0.15);
+}
+
+.user-profile:hover {
+  background: rgba(var(--brand-color-rgb, 24, 144, 255), 0.05) !important;
+  transform: translateY(-1px);
+}
+
+.user-profile:hover .ant-avatar {
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(var(--brand-color-rgb, 24, 144, 255), 0.3);
+}
+
+.sidebar-menu {
+  background: transparent !important;
+}
+
+.sidebar-menu-item {
+  position: relative;
+  overflow: hidden;
+}
+
+.sidebar-menu-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.2),
+    transparent
+  );
+  transition: left 0.5s;
+}
+
+.sidebar-menu-item:hover::before {
+  left: 100%;
+}
+
+.sidebar-menu-item:hover {
+  background: rgba(var(--brand-color-rgb, 24, 144, 255), 0.1) !important;
+  transform: translateX(4px);
+}
+
+.sidebar-menu-item.active {
+  position: relative;
+}
+
+.sidebar-menu-item.active::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 20px;
+  background: #fff;
+  border-radius: 2px;
+}
+
+.ant-menu-item {
+  border-radius: 8px !important;
+  margin: 4px 0 !important;
+}
+
+.ant-menu-item-selected {
+  background: var(--brand-color, #1890ff) !important;
+  color: #fff !important;
+}
+
+.ant-menu-item-selected .ant-menu-item-icon {
+  color: #fff !important;
+}
+
+.ant-drawer-header {
+  background: linear-gradient(
+    135deg,
+    var(--brand-color, #1890ff) 0%,
+    var(--brand-color-dark, #0050b3) 100%
+  );
+  border-bottom: none;
+}
+
+.ant-drawer-close {
+  color: #fff !important;
+}
+
+.ant-drawer-close:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+
 @media (min-width: 992px) {
-  .menu {
+  .menu-button {
     display: none;
   }
+}
+
+/* Notification badge animation */
+.ant-badge {
+  transition: all 0.3s ease;
+}
+
+.ant-badge:hover {
+  transform: scale(1.1);
+}
+
+/* Smooth transitions for all interactive elements */
+.ant-btn,
+.ant-avatar,
+.ant-badge {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Custom scrollbar for drawer */
+.ant-drawer-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.ant-drawer-body::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 3px;
+}
+
+.ant-drawer-body::-webkit-scrollbar-thumb {
+  background: var(--brand-color, #1890ff);
+  border-radius: 3px;
+}
+
+.ant-drawer-body::-webkit-scrollbar-thumb:hover {
+  background: var(--brand-color-dark, #0050b3);
 }

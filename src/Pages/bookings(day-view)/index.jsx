@@ -14,9 +14,9 @@ import {
   theme,
   Popover,
   Modal,
+  Tooltip,
 } from "antd";
 import dayjs from "dayjs";
-
 import {
   convertFloatToHoursMinutes,
   hexToRgba,
@@ -28,29 +28,24 @@ import {
   searchAppointments,
   updateBooking,
 } from "../../redux/BookingTransactionActions";
-import moment from "moment";
-import types from "../../redux/types";
 import { getBookingStatusesFetch, getServiceStaff } from "../../redux/actions";
-
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import {
   ArrowRightOutlined,
   EditOutlined,
   PlusOutlined,
+  UserSwitchOutlined,
 } from "@ant-design/icons";
 import { bookingStatusConstants, rolesConstants } from "../../constants";
-import appConfig from "../../appConfig";
 
 dayjs.extend(customParseFormat);
 
-const dateFormat = "DD-MM-YYYY";
+const dateTimeFormat = "MMM DD, YYYY hh:mm A";
+const dateFormat = "YYYY-MM-DD";
 const currentDate = dayjs();
 const currentDateString = currentDate.format(dateFormat);
 
 const { Title, Text } = Typography;
-
-const appCode = process.env.REACT_APP_CODE;
-const { showSendSMS } = appConfig[appCode] || {};
 
 const {
   SUPER_ADMIN,
@@ -66,20 +61,18 @@ const DayViewBookings = (props) => {
   const navigate = useNavigate();
   const { token } = theme.useToken();
 
-  const { loading: profileLoading, data: profile } = useSelector(
-    (state) => state.profile
-  );
-
+  const {
+    loading: profileLoading,
+    data: profile,
+    selectedBrand,
+  } = useSelector((state) => state.profile);
   const { loading: bookingStatusesLoading, list: bookingStatuses } =
     useSelector((state) => state.bookingStatuses);
-
   const { loading: serviceCenterStaffLoading, list: serviceCenterStaff } =
     useSelector((state) => state.serviceCenterStaff);
-
   const { searchAppointments: searchAppointmentsBookings } = useSelector(
     (state) => state.bookingTransactions
   );
-
   const {
     loading: searchAppointmentsLoading,
     refreshing: searchAppointmentsRefreshing,
@@ -91,110 +84,253 @@ const DayViewBookings = (props) => {
   const [serviceAdvisors, setServiceAdvisors] = React.useState([]);
   const [selectedServiceAdvisor, setSelectedServiceAdvisor] =
     React.useState(null);
-  const [selectedServiceAdvisorId, setSelectedServiceAdvisorId] =
-    React.useState(null);
-
-  const [date, setDate] = React.useState(dayjs(currentDate, dateFormat));
-  const [dateStr, setDateStr] = React.useState(currentDateString);
+  const [dateRange, setDateRange] = React.useState([
+    dayjs(currentDate, dateFormat),
+    dayjs(currentDate, dateFormat),
+  ]);
+  const [startDateStr, setStartDateStr] = React.useState(currentDateString);
+  const [endDateStr, setEndDateStr] = React.useState(currentDateString);
   const [customerName, setCustomerName] = React.useState(null);
   const [customerMobileNumber, setCustomerMobileNumber] = React.useState(null);
   const [vehicleRegNumber, setVehicleRegNumber] = React.useState(null);
+  const [vinNumber, setVinNumber] = React.useState(null);
   const [selectedBookingStatusCodes, setSelectedBookingStatusCodes] =
-    React.useState([
-      bookingStatusConstants.APPOINTMENT_BOOKED,
-      bookingStatusConstants.CUSTOMER_ARRIVED,
-      bookingStatusConstants.WORK_IN_PROGRESS,
-      bookingStatusConstants.COMPLETED,
-    ]);
-  const [selectedOnce, setSelectedOnce] = React.useState(false);
-  const [sendSmsToCustomer, setSendSmsToCustomer] = React.useState(false);
+    React.useState([]);
+  const [bookingId, setBookingId] = React.useState(null);
+  const serviceCenterChangedByBrand = React.useRef(false);
+  const staffFetchedForBrandChange = React.useRef(false);
 
+  // Combined effect to handle brand change, set service center, and make auto API call
   React.useEffect(() => {
-    dispatch(getBookingStatusesFetch(navigate));
-  }, [dispatch, navigate]);
+    setVehicleRegNumber(null);
+    setVinNumber(null);
+    setSelectedBookingStatusCodes([]);
+    setSelectedServiceAdvisor(null);
+    setSelectedServiceCenter(null);
+    setCustomerMobileNumber(null);
+    setCustomerName(null);
+    setBookingId(null);
 
-  React.useEffect(() => {
-    if (profile && profile.serviceCenters.length) {
-      setSelectedServiceCenter(profile.serviceCenters[0]);
-    }
-  }, [profile]);
+    if (selectedBrand && selectedBrand.serviceCenters.length) {
+      console.log(
+        "Brand changed - setting service center and making auto API call",
+        {
+          brandCode: selectedBrand.brandCode,
+          serviceCenterCode: selectedBrand.serviceCenters[0].code,
+        }
+      );
 
-  React.useEffect(() => {
-    if (selectedServiceCenter) {
-      dispatch(getServiceStaff(navigate, selectedServiceCenter.code));
-    }
-  }, [dispatch, navigate, selectedServiceCenter]);
+      const newServiceCenter = selectedBrand.serviceCenters[0];
+      const defaultBookingStatusCodes = [
+        bookingStatusConstants.APPOINTMENT_BOOKED,
+        bookingStatusConstants.CUSTOMER_ARRIVED,
+        bookingStatusConstants.WORK_IN_PROGRESS,
+        bookingStatusConstants.COMPLETED,
+      ];
 
-  React.useEffect(() => {
-    if (
-      selectedServiceCenter &&
-      dateStr &&
-      !selectedOnce &&
-      selectedBookingStatusCodes
-    ) {
+      // Set flags to indicate changes are due to brand change
+      serviceCenterChangedByBrand.current = true;
+      staffFetchedForBrandChange.current = true;
+
+      setSelectedServiceCenter(newServiceCenter);
+      setSelectedBookingStatusCodes(defaultBookingStatusCodes);
+
+      // Fetch service staff for the new service center
       dispatch(
-        searchAppointments(
+        getServiceStaff(
           navigate,
-          dateStr,
-          null,
-          null,
-          null,
-          selectedServiceCenter ? selectedServiceCenter.code : null,
-          null,
-          selectedBookingStatusCodes
+          newServiceCenter.code,
+          selectedBrand.brandCode
         )
       );
-      setSelectedOnce(true);
-    } else {
-      // console.log("Component re-rendered or waiting for selection");
+
+      // Make auto API call with new brand and service center
+      if (startDateStr && endDateStr) {
+        const requestData = {
+          navigate,
+          startDate: startDateStr,
+          endDate: endDateStr,
+          vehicleRegNumber: null,
+          vinNumber: null,
+          customerMobileNumber: null,
+          customerName: null,
+          bookingId: null,
+          serviceCenterCode: newServiceCenter.code,
+          serviceAdvisorUserId: null,
+          statusCodes: defaultBookingStatusCodes,
+          isRefresh: false,
+          brandCode: selectedBrand.brandCode,
+        };
+
+        dispatch(searchAppointments(requestData));
+      }
     }
-    return () => {};
+  }, [selectedBrand?.brandCode]); // Only depend on brandCode to avoid re-runs
+
+  React.useEffect(() => {
+    if (selectedBrand) {
+      dispatch(getBookingStatusesFetch(navigate, selectedBrand.brandCode));
+    }
+  }, [dispatch, navigate, selectedBrand]);
+
+  // Effect for fetching service staff (manual service center changes only)
+  React.useEffect(() => {
+    if (!selectedServiceCenter || !selectedBrand) return;
+
+    // Skip if staff was already fetched due to brand change
+    if (staffFetchedForBrandChange.current) {
+      console.log("Skipping staff fetch - already fetched due to brand change");
+      staffFetchedForBrandChange.current = false;
+      return;
+    }
+
+    console.log("Fetching staff for manual service center change", {
+      serviceCenterCode: selectedServiceCenter.code,
+      brandCode: selectedBrand.brandCode,
+    });
+
+    dispatch(
+      getServiceStaff(
+        navigate,
+        selectedServiceCenter.code,
+        selectedBrand.brandCode
+      )
+    );
   }, [
     dispatch,
     navigate,
-    selectedServiceCenter,
-    dateStr,
-    selectedOnce,
-    selectedBookingStatusCodes,
+    selectedServiceCenter?.code,
+    selectedBrand?.brandCode,
   ]);
 
+  // Effect for date changes, manual service center changes, and auto-fetching
+  React.useEffect(() => {
+    if (
+      !selectedServiceCenter ||
+      !selectedBrand ||
+      !startDateStr ||
+      !endDateStr
+    )
+      return;
+
+    // Skip API call if service center change was due to brand change
+    if (serviceCenterChangedByBrand.current) {
+      console.log(
+        "Skipping API call - service center changed due to brand change"
+      );
+      serviceCenterChangedByBrand.current = false;
+      return;
+    }
+
+    console.log("Date/Service center changed - making auto API call", {
+      startDate: startDateStr,
+      endDate: endDateStr,
+      serviceCenterCode: selectedServiceCenter.code,
+      brandCode: selectedBrand.brandCode,
+    });
+
+    const requestData = {
+      navigate,
+      startDate: startDateStr,
+      endDate: endDateStr,
+      vehicleRegNumber: null,
+      vinNumber: null,
+      customerMobileNumber: null,
+      customerName: null,
+      bookingId: null,
+      serviceCenterCode: selectedServiceCenter.code,
+      serviceAdvisorUserId: selectedServiceAdvisor
+        ? selectedServiceAdvisor.userId
+        : null,
+      statusCodes: selectedBookingStatusCodes.length
+        ? selectedBookingStatusCodes
+        : [],
+      isRefresh: false,
+      brandCode: selectedBrand.brandCode,
+    };
+
+    dispatch(searchAppointments(requestData));
+  }, [
+    dispatch,
+    navigate,
+    startDateStr,
+    endDateStr,
+    selectedBookingStatusCodes,
+    selectedServiceCenter,
+    selectedBrand,
+    selectedServiceAdvisor,
+  ]);
+
+  // Auto-refresh interval effect
   React.useEffect(() => {
     let intervalId;
     const refreshAppointments = async () => {
       try {
-        dispatch(
-          searchAppointments(
-            navigate,
-            dateStr ? dateStr : null,
-            vehicleRegNumber ? vehicleRegNumber : null,
-            null,
-            null,
-            selectedServiceCenter ? selectedServiceCenter.code : null,
-            selectedServiceAdvisor ? selectedServiceAdvisor.userId : null,
-            selectedBookingStatusCodes.length ? selectedBookingStatusCodes : [],
-            true
-          )
-        );
+        if (
+          !selectedServiceCenter ||
+          !selectedBrand ||
+          !startDateStr ||
+          !endDateStr
+        )
+          return;
+
+        // Skip if searchAppointments is already loading
+        if (searchAppointmentsLoading) {
+          console.log(
+            "Skipping auto-refresh - search appointments already loading"
+          );
+          return;
+        }
+
+        console.log("Auto-refresh: Making interval API call");
+
+        const requestData = {
+          navigate,
+          startDate: startDateStr,
+          endDate: endDateStr,
+          vehicleRegNumber: vehicleRegNumber || null,
+          vinNumber: vinNumber || null,
+          customerMobileNumber: customerMobileNumber || null,
+          customerName: customerName || null,
+          bookingId: bookingId || null,
+          serviceCenterCode: selectedServiceCenter.code,
+          serviceAdvisorUserId: selectedServiceAdvisor
+            ? selectedServiceAdvisor.userId
+            : null,
+          statusCodes: selectedBookingStatusCodes.length
+            ? selectedBookingStatusCodes
+            : [],
+          isRefresh: true,
+          brandCode: selectedBrand.brandCode,
+        };
+        dispatch(searchAppointments(requestData));
       } catch (error) {
         console.error("Error while interval data fetch:", error);
       }
     };
-    if (selectedServiceCenter) {
+
+    if (selectedServiceCenter && selectedBrand && startDateStr && endDateStr) {
       intervalId = setInterval(refreshAppointments, 10000);
     }
+
     return () => {
       if (intervalId) {
         clearInterval(intervalId);
       }
     };
   }, [
-    selectedServiceCenter,
-    dispatch,
-    navigate,
-    dateStr,
+    selectedServiceCenter?.code,
+    selectedBrand?.brandCode,
+    startDateStr,
+    endDateStr,
     vehicleRegNumber,
-    selectedServiceAdvisor,
-    selectedBookingStatusCodes,
+    vinNumber,
+    selectedServiceAdvisor?.userId,
+    selectedBookingStatusCodes.join(","),
+    customerMobileNumber,
+    customerName,
+    bookingId,
+    searchAppointmentsLoading, // Add loading state as dependency
   ]);
 
   React.useEffect(() => {
@@ -202,6 +338,7 @@ const DayViewBookings = (props) => {
       const advisors = serviceCenterStaff.filter(
         (item) => item.roleCode === SERVICE_ADVISOR
       );
+      setSelectedServiceAdvisor(null);
       setServiceAdvisors(advisors);
     }
   }, [serviceCenterStaff]);
@@ -211,8 +348,8 @@ const DayViewBookings = (props) => {
       return;
     }
     const showSMSOption =
-      showSendSMS &&
-      (newStatusCode == bookingStatusConstants.CANCELLED ||
+      selectedBrand.sendSMS &&
+      (newStatusCode === bookingStatusConstants.CANCELLED ||
         newStatusCode === bookingStatusConstants.COMPLETED ||
         newStatusCode === bookingStatusConstants.DELIVERED);
 
@@ -220,9 +357,9 @@ const DayViewBookings = (props) => {
       width: showSMSOption ? "30%" : "25%",
       title: !showSMSOption
         ? `Update Status`
-        : `Update Status & Send SMS Confirmation"`,
+        : `Update Status & Send SMS Confirmation`,
       content: !showSMSOption
-        ? `Are you sure you want to update the status to  "${newStatusCode}"?`
+        ? `Are you sure you want to update the status to "${newStatusCode}"?`
         : `Are you sure you want to update the status & notify customer via SMS alert about the new "${newStatusCode}" status?`,
       closable: true,
       footer: (
@@ -236,7 +373,6 @@ const DayViewBookings = (props) => {
           <Button danger type="primary" onClick={() => modalInstance.destroy()}>
             Cancel
           </Button>
-
           <div>
             {showSMSOption && (
               <Button
@@ -253,7 +389,6 @@ const DayViewBookings = (props) => {
                 Update & Send SMS
               </Button>
             )}
-
             <Button
               type="default"
               onClick={() => {
@@ -282,7 +417,7 @@ const DayViewBookings = (props) => {
   ) => {
     const requestData = {
       ...appointment,
-      date: moment(appointment.bookingDate).format("MMM,DD YYYY"),
+      date: dayjs(appointment.bookingDate).format("MMM,DD YYYY"),
       location: appointment.locationCode,
       timeSlot: appointment.slotCode,
       vehicleModel: appointment.vehicleModelCode.toString(),
@@ -291,6 +426,7 @@ const DayViewBookings = (props) => {
       statusCode: newStatusCode,
       sendSmsToCustomer,
       actionType: "updateStatus",
+      brandCode: appointment?.appCode,
     };
     dispatch(updateBooking(navigate, requestData));
   };
@@ -313,16 +449,31 @@ const DayViewBookings = (props) => {
           children: (
             <div style={{ cursor: "pointer" }}>
               {row.carryForwardBookingId && (
-                <Avatar
-                  style={{
-                    backgroundColor: token.colorWarningBorder,
-                    color: token.colorWarningTextActive,
-                  }}
-                >
-                  CF
-                </Avatar>
+                <Tooltip placement="top" title={"Carry Forward"}>
+                  <Avatar
+                    style={{
+                      backgroundColor: token.colorWarningBorder,
+                      color: token.colorWarningTextActive,
+                      marginRight: 4,
+                    }}
+                  >
+                    CF
+                  </Avatar>
+                </Tooltip>
               )}
-
+              {row.isWalkin && (
+                <Tooltip placement="top" title={"Walk-In"}>
+                  <Avatar
+                    style={{
+                      backgroundColor: token.colorInfoBorder,
+                      color: token.colorInfoTextActive,
+                      marginRight: 4,
+                    }}
+                  >
+                    WI
+                  </Avatar>
+                </Tooltip>
+              )}
               <Popover
                 overlayStyle={{ whiteSpace: "pre-line" }}
                 placement="top"
@@ -404,6 +555,43 @@ const DayViewBookings = (props) => {
       title: "Customer Name",
       dataIndex: "customerName",
       key: "customerName",
+      render: (value, row) => {
+        const hasCsr = row.csrName || row.csrMobile;
+        return (
+          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <span>{value}</span>
+            {hasCsr && (
+              <Tooltip
+                title={
+                  <div>
+                    <div>
+                      <strong>Customer Service Representative:</strong>
+                    </div>
+                    <div>Name: {row.csrName || "N/A"}</div>
+                    <div>
+                      Mobile: {row.csrMobile ? `+971 ${row.csrMobile}` : "N/A"}
+                    </div>
+                  </div>
+                }
+                placement="top"
+              >
+                <Button
+                  type="text"
+                  size="small"
+                  style={{
+                    padding: 0,
+                    minWidth: "auto",
+                    height: "auto",
+                    color: token.colorPrimary,
+                    fontSize: "14px",
+                  }}
+                  icon={<UserSwitchOutlined />}
+                />
+              </Tooltip>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: "Customer Mobile",
@@ -440,16 +628,47 @@ const DayViewBookings = (props) => {
       },
     },
     {
-      title: "Booking Created At",
-      dataIndex: "bookingDateTime",
-      key: "bookingDateTime",
-    },
-    {
-      title: "Booking Created By",
+      title: "Created By",
       dataIndex: "bookingBy",
       key: "bookingBy",
       render: (value, row) => {
         return row.bookingUserName ? row.bookingUserName : value;
+      },
+    },
+    {
+      title: "Created At",
+      dataIndex: "bookingDateTime",
+      key: "bookingDateTime",
+      render: (value, row) => {
+        const dateRaw = row.bookingDateTime ? row.bookingDateTime : value;
+        const dateFormated = dateRaw
+          ? dayjs(dateRaw).format(dateTimeFormat)
+          : "---";
+        return dateFormated;
+      },
+    },
+    {
+      title: "Last Updated By",
+      dataIndex: "lastUpdatedUserName",
+      key: "lastUpdatedUserName",
+      render: (value, row) => {
+        return row.lastUpdatedUserName ? row.lastUpdatedUserName : value;
+      },
+    },
+    {
+      title: "Last Updated At",
+      dataIndex: "lastUpdatedAt",
+      key: "lastUpdatedAt",
+      render: (value, row) => {
+        const dateRaw = row.lastUpdatedAt
+          ? row.lastUpdatedAt
+          : row.bookingDateTime
+          ? row.bookingDateTime
+          : value;
+        const dateFormated = dateRaw
+          ? dayjs(dateRaw).format(dateTimeFormat)
+          : "---";
+        return dateFormated;
       },
     },
     {
@@ -466,23 +685,43 @@ const DayViewBookings = (props) => {
       fixed: "right",
       width: 220,
       render: (value, row) => {
-        return profile && profile.roleCode === VIEW_ONLY ? (
-          value
-        ) : (
+        const statusDateRaw =
+          row.lastStatusChangedAt && row.lastStatusChangedAt !== "null"
+            ? row.lastStatusChangedAt
+            : row.bookingDateTime;
+
+        const statusDate = statusDateRaw
+          ? dayjs(statusDateRaw).format(dateTimeFormat)
+          : "---";
+
+        return (
           <>
-            <Select
-              style={{ width: "100%" }}
-              // defaultValue={row.statusCode}
-              value={value}
-              disabled={row.statusCode === bookingStatusConstants.CANCELLED}
-              onChange={(newValue) => handleStatusChange(newValue, row)}
-            >
-              {bookingStatuses.map((item) => {
-                return (
-                  <Select.Option value={item.code}>{item.name}</Select.Option>
-                );
-              })}
-            </Select>
+            {profile && profile.roleCode === VIEW_ONLY ? (
+              <div>
+                <div>{value}</div>
+                <div style={{ fontSize: "12px", color: "#888" }}>
+                  Last Updated: {statusDate}
+                </div>
+              </div>
+            ) : (
+              <>
+                <Select
+                  style={{ width: "100%" }}
+                  value={value}
+                  disabled={row.statusCode === bookingStatusConstants.CANCELLED}
+                  onChange={(newValue) => handleStatusChange(newValue, row)}
+                >
+                  {bookingStatuses.map((item) => (
+                    <Select.Option value={item.code}>{item.name}</Select.Option>
+                  ))}
+                </Select>
+                <div
+                  style={{ fontSize: "12px", color: "#888", marginTop: "4px" }}
+                >
+                  Last Updated: {statusDate}
+                </div>
+              </>
+            )}
           </>
         );
       },
@@ -501,7 +740,7 @@ const DayViewBookings = (props) => {
           <>
             <div style={{ display: "flex", flexDirection: "column" }}>
               <Link
-                to={`/update-booking/${row.id}`}
+                to={`/update-booking/${row.id}?brandCode=${value?.appCode}`}
                 target="_blank"
                 style={{ marginBottom: "8px" }}
               >
@@ -514,9 +753,10 @@ const DayViewBookings = (props) => {
                   Update
                 </Button>
               </Link>
-
               <Link
-                to={`/add-booking?carryForward=${row.id}&serviceCenterCode=${
+                to={`/add-booking?brandCode=${value?.appCode}&carryForward=${
+                  row.id
+                }&serviceCenterCode=${
                   selectedServiceCenter ? selectedServiceCenter.code : ""
                 }`}
                 style={{ color: "inherit" }}
@@ -537,19 +777,6 @@ const DayViewBookings = (props) => {
     },
   ];
 
-  const resetFormAndData = () => {
-    setDate(null);
-    setDateStr(null);
-    setSelectedServiceAdvisor(null);
-    setSelectedServiceAdvisorId(null);
-    setCustomerMobileNumber(null);
-    setCustomerName(null);
-    setVehicleRegNumber(null);
-    dispatch({
-      type: types.SEARCH_APPOINTMENTS_RESET,
-    });
-  };
-
   const onRow = (record) => ({
     style: {
       backgroundColor: record.statusColorCode
@@ -562,32 +789,45 @@ const DayViewBookings = (props) => {
     <>
       <Card>
         <Row justify="end"></Row>
-        <Row gutter={8} style={{ margin: "16px 0px" }}>
-          <Col span={4}>
+        <Row justifyContent="start" gutter={8} style={{ marginBottom: "16px" }}>
+          <Col span={3}>
+            <Text strong>Booking ID</Text>
+            <Input
+              allowClear
+              placeholder="TYPE BOOKING ID"
+              value={bookingId}
+              onChange={(e) => {
+                setBookingId(e.target.value);
+              }}
+            />
+          </Col>
+          <Col span={3}>
             <Text strong>Service Center</Text>
-            {selectedServiceCenter && (
+            {selectedBrand && selectedServiceCenter && (
               <Select
                 style={{ width: "100%" }}
-                defaultValue={selectedServiceCenter.code}
+                value={
+                  selectedServiceCenter ? selectedServiceCenter.code : undefined
+                }
                 onChange={(value) => {
-                  const selected = profile.serviceCenters.find(
+                  const selected = selectedBrand.serviceCenters.find(
                     (item) => item.code === value
                   );
+                  // This is a manual change, so clear both flags
+                  serviceCenterChangedByBrand.current = false;
+                  staffFetchedForBrandChange.current = false;
                   setSelectedServiceCenter(selected);
                 }}
-                options={
-                  profile &&
-                  profile.serviceCenters.map((serviceCenter) => {
-                    return {
-                      value: serviceCenter.code,
-                      label: serviceCenter.name,
-                    };
-                  })
-                }
+                options={selectedBrand.serviceCenters.map((serviceCenter) => {
+                  return {
+                    value: serviceCenter.code,
+                    label: serviceCenter.name,
+                  };
+                })}
               />
             )}
           </Col>
-          <Col span={4}>
+          <Col span={3}>
             <Text strong>Service Advisor</Text>
             <Select
               loading={serviceCenterStaffLoading}
@@ -595,9 +835,12 @@ const DayViewBookings = (props) => {
               allowClear={true}
               onClear={() => {
                 setSelectedServiceAdvisor(null);
-                setSelectedServiceAdvisorId(null);
               }}
-              value={selectedServiceAdvisorId}
+              value={
+                selectedServiceAdvisor
+                  ? selectedServiceAdvisor.userId
+                  : undefined
+              }
               style={{ width: "100%" }}
               onChange={(value) => {
                 const selected = serviceAdvisors.find(
@@ -605,7 +848,6 @@ const DayViewBookings = (props) => {
                 );
                 if (selected) {
                   setSelectedServiceAdvisor(selected);
-                  setSelectedServiceAdvisorId(selected.userId);
                 }
               }}
               options={serviceAdvisors.map((serviceAdvisor) => {
@@ -617,23 +859,42 @@ const DayViewBookings = (props) => {
             />
           </Col>
           <Col span={4}>
-            <Text strong>Date</Text>
-            <DatePicker
+            <Text strong>Date Range</Text>
+            <DatePicker.RangePicker
               allowClear
-              placeholder="ALL DATE BOOKING"
-              value={date}
+              placeholder={["Start Date", "End Date"]}
+              value={dateRange}
               style={{ width: "100%" }}
               format={dateFormat}
-              onChange={(date, dateString) => {
-                console.log("date", date);
-                console.log("dateString", dateString);
-                setDate(date ? date : null);
-                setDateStr(dateString ? dateString : null);
+              onChange={(dates, dateStrings) => {
+                setDateRange(dates ? dates : null);
+                setStartDateStr(dates ? dateStrings[0] : null);
+                setEndDateStr(dates ? dateStrings[1] : null);
               }}
             />
           </Col>
-          <Col span={4}>
-            <Text strong>Vehicle Registeration Number</Text>
+          <Col span={3}>
+            <Text strong>Customer Mobile Number</Text>
+            <Input
+              placeholder="TYPE MOBILE NUMBER"
+              value={customerMobileNumber}
+              onChange={(e) => {
+                setCustomerMobileNumber(e.target.value);
+              }}
+            />
+          </Col>
+          <Col span={3}>
+            <Text strong>Customer Name</Text>
+            <Input
+              placeholder="TYPE CUSTOMER NAME"
+              value={customerName}
+              onChange={(e) => {
+                setCustomerName(e.target.value);
+              }}
+            />
+          </Col>
+          <Col span={3}>
+            <Text strong>Reg. Number</Text>
             <Input
               placeholder="TYPE REG. NUMBER"
               value={vehicleRegNumber}
@@ -642,14 +903,27 @@ const DayViewBookings = (props) => {
               }}
             />
           </Col>
-          <Col span={6}>
+        </Row>
+
+        <Row justifyContent="start" gutter={8} style={{ marginBottom: "8px" }}>
+          <Col span={3}>
+            <Text strong>Vin. Number</Text>
+            <Input
+              placeholder="TYPE VIN NUMBER"
+              value={vinNumber}
+              onChange={(e) => {
+                setVinNumber(e.target.value);
+              }}
+            />
+          </Col>
+          <Col span={7}>
             <Text strong>Booking Status</Text>
             <Select
               allowClear
               placeholder="ALL BOOKING STATUSES"
               mode="multiple"
               style={{ width: "100%" }}
-              defaultValue={selectedBookingStatusCodes}
+              value={selectedBookingStatusCodes}
               onChange={(newValues) => {
                 setSelectedBookingStatusCodes(newValues);
               }}
@@ -671,46 +945,49 @@ const DayViewBookings = (props) => {
               style={{ marginTop: "20px" }}
               onClick={() => {
                 if (
-                  selectedServiceCenter &&
-                  !date &&
-                  //   !customerName &&
-                  //   !customerMobileNumber &&
+                  !startDateStr &&
+                  !endDateStr &&
                   !vehicleRegNumber &&
+                  !vinNumber &&
+                  !customerMobileNumber &&
+                  !customerName &&
                   !selectedServiceCenter &&
-                  !selectedServiceAdvisor
+                  !selectedServiceAdvisor &&
+                  !selectedBookingStatusCodes.length &&
+                  !bookingId
                 ) {
-                  message.error("Please add atleast one filter to search!");
+                  message.error("Please add at least one filter to search!");
                   return;
                 }
-                dispatch(
-                  searchAppointments(
-                    navigate,
-                    dateStr,
-                    vehicleRegNumber,
-                    null,
-                    null,
-                    selectedServiceCenter ? selectedServiceCenter.code : null,
-                    selectedServiceAdvisor
-                      ? selectedServiceAdvisor.userId
-                      : null,
-                    selectedBookingStatusCodes
-                  )
-                );
+                const requestData = {
+                  navigate,
+                  startDate: startDateStr,
+                  endDate: endDateStr,
+                  vehicleRegNumber: vehicleRegNumber,
+                  vinNumber: vinNumber,
+                  customerMobileNumber: customerMobileNumber
+                    ? customerMobileNumber
+                    : null,
+                  customerName: customerName ? customerName : null,
+                  bookingId: bookingId ? bookingId : null,
+                  serviceCenterCode: selectedServiceCenter
+                    ? selectedServiceCenter.code
+                    : null,
+                  serviceAdvisorUserId: selectedServiceAdvisor
+                    ? selectedServiceAdvisor.userId
+                    : null,
+                  statusCodes: selectedBookingStatusCodes.length
+                    ? selectedBookingStatusCodes
+                    : [],
+                  isRefresh: false,
+                  brandCode: selectedBrand?.brandCode,
+                };
+                dispatch(searchAppointments(requestData));
               }}
             >
               Filter
             </Button>
           </Col>
-          {/* <Col span={2}>
-            <Button
-              disabled={searchAppointmentsLoading}
-              block
-              style={{ marginTop: "20px" }}
-              onClick={resetFormAndData}
-            >
-              Reset
-            </Button>
-          </Col> */}
         </Row>
         <Row justify="space-between" style={{ alignItems: "center" }}>
           <Col>
@@ -726,9 +1003,9 @@ const DayViewBookings = (props) => {
                 style={{ display: "flex", justifyContent: "flex-end" }}
               >
                 <Link
-                  to={`/add-booking${
+                  to={`/add-booking?brandCode=${selectedBrand?.brandCode}${
                     selectedServiceCenter
-                      ? `?serviceCenterCode=${selectedServiceCenter.code}`
+                      ? `&serviceCenterCode=${selectedServiceCenter.code}`
                       : ""
                   }`}
                   style={{ color: "inherit" }}
@@ -751,7 +1028,6 @@ const DayViewBookings = (props) => {
               ? [...initialColumns, ...actionColumns]
               : initialColumns
           }
-          // scroll={{ x: "fit-content" }}
           scroll={{ x: "calc(1000px + 70%)" }}
           dataSource={searchAppointmentsData}
           loading={

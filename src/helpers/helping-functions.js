@@ -60,14 +60,15 @@ export const getAllDaysInMonth = (month, year) =>
     (_, i) => new Date(year, month - 1, i + 1) // get current month (0 based index)
   );
 
-export const getDaysInWeek = (current) => {
-  var week = [];
-  // Starting Monday not Sunday
-  current.setDate(current.getDate() - current.getDay() + 1);
-  for (var i = 0; i < 7; i++) {
+export const getDaysInWeek = (date) => {
+  const week = [];
+  const current = new Date(date); // start from given date
+
+  for (let i = 0; i < 7; i++) {
     week.push(new Date(current));
     current.setDate(current.getDate() + 1);
   }
+
   return week;
 };
 
@@ -282,4 +283,17 @@ export const hexToRgba = (hex, alpha = 1) => {
     b = parseInt(hex[5] + hex[6], 16);
   }
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
+export const getTransactionsByServiceAdvisor = (
+  transactions,
+  serviceAdvisorUserId
+) => {
+  if (!Array.isArray(transactions)) return [];
+
+  return transactions.filter(
+    (item) =>
+      item.serviceAdvisorId &&
+      String(item.serviceAdvisorId) === String(serviceAdvisorUserId)
+  );
 };

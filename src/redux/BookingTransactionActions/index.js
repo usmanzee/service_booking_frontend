@@ -6,14 +6,14 @@ import { getToken } from "../../utils/common";
 import { handleError } from "../actions";
 
 export const getBookingTransactionsDetails =
-  (navigate, id) => async (dispatch) => {
+  (navigate, id, brandCode) => async (dispatch) => {
     try {
       dispatch({
         type: types.BOOKING_TRANSACTION_DETAILS_FETCH,
       });
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       const url = `/api/bookingtransaction/${id}`;
 
@@ -32,7 +32,10 @@ export const getBookingTransactionsDetails =
   };
 
 export const getBookingTransactionsByTodayAndServiceCenter =
-  (navigate, date, serviceCenterCode, isUpdate = false) =>
+  (
+    navigate,
+    { startDate, endDate, serviceCenterCode, brandCode, isUpdate = false }
+  ) =>
   async (dispatch) => {
     try {
       if (!isUpdate) {
@@ -42,9 +45,9 @@ export const getBookingTransactionsByTodayAndServiceCenter =
       }
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
-      const url = `/api/bookingtransaction/by-date-servicecenter?date=${date}&serviceCenterCode=${serviceCenterCode}`;
+      const url = `/api/bookingtransaction/search-advanced?fromDate=${startDate}&toDate=${endDate}&serviceCenterCode=${serviceCenterCode}`;
 
       const response = await API.get(config)(url);
       const data = response.data;
@@ -63,7 +66,17 @@ export const getBookingTransactionsByTodayAndServiceCenter =
   };
 
 export const getBookingTransactionsByDateAndServiceCenter =
-  (navigate, date, serviceCenterCode, isUpdate = false) =>
+  (
+    navigate,
+    {
+      startDate,
+      endDate,
+      serviceCenterCode,
+      isUpdate = false,
+      brandCode,
+      excludeStatusCodes,
+    }
+  ) =>
   async (dispatch) => {
     try {
       if (!isUpdate) {
@@ -73,9 +86,9 @@ export const getBookingTransactionsByDateAndServiceCenter =
       }
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
-      const url = `/api/bookingtransaction/by-date-servicecenter?date=${date}&serviceCenterCode=${serviceCenterCode}`;
+      const url = `/api/bookingtransaction/search-advanced?fromDate=${startDate}&toDate=${endDate}&serviceCenterCode=${serviceCenterCode}&excludeStatusCodes=${excludeStatusCodes}`;
 
       const response = await API.get(config)(url);
       const data = response.data;
@@ -94,7 +107,17 @@ export const getBookingTransactionsByDateAndServiceCenter =
   };
 
 export const getBookingTransactionsByMonthAndServiceCenter =
-  (navigate, date, serviceCenterCode, isRefresh = false) =>
+  (
+    navigate,
+    {
+      startDate,
+      endDate,
+      serviceCenterCode,
+      isRefresh = false,
+      brandCode,
+      excludeStatusCodes,
+    }
+  ) =>
   async (dispatch) => {
     try {
       dispatch({
@@ -103,9 +126,9 @@ export const getBookingTransactionsByMonthAndServiceCenter =
       });
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
-      const url = `/api/bookingtransaction/by-month-servicecenter?date=${date}&serviceCenterCode=${serviceCenterCode}`;
+      const url = `/api/bookingtransaction/search-advanced?fromDate=${startDate}&toDate=${endDate}&serviceCenterCode=${serviceCenterCode}&excludeStatusCodes=${excludeStatusCodes}`;
 
       const response = await API.get(config)(url);
       const data = response.data;
@@ -121,7 +144,7 @@ export const getBookingTransactionsByMonthAndServiceCenter =
     }
   };
 export const getBookingTransactionsByMonth =
-  (navigate, date, brandCode, isUpdate = false) =>
+  (navigate, { startDate, endDate, brandCode, isUpdate = false }) =>
   async (dispatch) => {
     try {
       if (!isUpdate) {
@@ -133,7 +156,7 @@ export const getBookingTransactionsByMonth =
         apiVersion: "baseUrl",
         headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
-      const url = `/api/bookingtransaction/by-month?date=${date}`;
+      const url = `/api/bookingtransaction/search-advanced?fromDate=${startDate}&toDate=${endDate}`;
 
       const response = await API.get(config)(url);
       const data = response.data;
@@ -151,108 +174,134 @@ export const getBookingTransactionsByMonth =
     }
   };
 
-export const searchAppointments =
-  (
+export const searchAppointments = (requestData) => async (dispatch) => {
+  const {
     navigate,
-    date = null,
-    vehicleRegNumber = null,
-    customerMobileNumber = null,
-    customerName = null,
-    serviceCenterCode = null,
-    serviceAdvisorUserId = null,
-    statusCodes = null,
-    isRefresh = false
-  ) =>
-  async (dispatch) => {
-    try {
-      dispatch({
-        type: types.SEARCH_APPOINTMENTS_FETCH,
-        payload: isRefresh ? "REFRESH" : "FETCH",
-      });
-      const config = {
-        apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
-      };
-      let query = "";
-      if (date) {
-        if (query) {
-          query += `&date=${date}`;
-        } else {
-          query += `?date=${date}`;
-        }
-      }
-      if (vehicleRegNumber) {
-        if (query) {
-          query += `&vehicleRegNumber=${vehicleRegNumber}`;
-        } else {
-          query += `?vehicleRegNumber=${vehicleRegNumber}`;
-        }
-      }
-      if (customerMobileNumber) {
-        if (query) {
-          query += `&customerMobileNumber=${customerMobileNumber}`;
-        } else {
-          query += `?customerMobileNumber=${customerMobileNumber}`;
-        }
-      }
-      if (customerName) {
-        if (query) {
-          query += `&customerName=${customerName}`;
-        } else {
-          query += `?customerName=${customerName}`;
-        }
-      }
-      if (serviceCenterCode) {
-        if (query) {
-          query += `&serviceCenterCode=${serviceCenterCode}`;
-        } else {
-          query += `?serviceCenterCode=${serviceCenterCode}`;
-        }
-      }
-      if (serviceAdvisorUserId) {
-        if (query) {
-          query += `&serviceAdvisorUserId=${serviceAdvisorUserId}`;
-        } else {
-          query += `?serviceAdvisorUserId=${serviceAdvisorUserId}`;
-        }
-      }
-      if (statusCodes) {
-        if (query) {
-          query += `&statusCodes=${
-            statusCodes.length ? statusCodes.toString() : null
-          }`;
-        } else {
-          query += `?statusCodes=${
-            statusCodes.length ? statusCodes.toString() : null
-          }`;
-        }
-      }
-      const url = `/api/bookingtransaction/search${query}`;
+    startDate,
+    endDate,
+    vinNumber,
+    vehicleRegNumber,
+    customerMobileNumber,
+    customerName,
+    serviceCenterCode,
+    serviceAdvisorUserId,
+    statusCodes,
+    isRefresh,
+    brandCode,
+    bookingId,
+  } = requestData;
+  try {
+    dispatch({
+      type: types.SEARCH_APPOINTMENTS_FETCH,
+      payload: isRefresh ? "REFRESH" : "FETCH",
+    });
+    const config = {
+      apiVersion: "baseUrl",
+      headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
+    };
+    let query = "";
 
-      const response = await API.get(config)(url);
-      const data = response.data;
-      dispatch({
-        type: types.SEARCH_APPOINTMENTS_DATA,
-        payload: data,
-      });
-    } catch (error) {
-      handleError(error, navigate, dispatch);
-      dispatch({
-        type: types.SEARCH_APPOINTMENTS_ERROR,
-      });
+    if (startDate) {
+      if (query) {
+        query += `&fromDate=${startDate}`;
+      } else {
+        query += `?fromDate=${startDate}`;
+      }
     }
-  };
+    if (endDate) {
+      if (query) {
+        query += `&toDate=${endDate}`;
+      } else {
+        query += `?toDate=${endDate}`;
+      }
+    }
+    if (bookingId) {
+      if (query) {
+        query += `&bookingId=${bookingId}`;
+      } else {
+        query += `?bookingId=${bookingId}`;
+      }
+    }
+    if (vehicleRegNumber) {
+      if (query) {
+        query += `&vehicleRegNumber=${vehicleRegNumber}`;
+      } else {
+        query += `?vehicleRegNumber=${vehicleRegNumber}`;
+      }
+    }
+    if (vinNumber) {
+      if (query) {
+        query += `&vinNumber=${vinNumber}`;
+      } else {
+        query += `?vinNumber=${vinNumber}`;
+      }
+    }
+    if (customerMobileNumber) {
+      if (query) {
+        query += `&customerMobileNumber=${customerMobileNumber}`;
+      } else {
+        query += `?customerMobileNumber=${customerMobileNumber}`;
+      }
+    }
+    if (customerName) {
+      if (query) {
+        query += `&customerName=${customerName}`;
+      } else {
+        query += `?customerName=${customerName}`;
+      }
+    }
+    if (serviceCenterCode) {
+      if (query) {
+        query += `&serviceCenterCode=${serviceCenterCode}`;
+      } else {
+        query += `?serviceCenterCode=${serviceCenterCode}`;
+      }
+    }
+    if (serviceAdvisorUserId) {
+      if (query) {
+        query += `&serviceAdvisorUserId=${serviceAdvisorUserId}`;
+      } else {
+        query += `?serviceAdvisorUserId=${serviceAdvisorUserId}`;
+      }
+    }
+    if (statusCodes) {
+      if (query) {
+        query += `&statusCodes=${
+          statusCodes.length ? statusCodes.toString() : null
+        }`;
+      } else {
+        query += `?statusCodes=${
+          statusCodes.length ? statusCodes.toString() : null
+        }`;
+      }
+    }
+    const url = `/api/bookingtransaction/search-advanced${query}`;
+
+    const response = await API.get(config)(url);
+    const data = response.data;
+    dispatch({
+      type: types.SEARCH_APPOINTMENTS_DATA,
+      payload: data,
+    });
+  } catch (error) {
+    handleError(error, navigate, dispatch);
+    dispatch({
+      type: types.SEARCH_APPOINTMENTS_ERROR,
+    });
+  }
+};
 
 export const createNewBooking = (navigate, requestData) => async (dispatch) => {
   try {
     dispatch({
       type: types.BOOKING_TRANSACTION_CREATE_FETCH,
     });
+    const { brandCode } = requestData;
     const config = {
       apiVersion: "baseUrl",
       headers: {
         Authorization: "Bearer " + getToken(),
-        "Content-Type": "multipart/form-data",
+        app_code: brandCode,
       },
     };
     const response = await API.post(config)(
@@ -281,11 +330,12 @@ export const updateBooking = (navigate, requestData) => async (dispatch) => {
     dispatch({
       type: types.BOOKING_TRANSACTION_UPDATE_FETCH,
     });
+    const { brandCode } = requestData;
     const config = {
       apiVersion: "baseUrl",
       headers: {
         Authorization: "Bearer " + getToken(),
-        "Content-Type": "multipart/form-data",
+        app_code: brandCode,
       },
     };
     const response = await API.post(config)(
@@ -311,10 +361,12 @@ export const createNewPublicBooking =
       dispatch({
         type: types.PUBLIC_BOOKING_CREATE_FETCH,
       });
+      const { brandCode } = requestData;
       const config = {
         apiVersion: "baseUrl",
         headers: {
           Authorization: "Bearer " + getToken(),
+          app_code: brandCode,
         },
       };
       await API.post(config)(

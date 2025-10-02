@@ -8,3 +8,11 @@ export * from "./PageNoData";
 
 export * from "./AppointmentsModal";
 export * from "./AppointmentsSearchModal";
+export * from "./CustomersByRegNumberModal";
+export * from "./CustomerBookingHistory";
+
+export * from "./BookingSteps";
+export * from "./TimeSlotSelector";
+export * from "./ServiceCenterDateSelector";
+export * from "./BookingForm";
+export * from "./BookingNavigation";

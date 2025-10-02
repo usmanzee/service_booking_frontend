@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import dayjs from "dayjs";
-
 import {
   Row,
   Col,
@@ -16,11 +15,7 @@ import {
 } from "antd";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-
-import {
-  addDeleteServiceCenterHoliday,
-  getServiceCentersFetch,
-} from "../../redux/actions";
+import { addDeleteServiceCenterHoliday } from "../../redux/actions";
 import { rolesConstants, weekDays } from "../../constants";
 import {
   getAllDaysInMonth,
@@ -42,34 +37,24 @@ const ServiceCenters = () => {
   const dispatch = useDispatch();
   const dayRef = React.useRef(null);
 
-  const [form] = Form.useForm();
-  const [editingKey, setEditingKey] = useState("");
-
-  const { loading: profileLoading, data: profile } = useSelector(
-    (state) => state.profile
-  );
   const {
-    loading: serviceCentersLoading,
-    list: serviceCenters,
-    addDeleteHolidayLoading,
-  } = useSelector((state) => state.serviceCenters);
-  //   const addUserLoading = useSelector((state) => state.users.addUserLoading);
+    loading: profileLoading,
+    data: profile,
+    selectedBrand,
+  } = useSelector((state) => state.profile);
+  const { addDeleteHolidayLoading } = useSelector(
+    (state) => state.serviceCenters
+  );
 
   const [selectedYear, setSelectedYear] = React.useState(dayjs().year());
   const [selectedMonth, setSelectedMonth] = React.useState(dayjs().month() + 1);
-
   const [monthDates, setMonthDates] = React.useState([]);
   const [tableData, setTableData] = React.useState([]);
   const [monthDatesColumns, setMonthDatesColumns] = React.useState([]);
   const [scrollFirstRender, setScrollFirstRender] = React.useState(false);
 
-  useEffect(() => {
-    dispatch(getServiceCentersFetch(navigate));
-  }, [dispatch, navigate]);
-
   React.useEffect(() => {
     const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
-    // const allDatesInMonth = getDaysInWeek(new Date());
     const formatedDatesInMonth = allDatesInMonth.map((date) => {
       return {
         key: `${padTo2Digits(date.getFullYear())}-${padTo2Digits(
@@ -82,6 +67,8 @@ const ServiceCenters = () => {
     });
     setMonthDates(formatedDatesInMonth);
   }, [selectedMonth, selectedYear]);
+
+  const serviceCenters = selectedBrand?.serviceCenters || [];
 
   React.useEffect(() => {
     if (serviceCenters.length && monthDates.length) {
@@ -109,7 +96,6 @@ const ServiceCenters = () => {
             return formattedItemDate === formattedDateString;
           });
 
-          const isSunday = monthDate.dayValue === 0;
           dataObject[monthDate.key] = {
             holidayId: isHolidayExists ? isHolidayExists.id : null,
             date: monthDate.key,
@@ -194,6 +180,7 @@ const ServiceCenters = () => {
                     code: row.code,
                     isAdd: true,
                     weekDay: value,
+                    brandCode: selectedBrand?.brandCode,
                   };
                   dispatch(addDeleteServiceCenterHoliday(navigate, obj));
                 }}
@@ -202,8 +189,8 @@ const ServiceCenters = () => {
                     code: row.code,
                     isAdd: false,
                     weekDay: value,
+                    brandCode: selectedBrand?.brandCode,
                   };
-                  console.log("onDeselect: ", obj);
                   dispatch(addDeleteServiceCenterHoliday(navigate, obj));
                 }}
                 onChange={(values) => {
@@ -250,7 +237,6 @@ const ServiceCenters = () => {
           },
           dataIndex: date.key,
           key: date.key,
-          // height: 120,
           width: 80,
           render: (value, row, index) => {
             return {
@@ -267,6 +253,7 @@ const ServiceCenters = () => {
                           code: row.code,
                           isAdd: e.target.checked ? false : true,
                           date: value.date,
+                          brandCode: selectedBrand?.brandCode,
                         };
                         dispatch(addDeleteServiceCenterHoliday(navigate, obj));
                       }}
@@ -280,10 +267,17 @@ const ServiceCenters = () => {
       });
       setMonthDatesColumns((prev) => [...prev, ...columns]);
     }
-  }, [monthDates, serviceCenters]);
+  }, [
+    monthDates,
+    serviceCenters.length,
+    selectedBrand?.brandCode,
+    dispatch,
+    navigate,
+    selectedMonth,
+    selectedYear,
+  ]);
 
   const handleWeekDaysChange = (serviceCenter, selectedDays) => {
-    console.log("serviceCenter: ", serviceCenter);
     const selected = serviceCenters.find(
       (item) => item.code === serviceCenter.code
     );
@@ -317,13 +311,13 @@ const ServiceCenters = () => {
       });
     }
 
-    const obj = {
-      code: serviceCenter.code,
-      addDays: daysToAdd,
-      deleteDays: daysToDelete,
-    };
+    // const obj = {
+    //   code: serviceCenter.code,
+    //   addDays: daysToAdd,
+    //   deleteDays: daysToDelete,
+    // };
 
-    console.log(obj);
+    // console.log(obj);
   };
 
   return (
@@ -370,7 +364,7 @@ const ServiceCenters = () => {
                   pagination={false}
                   rowKey="code"
                   scroll={{ x: "fit-content" }}
-                  loading={serviceCentersLoading || addDeleteHolidayLoading}
+                  loading={addDeleteHolidayLoading}
                 />
               </Col>
             </Row>

@@ -1,17 +1,11 @@
-import appConfig from "../appConfig";
-
-const appCode = process.env.REACT_APP_CODE;
-const appEnv = process.env.REACT_APP_ENV;
+const apiBaseUrl = process.env.REACT_APP_API_BASE_URL;
 
 export const getBaseUrl = () => {
-  const brandConfig = appConfig[appCode];
-  const baseUrl = brandConfig?.apiUrls?.[appEnv];
-
-  if (!baseUrl) {
-    console.error(`Base URL not found for ${appCode} in ${appEnv}`);
+  if (!apiBaseUrl) {
+    console.error(`Base URL not found for in .env file!`);
   }
 
-  return baseUrl;
+  return apiBaseUrl;
 };
 
 export const defaultConfig = {

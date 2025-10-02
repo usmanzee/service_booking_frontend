@@ -1,34 +1,49 @@
-import { ConfigProvider } from "antd";
-import React, { useEffect } from "react";
+import { ConfigProvider, Spin } from "antd";
+import { useEffect } from "react";
 import "./App.css";
 import { BrowserRouter } from "react-router-dom";
 import { Main } from "./components";
-import appConfig from "./appConfig";
-
-const appCode = process.env.REACT_APP_CODE;
-const brand = appConfig[appCode] || {};
-
-const { metaTitle, primaryColor, keyboardSelectedColor } = brand;
-
-if (primaryColor) {
-  document.documentElement.style.setProperty("--primary-color", primaryColor);
-}
-if (keyboardSelectedColor) {
-  document.documentElement.style.setProperty(
-    "--keyboard-selected-color",
-    keyboardSelectedColor
-  );
-}
+import { useSelector } from "react-redux";
 
 const App = () => {
+  const { selectedBrand, loading: profileLoading } = useSelector(
+    (state) => state.profile
+  );
+
+  const { metaTitle, primaryColor, datePickerSelectColor } =
+    selectedBrand || {};
+
   useEffect(() => {
     if (metaTitle) {
       document.title = metaTitle;
     }
-  }, []);
+  }, [metaTitle]);
+
+  useEffect(() => {
+    if (primaryColor) {
+      document.documentElement.style.setProperty(
+        "--primary-color",
+        primaryColor
+      );
+    }
+    if (datePickerSelectColor) {
+      document.documentElement.style.setProperty(
+        "--keyboard-selected-color",
+        datePickerSelectColor
+      );
+    }
+  }, [primaryColor, datePickerSelectColor]);
+
   return (
-    <ConfigProvider theme={{ token: { colorPrimary: `${primaryColor}` } }}>
+    <ConfigProvider
+      theme={{ token: { colorPrimary: primaryColor || "#1DA57A" } }}
+    >
       <BrowserRouter>
+        {profileLoading && (
+          <div className="global-loader">
+            <Spin size="large" tip="Loading..." />
+          </div>
+        )}
         <Main />
       </BrowserRouter>
     </ConfigProvider>

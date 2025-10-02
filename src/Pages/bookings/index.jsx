@@ -31,10 +31,6 @@ import {
   padTo2Digits,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
-
-/**
- * STATIC DATA IMPORTS
- */
 import {
   AppointmentsModal,
   AppointmentsSearchModal,
@@ -58,7 +54,6 @@ import {
   rolesConstants,
   storageConstants,
 } from "../../constants";
-import appConfig from "../../appConfig";
 
 var isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
 var isSameOrAfter = require("dayjs/plugin/isSameOrAfter");
@@ -68,22 +63,22 @@ dayjs.extend(isSameOrBefore);
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isBetween);
 
-const appCode = process.env.REACT_APP_CODE;
-const { showSendSMS } = appConfig[appCode] || {};
-
 const { Title, Text } = Typography;
 
 const Bookings = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-
   const { token } = theme.useToken();
   const dayRef = React.useRef(null);
   const dateMonthFormat = "YYYY-MM";
+  const dateFormat = "YYYY-MM-DD";
+  const excludeStatusCodes = "CANCELLED, NO_SHOW";
 
-  const { loading: profileLoading, data: profile } = useSelector(
-    (state) => state.profile
-  );
+  const {
+    loading: profileLoading,
+    data: profile,
+    selectedBrand,
+  } = useSelector((state) => state.profile);
   const { loading: timeSlotsLoading, list: timeSlots } = useSelector(
     (state) => state.timeSlots
   );
@@ -94,32 +89,25 @@ const Bookings = () => {
     updateSuccess: updateBookingSuccess,
     byMonthAndServiceCenter: byMonthAndServiceCenterBookings,
   } = useSelector((state) => state.bookingTransactions);
-
   const {
     loading: bookingTransactionsLoading,
     refreshing: bookingTransactionsRefreshing,
     list: bookingTransactions,
   } = byMonthAndServiceCenterBookings;
-
   const { loading: staffHolidaysLoading, list: staffHolidays } = useSelector(
     (state) => state.staffHolidays.byMonthAndServiceCenter
   );
-
   const {
     loading: serviceCenterEmployeesLeavesLoading,
     list: serviceCenterEmployeesLeaves,
   } = useSelector((state) => state.serviceCenterEmployeesLeaves);
-
   const { loading: masterHolidaysLoading, list: masterHolidays } = useSelector(
     (state) => state.masterHolidays
   );
-
   const { loading: serviceCenterStaffLoading, list: serviceCenterStaff } =
     useSelector((state) => state.serviceCenterStaff);
-
   const { loading: vehicleOperationsLoading, list: vehicleOperations } =
     useSelector((state) => state.vehicleOperations);
-
   const { loading: ramadanPeriodLoading, data: ramadanPeriod } = useSelector(
     (state) => state.ramadanPeriod
   );
@@ -128,26 +116,19 @@ const Bookings = () => {
   const [selectedMonth, setSelectedMonth] = React.useState(dayjs().month() + 1);
   const [selectedServiceCenter, setSelectedServiceCenter] =
     React.useState(null);
-
   const [monthDates, setMonthDates] = React.useState([]);
   const [monthFormatedDates, setMonthFormatedDates] = React.useState([]);
-
   const [tableColumns, setTableColumns] = React.useState([]);
   const [tableData, setTableData] = React.useState([]);
-
   const [appointmentsModalOpen, setAppointmentsModalOpen] =
     React.useState(false);
   const [selectedDateSlotAppointments, setSelectedDateSlotAppointments] =
     React.useState([]);
-
   const [searchModalOpen, setSearchModalOpen] = React.useState(false);
-
   const [serviceAdvisors, setServiceAdvisors] = React.useState([]);
   const [serviceTechnicians, setServiceTechnicians] = React.useState([]);
-
   const [serviceCenterEmployeeIds, setServiceCenterEmployeeIds] =
     React.useState([]);
-
   const [slotAvailableAdvisors, setSlotAvailableAdvisors] = React.useState([]);
   const [availableAdvisorsModalOpen, setAvailableAdvisorsModalOpen] =
     React.useState(false);
@@ -155,33 +136,45 @@ const Bookings = () => {
 
   React.useEffect(() => {
     const currentYear = dayjs().year();
-    dispatch(getSlotsFetch(navigate));
-    dispatch(getBookingStatusesFetch(navigate));
-    dispatch(getVehicleOprationsAction(navigate));
-    dispatch(getRamadanPeriod(navigate, currentYear));
-  }, [dispatch, navigate]);
-
-  /**
-   * SELECT FIRST SERVICE CENTER FROM PROFILE
-   */
-  React.useEffect(() => {
-    if (profile && profile.serviceCenters.length) {
-      setSelectedServiceCenter(profile.serviceCenters[0]);
+    if (selectedBrand) {
+      dispatch(getBookingStatusesFetch(navigate, selectedBrand?.brandCode));
+      dispatch(getVehicleOprationsAction(navigate, selectedBrand?.brandCode));
+      dispatch(
+        getRamadanPeriod(navigate, currentYear, selectedBrand?.brandCode)
+      );
     }
-  }, [profile]);
+  }, [dispatch, navigate, selectedBrand]);
 
-  /**
-   * GET SERVICE CENTER STAFF BY SERVICE CENTER
-   */
   React.useEffect(() => {
-    if (selectedServiceCenter) {
-      dispatch(getServiceStaff(navigate, selectedServiceCenter.code));
+    if (selectedBrand && selectedServiceCenter) {
+      dispatch(
+        getSlotsFetch(
+          navigate,
+          selectedBrand?.brandCode,
+          selectedServiceCenter.code
+        )
+      );
     }
-  }, [dispatch, navigate, selectedServiceCenter]);
+  }, [dispatch, navigate, selectedBrand, selectedServiceCenter]);
 
-  /**
-   * SET SERVICE ADVISORS AND SERVICE TECHNICIANS
-   */
+  React.useEffect(() => {
+    if (selectedBrand && selectedBrand.serviceCenters.length) {
+      setSelectedServiceCenter(selectedBrand.serviceCenters[0]);
+    }
+  }, [selectedBrand]);
+
+  React.useEffect(() => {
+    if (selectedServiceCenter && selectedBrand) {
+      dispatch(
+        getServiceStaff(
+          navigate,
+          selectedServiceCenter.code,
+          selectedBrand?.brandCode
+        )
+      );
+    }
+  }, [dispatch, navigate, selectedServiceCenter, selectedBrand]);
+
   React.useEffect(() => {
     const employeeIds = [];
     const advisors = serviceCenterStaff.filter((item) => {
@@ -201,70 +194,66 @@ const Bookings = () => {
     setServiceCenterEmployeeIds(employeeIds);
   }, [serviceCenterStaff]);
 
-  /**
-   * GET BOOKING TRANSACTIONS BY MONTH AND SERVICE CENTER
-   * GET STAFF HOLIDAYS BY MONTH AND SERVICE CENTER
-   * GET MASTER HOLIDAYS BY MONTH
-   */
   React.useEffect(() => {
-    if (selectedMonth && selectedYear && selectedServiceCenter) {
-      const date = `${padTo2Digits(selectedMonth)}-${selectedYear}`;
+    if (
+      selectedMonth &&
+      selectedYear &&
+      selectedServiceCenter &&
+      selectedBrand
+    ) {
+      const startDate = dayjs()
+        .year(selectedYear)
+        .month(selectedMonth - 1)
+        .startOf("month")
+        .format(dateFormat);
+      const endDate = dayjs()
+        .year(selectedYear)
+        .month(selectedMonth - 1)
+        .endOf("month")
+        .format(dateFormat);
       dispatch(
-        getBookingTransactionsByMonthAndServiceCenter(
-          navigate,
-          date,
-          selectedServiceCenter.code
-        )
+        getBookingTransactionsByMonthAndServiceCenter(navigate, {
+          startDate,
+          endDate,
+          serviceCenterCode: selectedServiceCenter.code,
+          isRefresh: false,
+          brandCode: selectedBrand?.brandCode,
+          excludeStatusCodes,
+        })
       );
       dispatch(
         getStaffHolidaysByServiceCenter(
           navigate,
-          date,
+          `${padTo2Digits(selectedMonth)}-${selectedYear}`,
           selectedServiceCenter.code,
+          selectedBrand?.brandCode,
           "month"
         )
       );
-      dispatch(getMasterHolidaysByMonth(navigate, date));
+      dispatch(
+        getMasterHolidaysByMonth(
+          navigate,
+          selectedBrand?.brandCode,
+          `${padTo2Digits(selectedMonth)}-${selectedYear}`
+        )
+      );
     }
-  }, [dispatch, navigate, selectedMonth, selectedYear, selectedServiceCenter]);
+  }, [
+    dispatch,
+    navigate,
+    selectedMonth,
+    selectedYear,
+    selectedServiceCenter,
+    selectedBrand,
+  ]);
 
-  // React.useEffect(() => {
-  //   let intervalId;
-  //   const fetchData = async () => {
-  //     try {
-  //       const date = `${padTo2Digits(selectedMonth)}-${selectedYear}`;
-  //       dispatch(
-  //         getBookingTransactionsByMonthAndServiceCenter(
-  //           navigate,
-  //           date,
-  //           selectedServiceCenter.code,
-  //           true
-  //         )
-  //       );
-  //     } catch (error) {
-  //       console.error("Error while interval data fetch:", error);
-  //     }
-  //   };
-
-  //   if (selectedMonth && selectedYear && selectedServiceCenter) {
-  //     intervalId = setInterval(fetchData, 10000);
-  //   }
-  //   return () => {
-  //     if (intervalId) {
-  //       clearInterval(intervalId);
-  //     }
-  //   };
-  // }, [selectedMonth, selectedYear, selectedServiceCenter, dispatch, navigate]);
-
-  /**
-   * GET EMPLOEE LEAVES BY MONTH AND SERVICE CENTER EMPLOYEES(IDs)
-   */
   React.useEffect(() => {
     if (selectedMonth && selectedYear && serviceCenterEmployeeIds.length) {
       const date = `${padTo2Digits(selectedMonth)}-${selectedYear}`;
       const obj = {
         date: date,
         employeeIds: serviceCenterEmployeeIds,
+        brandCode: selectedBrand?.brandCode,
       };
       dispatch(getServiceCenterEmployeeLeaves(navigate, obj));
     }
@@ -274,22 +263,17 @@ const Bookings = () => {
     serviceCenterEmployeeIds,
     selectedMonth,
     selectedYear,
+    selectedBrand,
   ]);
 
   React.useEffect(() => {
     if (selectedMonth && selectedYear) {
       const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
-      // const allDatesInMonth = getDaysInWeek(new Date());
-      // const weekString = "2024-26th";
-      // const weekDates = getDatesForWeek(weekString);
-      // console.log("weekDates: ", weekDates);
+      // const allDatesInMonth = getDaysInWeek(new Date(2025, 8, 12));
       setMonthDates(allDatesInMonth);
     }
   }, [selectedMonth, selectedYear]);
 
-  /**
-   * SET SELECT MONTH DATES
-   */
   React.useEffect(() => {
     if (
       selectedServiceCenter &&
@@ -301,6 +285,7 @@ const Bookings = () => {
           .map((item) => item.timeHours)
           .filter((timeHours) => timeHours !== 0)
       );
+
       const formatedDatesInMonth = monthDates.map((date) => {
         const dateKey = `${padTo2Digits(date.getFullYear())}-${padTo2Digits(
           date.getMonth() + 1
@@ -309,13 +294,11 @@ const Bookings = () => {
           month: "short",
           day: "numeric",
         });
-
         const todayDate = dayjs().format("YYYY-MM-DD");
         const dayValue = date.getDay();
         const dayName = date.toLocaleDateString("en-us", {
           weekday: "short",
         });
-        // const isSunday = date.getDay() === 0;
         const dayLongName = new Date(dateKey).toLocaleString("en-us", {
           weekday: "long",
         });
@@ -415,9 +398,6 @@ const Bookings = () => {
             85,
             isRamadanPeriod
           );
-        /**
-         * INCLUDE BOTH SIMPLE AND CARRY FORWARD FOR TECHNICIAN'S TIME
-         */
         const allTransactions = dateTransactions.concat(
           carryForwardDateTransactions
         );
@@ -433,7 +413,7 @@ const Bookings = () => {
               dayLongName.toLocaleLowerCase()
           );
 
-        return {
+        const returnObj = {
           key: dateKey,
           value: dateValue,
           dayValue,
@@ -451,13 +431,15 @@ const Bookings = () => {
             techniciansInitialAvailableTime <=
             dateBookedHours + operationMinHours,
           isAvailable: remainingHours >= operationMinHours,
+          operationMinHours,
           disabled:
             isMasterHolidy ||
             !isSameOrFutureDate ||
-            // isSunday ||
             isServiceCenterOffDay ||
             isServiceCenterHoliday,
         };
+
+        return returnObj;
       });
       setMonthFormatedDates(formatedDatesInMonth);
     }
@@ -474,18 +456,12 @@ const Bookings = () => {
     ramadanPeriod,
   ]);
 
-  /**
-   * SET TABLE COLUMNS
-   */
   React.useEffect(() => {
     if (selectedMonth && selectedYear && monthFormatedDates.length) {
       renderColumnsCallback(selectedMonth, selectedYear, monthFormatedDates);
     }
   }, [selectedMonth, selectedYear, monthFormatedDates]);
 
-  /**
-   * SET TABLE ROWS
-   */
   React.useEffect(() => {
     if (timeSlots.length && monthFormatedDates.length) {
       const td = timeSlots.map((slot) => {
@@ -493,11 +469,6 @@ const Bookings = () => {
           time: slot.startTime,
         };
         for (const monthDate of monthFormatedDates) {
-          // const slotTransactions = bookingTransactions.filter(
-          //   (bookingTransaction) =>
-          //     bookingTransaction.bookingDate === monthDate.key &&
-          //     bookingTransaction.slotCode === slot.code
-          // );
           const slotTransactions = getTransactionsByDateAndSlot(
             bookingTransactions,
             monthDate.key,
@@ -535,7 +506,6 @@ const Bookings = () => {
               monthDate.disabled || !isInWorkingTime || isSlotTimePassed,
             transactionsCount: slotTransactions.length,
             carryForwardTransactionsCount: slotCarryForwardTransactions.length,
-            // availableSlots: slotAvailableAdvisors.length,
             slotAvailableAdvisors: slotAvailableAdvisors,
             availableSlots:
               monthDate.availableAdvisors.length - slotTransactions.length,
@@ -632,7 +602,6 @@ const Bookings = () => {
           },
           dataIndex: date.key,
           key: date.key,
-          // height: 120,
           width: 130,
           render: (value, row, index) => {
             const slotPopoverContent = (
@@ -640,9 +609,7 @@ const Bookings = () => {
                 <Text>Date: {`${date.value}, ${selectedYear}`}</Text>
                 <Text>Time: {twenty4HourTo12Hour(row.time)}</Text>
                 <Text>Booked: {value.transactionsCount}</Text>
-                {!value.disabled && value.isAvailable && (
-                  <Text>Available: {value.availableSlots}</Text>
-                )}
+                <Text>Available: {value.availableSlots}</Text>
                 {value.carryForwardTransactionsCount ? (
                   <Text>
                     Carry Forward: {value.carryForwardTransactionsCount}
@@ -650,24 +617,19 @@ const Bookings = () => {
                 ) : (
                   ""
                 )}
-
-                {!value.disabled &&
-                  value.isAvailable &&
-                  value.slotAvailableAdvisors.length && (
-                    <Text
-                      style={{
-                        textDecoration: "underline",
-                        cursor: "pointer",
-                        color: token.colorPrimary,
-                      }}
-                      onClick={() => {
-                        setSlotAvailableAdvisors(value.slotAvailableAdvisors);
-                        setAvailableAdvisorsModalOpen(true);
-                      }}
-                    >
-                      Available Advisors: {value.slotAvailableAdvisors.length}
-                    </Text>
-                  )}
+                <Text
+                  style={{
+                    textDecoration: "underline",
+                    cursor: "pointer",
+                    color: token.colorPrimary,
+                  }}
+                  onClick={() => {
+                    setSlotAvailableAdvisors(value.slotAvailableAdvisors);
+                    setAvailableAdvisorsModalOpen(true);
+                  }}
+                >
+                  Available Advisors: {value.slotAvailableAdvisors.length}
+                </Text>
               </div>
             );
 
@@ -694,7 +656,6 @@ const Bookings = () => {
                   cursor: "pointer",
                   alignItems: "center",
                   border: `1px dotted ${token.colorBorder}`,
-                  // width: "120px",
                 },
               },
               children: (
@@ -727,7 +688,7 @@ const Bookings = () => {
                     </div>
                     {!value.disabled && value.isAvailable && (
                       <Link
-                        to={`/add-booking?serviceCenterCode=${selectedServiceCenter.code}&date=${date.key}&slotCode=${value.slot.code}`}
+                        to={`/add-booking?brandCode=${selectedBrand?.brandCode}&serviceCenterCode=${selectedServiceCenter.code}&date=${date.key}&slotCode=${value.slot.code}`}
                         style={{ color: "inherit" }}
                         target="_blank"
                       >
@@ -739,18 +700,11 @@ const Bookings = () => {
                             bottom: 0,
                             right: 0,
                             padding: "8px",
-
                             cursor:
                               !value.disabled && value.isAvailable
                                 ? "pointer"
                                 : "not-allowed",
                           }}
-                          // onClick={() => {
-                          //   // setSelectedDate(date.key);
-                          //   // setSelectedTimeSlot(value.slot);
-                          //   // dispatch(setScreenLoader(true));
-                          //   // console.log(selectedDate, selectedTimeSlot);
-                          // }}
                         />
                       </Link>
                     )}
@@ -773,12 +727,13 @@ const Bookings = () => {
       };
       setTableColumns([slotColumn, ...columns]);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedMonth, selectedYear, monthFormatedDates]);
-
-  /**
-   * SCROLL TO FIRST AVAILABLE DATE
-   */
+  }, [
+    selectedMonth,
+    selectedYear,
+    monthFormatedDates,
+    selectedServiceCenter,
+    token,
+  ]);
 
   React.useEffect(() => {
     if (
@@ -812,6 +767,7 @@ const Bookings = () => {
     setSelectedDateSlotAppointments(appointments);
     setAppointmentsModalOpen(true);
   };
+
   const handleAppointmentsModalOk = () => {
     setAppointmentsModalOpen(false);
   };
@@ -886,25 +842,38 @@ const Bookings = () => {
                         <Button
                           loading={bookingTransactionsRefreshing}
                           size="small"
-                          // type="primary"
                           icon={<FileSyncOutlined />}
                           style={{ marginLeft: "8px", marginTop: "8px" }}
                           onClick={() => {
                             if (
                               selectedMonth &&
                               selectedYear &&
-                              selectedServiceCenter
+                              selectedServiceCenter &&
+                              selectedBrand
                             ) {
                               setAutoRefresh(true);
-                              const date = `${padTo2Digits(
-                                selectedMonth
-                              )}-${selectedYear}`;
+                              const startDate = dayjs()
+                                .year(selectedYear)
+                                .month(selectedMonth - 1)
+                                .startOf("month")
+                                .format(dateFormat);
+                              const endDate = dayjs()
+                                .year(selectedYear)
+                                .month(selectedMonth - 1)
+                                .endOf("month")
+                                .format(dateFormat);
                               dispatch(
                                 getBookingTransactionsByMonthAndServiceCenter(
                                   navigate,
-                                  date,
-                                  selectedServiceCenter.code,
-                                  true
+                                  {
+                                    startDate,
+                                    endDate,
+                                    serviceCenterCode:
+                                      selectedServiceCenter.code,
+                                    isRefresh: true,
+                                    brandCode: selectedBrand?.brandCode,
+                                    excludeStatusCodes,
+                                  }
                                 )
                               );
                             }
@@ -934,15 +903,6 @@ const Bookings = () => {
               <Row justify="space-between" style={{ marginBottom: "10px" }}>
                 <Col span={20}>
                   <Row gutter={[4]}>
-                    {/* <Col span={6}>
-                    <DatePicker
-                      defaultValue={dayjs(dayjs(), dateMonthFormat)}
-                      onChange={(date, dateString) => {
-                        console.log(date, dateString);
-                      }}
-                      picker="week"
-                    />
-                  </Col> */}
                     <Col span={6}>
                       <DatePicker
                         style={{ width: "100%" }}
@@ -956,14 +916,17 @@ const Bookings = () => {
                         }}
                       />
                     </Col>
-
                     <Col span={6}>
-                      {selectedServiceCenter && (
+                      {selectedBrand && selectedServiceCenter && (
                         <Select
                           style={{ width: "100%" }}
-                          defaultValue={selectedServiceCenter.code}
+                          value={
+                            selectedServiceCenter
+                              ? selectedServiceCenter.code
+                              : undefined
+                          }
                           onChange={(value) => {
-                            const selected = profile.serviceCenters.find(
+                            const selected = selectedBrand.serviceCenters.find(
                               (item) => item.code === value
                             );
                             setSelectedServiceCenter(selected);
@@ -972,15 +935,13 @@ const Bookings = () => {
                               JSON.stringify(selected)
                             );
                           }}
-                          options={
-                            profile &&
-                            profile.serviceCenters.map((serviceCenter) => {
-                              return {
-                                value: serviceCenter.code,
-                                label: serviceCenter.name,
-                              };
+                          options={selectedBrand.serviceCenters.map(
+                            (serviceCenter) => ({
+                              value: serviceCenter.code,
+                              label: serviceCenter.name,
                             })
-                          }
+                          )}
+                          placeholder="Select Service Center"
                         />
                       )}
                     </Col>
@@ -991,9 +952,9 @@ const Bookings = () => {
                   style={{ display: "flex", justifyContent: "flex-end" }}
                 >
                   <Link
-                    to={`/add-booking${
+                    to={`/add-booking?brandCode=${selectedBrand?.brandCode}${
                       selectedServiceCenter
-                        ? `?serviceCenterCode=${selectedServiceCenter.code}`
+                        ? `&serviceCenterCode=${selectedServiceCenter.code}`
                         : ""
                     }`}
                     style={{ color: "inherit" }}
@@ -1005,7 +966,6 @@ const Bookings = () => {
                   </Link>
                 </Col>
               </Row>
-
               <Row>
                 <Col span={24}>
                   <Table
@@ -1016,7 +976,6 @@ const Bookings = () => {
                     size="middle"
                     virtual
                     scroll={{ x: "fit-content" }}
-                    // scroll={{ x: "fit-content", y: "calc(100vh - 150px)" }}
                     loading={{
                       indicator: (
                         <div>
@@ -1042,7 +1001,6 @@ const Bookings = () => {
           </Col>
         </Row>
       )}
-
       <AppointmentsModal
         open={appointmentsModalOpen}
         onOk={handleAppointmentsModalOk}
@@ -1053,18 +1011,18 @@ const Bookings = () => {
         bookingStatuses={bookingStatuses}
         updateBookingLoading={updateBookingLoading}
         updateBookingSuccess={updateBookingSuccess}
-        showSendSMS={showSendSMS}
+        showSendSMS={selectedBrand?.sendSMS}
         themeToken={token}
         bookingStatusConstants={bookingStatusConstants}
+        selectedBrand={selectedBrand}
       />
-
       <AppointmentsSearchModal
         open={searchModalOpen}
         onOk={handleSearchModalOk}
         onCancel={handleSearchCancel}
         profile={profile}
+        selectedBrand={selectedBrand}
       />
-
       <Modal
         title="Slot Available Advisors"
         open={availableAdvisorsModalOpen}

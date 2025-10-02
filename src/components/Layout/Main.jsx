@@ -20,9 +20,11 @@ import StaffManagement from "../../Pages/saff_management";
 import Services from "../../Pages/services";
 import UserBooking from "../../Pages/user_booking";
 import DayViewBookings from "../../Pages/bookings(day-view)";
+import CalendarViewBookings from "../../Pages/calendar-view";
 import UpdateServiceCenter from "../../Pages/service_centers/update";
 import AddBooking from "../../Pages/add_booking";
 import UpdateBooking from "../../Pages/update_booking";
+import BookingsUpdated from "../../Pages/bookings_updated";
 
 export const Main = ({ children }) => {
   const navigate = useNavigate();
@@ -66,7 +68,12 @@ export const Main = ({ children }) => {
         <Route path="vehicle-models" element={<VehicleModels />} />
         <Route path="staff-management" element={<StaffManagement />} />
         <Route path="users/edit/:id" element={<EditUser />} />
-        <Route path="bookings" element={<Bookings />} />
+        <Route path="bookings" element={<BookingsUpdated />} />
+        {/* <Route path="updated-bookings" element={<BookingsUpdated />} /> */}
+        <Route
+          path="calendar-view-bookings"
+          element={<CalendarViewBookings />}
+        />
         <Route path="add-booking" element={<AddBooking />} />
         <Route path="update-booking/:id" element={<UpdateBooking />} />
         <Route path="services" element={<Services />} />

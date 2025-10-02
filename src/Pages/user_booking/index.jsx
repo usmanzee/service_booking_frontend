@@ -39,6 +39,8 @@ import {
   getServiceCenterEmployeeLeaves,
   createNewPublicBooking,
   getRamadanPeriod,
+  getBrandsAction,
+  setSelectedBrand,
 } from "../../redux/actions";
 import {
   getAvailableTechniciansByDate,
@@ -55,21 +57,19 @@ import {
 } from "@ant-design/icons";
 import types from "../../redux/types";
 import { rolesConstants } from "../../constants";
-import appConfig from "../../appConfig";
+
 import moment from "moment";
+import { useLocation } from "react-router-dom";
 
 var isBetween = require("dayjs/plugin/isBetween");
 dayjs.extend(isBetween);
-
-const appCode = process.env.REACT_APP_CODE;
-const { userBookingText, userBookingTC, userBookingNumber } =
-  appConfig[appCode] || {};
 
 const { useBreakpoint } = Grid;
 const { Content } = Layout;
 const { Title, Text } = Typography;
 
 const UserBooking = () => {
+  const location = useLocation();
   const screens = useBreakpoint();
   const {
     token: { colorPrimary, colorSuccess, colorError, colorInfo },
@@ -81,6 +81,12 @@ const UserBooking = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const dateFormat = "YYYY-MM-DD";
+  const queryParams = new URLSearchParams(location.search);
+  const brandCodeFromQuery = queryParams.get("brandCode");
+
+  const { loading: brandsLoading, list: brands } = useSelector(
+    (state) => state.brands
+  );
 
   const { loading: availableSlotsLoading, list: availableSlots } = useSelector(
     (state) => state.availableTimeSlots
@@ -138,6 +144,7 @@ const UserBooking = () => {
   } = useSelector((state) => state.vehicleOperationsByMillage);
 
   const [selectedDate, setSelectedDate] = useState(dayjs().format(dateFormat));
+  const [screenSelectedBrand, setScreenSelectedBrand] = React.useState(null);
   const [filteredServiceCenters, setFilteredServiceCenters] = React.useState(
     []
   );
@@ -162,14 +169,48 @@ const UserBooking = () => {
   const otpInputRef = useRef(null);
 
   React.useEffect(() => {
-    // dispatch(getSlotsFetch(navigate));
-    dispatch(getVehicleModelsFetch(navigate));
-    dispatch(getServiceCentersFetch(navigate));
-    dispatch(getVehicleOprationsAction(navigate));
-    dispatch(getVehicleOprationsByMillageAction(navigate));
-    const currentYear = dayjs().year();
-    dispatch(getRamadanPeriod(navigate, currentYear));
+    dispatch(getBrandsAction(navigate));
   }, [dispatch, navigate]);
+
+  React.useEffect(() => {
+    if (brands && brands.length) {
+      let brand;
+      if (brandCodeFromQuery) {
+        brand = brands.find(
+          (b) =>
+            b.brandCode?.toLowerCase() === brandCodeFromQuery.toLowerCase() ||
+            b.code?.toLowerCase() === brandCodeFromQuery.toLowerCase()
+        );
+      }
+      if (!brand) {
+        brand = brands[0];
+      }
+      dispatch(setSelectedBrand(brand));
+      setScreenSelectedBrand(brand);
+      // Sync the form field with the selected brand
+      mobileNumberForm.setFieldsValue({
+        brandCode: brand.brandCode,
+      });
+    }
+  }, [brands, brandCodeFromQuery, mobileNumberForm, dispatch]);
+
+  React.useEffect(() => {
+    if (screenSelectedBrand) {
+      dispatch(getVehicleModelsFetch(navigate, screenSelectedBrand.brandCode));
+      dispatch(getServiceCentersFetch(navigate, screenSelectedBrand.brandCode));
+      dispatch(
+        getVehicleOprationsAction(navigate, screenSelectedBrand.brandCode)
+      );
+      dispatch(
+        getVehicleOprationsByMillageAction(
+          navigate,
+          screenSelectedBrand.brandCode
+        )
+      );
+      const currentYear = dayjs().year();
+      dispatch(getRamadanPeriod(navigate, currentYear));
+    }
+  }, [dispatch, navigate, screenSelectedBrand]);
 
   useEffect(() => {
     if (timeLeft > 0) {
@@ -182,54 +223,102 @@ const UserBooking = () => {
 
   React.useEffect(() => {
     if (serviceCenters.length) {
-      const filteredCenters = serviceCenters.filter(
-        (item) => item.code !== "MG10"
-      );
-      if (filteredCenters.length) {
-        setSelectedServiceCenter(filteredCenters[0]);
-        userForm.setFieldsValue({
-          serviceCenterCode: filteredCenters[0].code,
-        });
-      }
-      setFilteredServiceCenters(filteredCenters);
+      setSelectedServiceCenter(serviceCenters[0]);
+      userForm.setFieldsValue({
+        serviceCenterCode: serviceCenters[0].code,
+      });
+      setFilteredServiceCenters(serviceCenters);
     }
   }, [userForm, serviceCenters]);
 
   React.useEffect(() => {
-    if (selectedServiceCenter) {
-      dispatch(getServiceStaff(navigate, selectedServiceCenter.code));
+    if (screenSelectedBrand && selectedServiceCenter) {
+      dispatch(
+        getServiceStaff(
+          navigate,
+          selectedServiceCenter.code,
+          screenSelectedBrand.brandCode
+        )
+      );
     }
-  }, [dispatch, navigate, selectedServiceCenter]);
+  }, [dispatch, navigate, selectedServiceCenter, screenSelectedBrand]);
 
   React.useEffect(() => {
-    if (selectedDate && selectedServiceCenter) {
+    if (screenSelectedBrand && selectedDate && selectedServiceCenter) {
       const code = selectedServiceCenter.code;
       const fdate = dayjs(selectedDate).format("MMM,DD YYYY");
-      const fdate2 = dayjs(selectedDate).format("DD-MM-YYYY");
+      const startDate = dayjs(selectedDate).format("YYYY-MM-DD");
+      const endDate = dayjs(selectedDate).format("YYYY-MM-DD");
       userForm.setFieldsValue({
         slotCode: null,
       });
       dispatch(
-        getBookingTransactionsByDateAndServiceCenter(navigate, fdate2, code)
+        getBookingTransactionsByDateAndServiceCenter(navigate, {
+          startDate,
+          endDate,
+          serviceCenterCode: code,
+          brandCode: screenSelectedBrand?.brandCode,
+        })
       );
-      dispatch(getAvailableSlotsFetch(navigate, fdate, code));
+      dispatch(
+        getAvailableSlotsFetch(
+          navigate,
+          fdate,
+          code,
+          screenSelectedBrand.brandCode
+        )
+      );
 
-      dispatch(getStaffHolidaysByServiceCenter(navigate, fdate2, code, "date"));
+      dispatch(
+        getStaffHolidaysByServiceCenter(
+          navigate,
+          startDate,
+          code,
+          screenSelectedBrand.brandCode,
+          "date"
+        )
+      );
 
-      dispatch(getMasterHolidaysByMonth(navigate, fdate2, "date"));
+      dispatch(
+        getMasterHolidaysByMonth(
+          navigate,
+          screenSelectedBrand.brandCode,
+          startDate,
+          "date"
+        )
+      );
     }
-  }, [dispatch, navigate, selectedDate, selectedServiceCenter, userForm]);
+  }, [
+    dispatch,
+    navigate,
+    screenSelectedBrand,
+    screenSelectedBrand?.brandCode,
+    selectedDate,
+    selectedServiceCenter,
+    userForm,
+  ]);
 
   React.useEffect(() => {
-    if (selectedDate && serviceCenterEmployeeIds.length) {
-      const date = dayjs(selectedDate).format("DD-MM-YYYY");
+    if (
+      selectedDate &&
+      serviceCenterEmployeeIds.length &&
+      screenSelectedBrand
+    ) {
+      const date = dayjs(selectedDate).format("YYYY-MM-DD");
       const obj = {
         date: date,
         employeeIds: serviceCenterEmployeeIds,
+        brandCode: screenSelectedBrand.brandCode,
       };
       dispatch(getServiceCenterEmployeeLeaves(navigate, obj, "date"));
     }
-  }, [dispatch, navigate, selectedDate, serviceCenterEmployeeIds]);
+  }, [
+    dispatch,
+    navigate,
+    selectedDate,
+    serviceCenterEmployeeIds,
+    screenSelectedBrand,
+  ]);
 
   React.useEffect(() => {
     const employeeIds = [];
@@ -321,7 +410,10 @@ const UserBooking = () => {
       }
       if (otpVerifySuccess) {
         dispatch(
-          searchCustomersByMobileRegOrVinNumber(navigate, userPhoneNumber)
+          searchCustomersByMobileRegOrVinNumber(navigate, {
+            mobileNumber: userPhoneNumber,
+            brandCode: screenSelectedBrand?.brandCode,
+          })
         );
         setStep(3);
       }
@@ -333,6 +425,7 @@ const UserBooking = () => {
     step,
     otpVerifySuccess,
     otpSentSuccess,
+    screenSelectedBrand,
   ]);
 
   React.useEffect(() => {
@@ -396,6 +489,7 @@ const UserBooking = () => {
       vehicleModelYear: values.vehicleModelYear.toString(),
       sendSmsToCustomer: true,
       isPublicUser: true,
+      brandCode: screenSelectedBrand.brandCode,
     };
 
     const searchedVehicleOperations = vehicleOperationsByMillage.filter(
@@ -463,22 +557,46 @@ const UserBooking = () => {
       return;
     }
     dispatch(createNewPublicBooking(navigate, requestData));
-    const fdate2 = dayjs(selectedDate).format("DD-MM-YYYY");
+    const startDate = dayjs(selectedDate).format("YYYY-MM-DD");
+    const endDate = dayjs(selectedDate).format("YYYY-MM-DD");
     dispatch(
-      getBookingTransactionsByDateAndServiceCenter(
-        navigate,
-        fdate2,
-        selectedServiceCenter.code
-      )
+      getBookingTransactionsByDateAndServiceCenter(navigate, {
+        startDate,
+        endDate,
+        serviceCenterCode: selectedServiceCenter.code,
+        brandCode: screenSelectedBrand?.brandCode,
+      })
     );
   };
 
   const handleResendOTP = () => {
     const payload = {
       mobileNumber: `971${userPhoneNumber}`,
+      brandCode: screenSelectedBrand?.brandCode,
     };
     dispatch(customerSendOTP(navigate, payload)); // Resend OTP action
   };
+
+  if (brandsLoading || !screenSelectedBrand) {
+    return (
+      <Layout>
+        <Content
+          style={{
+            height: "100vh",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            flexDirection: "column",
+            background: `url(${bgImage})`,
+            backgroundSize: "cover",
+          }}
+        >
+          <Spin size="large" style={{ marginBottom: "16px" }} />
+          <Typography.Text>Loading brands, please wait...</Typography.Text>
+        </Content>
+      </Layout>
+    );
+  }
 
   const renderStepOne = () => {
     return (
@@ -491,11 +609,47 @@ const UserBooking = () => {
         onFinish={(values) => {
           const payload = {
             mobileNumber: `971${values.verifyMobileNumber}`,
+            brandCode: screenSelectedBrand?.brandCode,
           };
           setUserPhoneNumber(values.verifyMobileNumber);
           dispatch(customerSendOTP(navigate, payload));
         }}
       >
+        <Row>
+          <Col span={24}>
+            <Form.Item
+              style={{ marginBottom: 4 }}
+              label="Vehicle Brand"
+              name="brandCode"
+              rules={[
+                {
+                  required: true,
+                  message: "Please select Vehicle Brand!",
+                },
+              ]}
+            >
+              <Select
+                size="large"
+                value={
+                  screenSelectedBrand
+                    ? screenSelectedBrand.brandCode
+                    : undefined
+                }
+                onChange={(value) => {
+                  const brand = brands.find((item) => item.brandCode === value);
+                  setScreenSelectedBrand(brand);
+                  dispatch(setSelectedBrand(brand));
+                }}
+              >
+                {brands.map((brand) => (
+                  <Select.Option key={brand.brandCode} value={brand.brandCode}>
+                    {brand.brandName}
+                  </Select.Option>
+                ))}
+              </Select>
+            </Form.Item>
+          </Col>
+        </Row>
         <Row>
           <Col span={24}>
             <Form.Item
@@ -1116,9 +1270,9 @@ const UserBooking = () => {
               <Text strong style={{ color: colorError, marginBottom: 8 }}>
                 {bookingErrorMessage}
               </Text>
-              {userBookingNumber && (
+              {screenSelectedBrand?.userBookingNumber && (
                 <Text strong style={{ color: colorInfo, marginBottom: 8 }}>
-                  {`For Further assistance please contact us on ${userBookingNumber}`}
+                  {`For Further assistance please contact us on ${screenSelectedBrand.userBookingNumber}`}
                 </Text>
               )}
             </Col>
@@ -1243,27 +1397,32 @@ const UserBooking = () => {
               paddingLeft: 16,
             }}
             onClick={() => {
-              mobileNumberForm.resetFields();
-              otpForm.resetFields();
-              userForm.resetFields();
-              setSelectedDate(dayjs().format(dateFormat));
-              userForm.setFieldValue("date", dayjs());
-              // setSelectedServiceCenter(null);
-              setSelectedVehicleModel(null);
-              setWhatsappChanged(false);
-              setStep(1);
-              dispatch({
-                type: types.CUSTOMER_SEND_OTP_RESET,
-              });
-              dispatch({
-                type: types.CUSTOMER_VERIFY_OTP_RESET,
-              });
-              dispatch({
-                type: types.AVAILABLE_SLOTS_RESET,
-              });
-              dispatch({
-                type: types.PUBLIC_BOOKING_CREATE_RESET,
-              });
+              // mobileNumberForm.resetFields();
+              // mobileNumberForm.setFieldsValue({
+              //   brandCode: selectedServiceCenter.brandCode,
+              // });
+              // otpForm.resetFields();
+              // userForm.resetFields();
+              // setSelectedDate(dayjs().format(dateFormat));
+              // userForm.setFieldValue("date", dayjs());
+              // // setSelectedServiceCenter(null);
+              // setSelectedVehicleModel(null);
+              // setWhatsappChanged(false);
+              // setStep(1);
+              // dispatch({
+              //   type: types.CUSTOMER_SEND_OTP_RESET,
+              // });
+              // dispatch({
+              //   type: types.CUSTOMER_VERIFY_OTP_RESET,
+              // });
+              // dispatch({
+              //   type: types.AVAILABLE_SLOTS_RESET,
+              // });
+              // dispatch({
+              //   type: types.PUBLIC_BOOKING_CREATE_RESET,
+              // });
+
+              window.location.reload();
             }}
           >
             Continue
@@ -1312,7 +1471,7 @@ const UserBooking = () => {
                   <Col span={24}>
                     <div className="page-desc">
                       <Text strong style={{ fontSize: "18px" }}>
-                        {userBookingText}
+                        {screenSelectedBrand?.userBookingText}
                       </Text>
                     </div>
                   </Col>
@@ -1323,13 +1482,13 @@ const UserBooking = () => {
                 </div>
                 <div className="page-desc-tc" style={{ margin: "10px 0px" }}>
                   <Text italic style={{ fontSize: "18px" }}>
-                    {userBookingTC}
+                    {screenSelectedBrand?.userBookingTC}
                   </Text>
                 </div>
-                {userBookingNumber && (
+                {screenSelectedBrand?.userBookingNumber && (
                   <div className="page-desc-tc" style={{ margin: "10px 0px" }}>
                     <Text italic style={{ fontSize: "18px" }}>
-                      {`For Further assistance please contact us on ${userBookingNumber}`}
+                      {`For Further assistance please contact us on ${screenSelectedBrand?.userBookingNumber}`}
                     </Text>
                   </div>
                 )}

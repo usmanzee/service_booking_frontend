@@ -1,7 +1,7 @@
 import * as React from "react";
-
 import dayjs from "dayjs";
 import {
+  Badge,
   Button,
   Card,
   Checkbox,
@@ -12,14 +12,14 @@ import {
   Input,
   InputNumber,
   List,
-  Modal,
   Result,
   Row,
   Select,
   Skeleton,
+  Space,
   Steps,
-  Table,
   Tag,
+  Tooltip,
   Typography,
   message,
   theme,
@@ -28,6 +28,7 @@ import moment from "moment/moment";
 import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
+  QuestionCircleOutlined,
   SaveOutlined,
 } from "@ant-design/icons";
 import {
@@ -36,11 +37,8 @@ import {
   getTechniciansTotalAvailableTime,
   getTransactionsBookedHoursByDate,
   twenty4HourTo12Hour,
+  getTransactionsByServiceAdvisor,
 } from "../../helpers/helping-functions";
-
-/**
- * STATIC DATA IMPORTS
- */
 import { useDispatch, useSelector } from "react-redux";
 import {
   getSlotsFetch,
@@ -66,9 +64,12 @@ import types from "../../redux/types";
 import ReactDatePicker, { CalendarContainer } from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import "../../assets/styles/datepicker.css";
-import { PageLoader } from "../../components";
+import {
+  PageLoader,
+  CustomersByRegNumberModal,
+  CustomerBookingHistory,
+} from "../../components";
 import { rolesConstants } from "../../constants";
-import appConfig from "../../appConfig";
 
 var isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
 var isSameOrAfter = require("dayjs/plugin/isSameOrAfter");
@@ -77,9 +78,6 @@ var isBetween = require("dayjs/plugin/isBetween");
 dayjs.extend(isSameOrBefore);
 dayjs.extend(isSameOrAfter);
 dayjs.extend(isBetween);
-
-const appCode = process.env.REACT_APP_CODE;
-const { showSendSMS } = appConfig[appCode] || {};
 
 const formInitialState = {
   customerName: "",
@@ -95,6 +93,8 @@ const formInitialState = {
   extraServiceHours: "",
   statusCode: "APPOINTMENT_BOOKED",
   remarks: "",
+  csrName: "",
+  csrMobile: "",
 };
 
 const steps = [
@@ -127,10 +127,8 @@ const { Title, Text } = Typography;
 const AddBooking = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-
   const { token } = theme.useToken();
   const [bookingForm] = Form.useForm();
-
   const location = useLocation();
   const search = location.search;
   const urlParams = new URLSearchParams(search);
@@ -138,74 +136,61 @@ const AddBooking = () => {
   const urlDate = urlParams.get("date");
   const urlSlotCode = urlParams.get("slotCode");
   const carryForwardId = urlParams.get("carryForward");
+  const excludeStatusCodes = "CANCELLED, NO_SHOW";
 
-  const { loading: profileLoading, data: profile } = useSelector(
-    (state) => state.profile
-  );
+  const {
+    loading: profileLoading,
+    data: profile,
+    selectedBrand,
+  } = useSelector((state) => state.profile);
   const { loading: timeSlotsLoading, list: timeSlots } = useSelector(
     (state) => state.timeSlots
   );
   const { loading: bookingStatusesLoading, list: bookingStatuses } =
     useSelector((state) => state.bookingStatuses);
-
   const { loading: ramadanPeriodLoading, data: ramadanPeriod } = useSelector(
     (state) => state.ramadanPeriod
   );
-
   const {
-    // loading: bookingTransactionsLoading,
-    // list: bookingTransactions,
     addLoading: createBookingLoading,
     addSuccess: createBookingSuccess,
     updateLoading: updateBookingLoading,
     detail: appointmentDetailObj,
     byDateAndServiceCenter: byDateAndServiceCenterBookings,
   } = useSelector((state) => state.bookingTransactions);
-
   const { loading: appointmentDetailLoading, data: appointmentDetail } =
     appointmentDetailObj;
-
   const { loading: bookingTransactionsLoading, list: bookingTransactions } =
     byDateAndServiceCenterBookings;
-
   const { loading: availableSlotsLoading, list: availableSlots } = useSelector(
     (state) => state.availableTimeSlots
   );
-
   const { loading: staffHolidaysLoading, list: staffHolidays } = useSelector(
     (state) => state.staffHolidays.byMonthAndServiceCenter
   );
-
   const {
     loading: serviceCenterEmployeesLeavesLoading,
     list: serviceCenterEmployeesLeaves,
   } = useSelector((state) => state.serviceCenterEmployeesLeaves);
-
   const { loading: vehicleModelsLoading, list: vehicleModels } = useSelector(
     (state) => state.vehicleModels
   );
-
   const { loading: masterHolidaysLoading, list: masterHolidays } = useSelector(
     (state) => state.masterHolidays
   );
-
   const { loading: serviceCenterStaffLoading, list: serviceCenterStaff } =
     useSelector((state) => state.serviceCenterStaff);
-
   const { loading: vehicleOperationsLoading, list: vehicleOperations } =
     useSelector((state) => state.vehicleOperations);
-
   const {
     loading: vehicleOperationsByMillageLoading,
     list: vehicleOperationsByMillage,
   } = useSelector((state) => state.vehicleOperationsByMillage);
-
   const { loading: customerLoading, data: customer } = useSelector(
     (state) => state.customerDetail
   );
   const { loading: customersByRegNumberLoading, list: customersByRegNumber } =
     useSelector((state) => state.customersByRegNumber);
-
   const { loading: customerHistoryLoading, list: customerHistory } =
     useSelector((state) => state.customerHistory);
 
@@ -214,28 +199,23 @@ const AddBooking = () => {
   const [selectedDate, setSelectedDate] = React.useState(
     urlDate ? urlDate : dayjs().format("YYYY-MM-DD")
   );
-  const [selectedTimeSlot, setSelectedTimeSlot] = React.useState(null);
 
+  const [selectedTimeSlot, setSelectedTimeSlot] = React.useState(null);
   const [serviceAdvisors, setServiceAdvisors] = React.useState([]);
   const [availableServiceAdvisors, setAvailableServiceAdvisors] =
     React.useState([]);
   const [serviceTechnicians, setServiceTechnicians] = React.useState([]);
-
   const [morningSlots, setMorningSlots] = React.useState([]);
   const [afternoonSlots, setAfternoonSlots] = React.useState([]);
-
   const [currentStep, setCurrentStep] = React.useState(0);
   const [bookingFormValues, setBookingFormValues] =
     React.useState(formInitialState);
-
-  //   const [isEditing, setisEditing] = React.useState(false);
   const [selectedVehicleModel, setSelectedVehicleModel] = React.useState(null);
   const [selectedVehicleOperations, setSelectedVehicleOperations] =
     React.useState([]);
   const [showExtraHoursField, setShowExtraHoursField] = React.useState(false);
   const [selectedBookingStatus, setSelectedBookingStatus] =
     React.useState(null);
-
   const [extraHoursInput, setExtraHoursInput] = React.useState(0);
   const [selectedHours, setSelectedHours] = React.useState(0);
   const [initialDateAvailableHours, setInitialDateAvailableHours] =
@@ -245,65 +225,144 @@ const AddBooking = () => {
   const [kmReading, setkmReading] = React.useState("");
   const [filteredCustomersByRegNumber, setFilteredCustomersByRegNumber] =
     React.useState([]);
-
   const [regNumberCustomersModalOpen, setRegNumberCustomersModalOpen] =
     React.useState(false);
   const [serviceCenterEmployeeIds, setServiceCenterEmployeeIds] =
     React.useState([]);
-  // const [isCarryForward, setIsCarryForward] = React.useState(false);
   const [selectedServiceAdvisor, setSelectedServiceAdvisor] =
     React.useState(null);
   const [sendSmsToCustomer, setSendSmsToCustomer] = React.useState(false);
 
-  React.useEffect(() => {
-    dispatch(getSlotsFetch(navigate));
-    dispatch(getBookingStatusesFetch(navigate));
-    dispatch(getVehicleModelsFetch(navigate));
-    dispatch(getVehicleOprationsAction(navigate));
-    dispatch(getVehicleOprationsByMillageAction(navigate));
+  const resetBookingModalAndForm = React.useCallback(() => {
+    setSelectedDate(dayjs().format("YYYY-MM-DD"));
+    setSelectedTimeSlot(null);
+    setSelectedVehicleModel(null);
+    setWhatsappChanged(false);
+    setFilteredCustomersByRegNumber([]);
+    setSelectedVehicleOperations([]);
+    setShowExtraHoursField(false);
+    setSelectedHours(false);
+    setSelectedServiceAdvisor(null);
+    dispatch({
+      type: types.CUSTOMER_HISTORY_RESET,
+    });
+    dispatch({
+      type: types.GET_CUSTOMER_RESET,
+    });
+    dispatch({
+      type: types.CUSTOMERS_BY_REG_NUMBER_RESET,
+    });
+    if (bookingStatuses.length) {
+      setSelectedBookingStatus(bookingStatuses[0]);
+    }
+    setCurrentStep(0);
+    setBookingFormValues(formInitialState);
+    bookingForm.resetFields();
+  }, [dispatch, bookingStatuses, bookingForm]);
 
-    const currentYear = dayjs().year();
-    dispatch(getRamadanPeriod(navigate, currentYear));
-  }, [dispatch, navigate]);
-
-  /**
-   * SELECT FIRST SERVICE CENTER FROM PROFILE
-   */
   React.useEffect(() => {
-    if (profile && profile.serviceCenters.length) {
+    if (selectedBrand) {
+      dispatch(getBookingStatusesFetch(navigate, selectedBrand?.brandCode));
+      dispatch(getVehicleModelsFetch(navigate, selectedBrand?.brandCode));
+      dispatch(getVehicleOprationsAction(navigate, selectedBrand?.brandCode));
+      dispatch(
+        getVehicleOprationsByMillageAction(navigate, selectedBrand?.brandCode)
+      );
+      const currentYear = dayjs().year();
+      dispatch(
+        getRamadanPeriod(navigate, currentYear, selectedBrand?.brandCode)
+      );
+    }
+  }, [dispatch, navigate, selectedBrand]);
+
+  React.useEffect(() => {
+    if (selectedBrand && selectedServiceCenter) {
+      dispatch(
+        getSlotsFetch(
+          navigate,
+          selectedBrand?.brandCode,
+          selectedServiceCenter.code
+        )
+      );
+    }
+  }, [dispatch, navigate, selectedBrand, selectedServiceCenter]);
+
+  const prevBrandCode = React.useRef(null);
+  React.useEffect(() => {
+    if (!selectedBrand) return;
+
+    if (prevBrandCode.current === null) {
+      prevBrandCode.current = selectedBrand.brandCode;
+      return;
+    }
+
+    if (prevBrandCode.current !== selectedBrand.brandCode) {
+      resetBookingModalAndForm();
+    }
+
+    prevBrandCode.current = selectedBrand.brandCode;
+  }, [resetBookingModalAndForm, selectedBrand]);
+
+  React.useEffect(() => {
+    if (selectedBrand && selectedBrand.serviceCenters.length) {
       let urlServiceCenter = null;
       if (urlServiceCenterCode) {
-        const profileServiceCenters = profile.serviceCenters;
-        urlServiceCenter = profileServiceCenters.find(
+        urlServiceCenter = selectedBrand.serviceCenters.find(
           (item) => item.code === urlServiceCenterCode
         );
       }
-      setSelectedServiceCenter(
-        urlServiceCenter ? urlServiceCenter : profile.serviceCenters[0]
+      const newServiceCenter =
+        urlServiceCenter || selectedBrand.serviceCenters[0];
+      setSelectedServiceCenter(newServiceCenter);
+      const searchParams = new URLSearchParams(location.search);
+      searchParams.set("serviceCenterCode", newServiceCenter.code);
+      navigate(`${location.pathname}?${searchParams.toString()}`, {
+        replace: true,
+      });
+    }
+  }, [selectedBrand, urlServiceCenterCode, navigate, location.pathname]);
+
+  React.useEffect(() => {
+    if (selectedServiceCenter && selectedBrand) {
+      dispatch(
+        getServiceStaff(
+          navigate,
+          selectedServiceCenter.code,
+          selectedBrand?.brandCode
+        )
       );
     }
-  }, [profile, urlServiceCenterCode]);
+  }, [dispatch, navigate, selectedServiceCenter, selectedBrand]);
 
-  /**
-   * GET SERVICE CENTER STAFF BY SERVICE CENTER
-   */
-  React.useEffect(() => {
-    if (selectedServiceCenter) {
-      dispatch(getServiceStaff(navigate, selectedServiceCenter.code));
-    }
-  }, [dispatch, navigate, selectedServiceCenter]);
-
-  /**
-   * SET SERVICE ADVISORS AND SERVICE TECHNICIANS
-   */
   React.useEffect(() => {
     const employeeIds = [];
-    const advisors = serviceCenterStaff.filter((item) => {
-      if (!employeeIds.includes(item.employeeId)) {
-        employeeIds.push(item.employeeId);
-      }
-      return item.roleCode === rolesConstants.SERVICE_ADVISOR;
-    });
+    // const advisors = serviceCenterStaff.filter((item) => {
+    //   if (!employeeIds.includes(item.employeeId)) {
+    //     employeeIds.push(item.employeeId);
+    //   }
+    //   return item.roleCode === rolesConstants.SERVICE_ADVISOR;
+    // });
+
+    const advisors = serviceCenterStaff
+      .filter((item) => {
+        if (!employeeIds.includes(item.employeeId)) {
+          employeeIds.push(item.employeeId);
+        }
+        return item.roleCode === rolesConstants.SERVICE_ADVISOR;
+      })
+      .map((advisor) => {
+        // compute advisor's transactions once
+        const advisorTransactions = getTransactionsByServiceAdvisor(
+          bookingTransactions,
+          advisor.userId
+        );
+
+        return {
+          ...advisor,
+          transactions: advisorTransactions,
+          transactionsCount: advisorTransactions.length,
+        };
+      });
     const technicians = serviceCenterStaff.filter((item) => {
       if (!employeeIds.includes(item.employeeId)) {
         employeeIds.push(item.employeeId);
@@ -313,57 +372,65 @@ const AddBooking = () => {
     setServiceAdvisors(advisors);
     setServiceTechnicians(technicians);
     setServiceCenterEmployeeIds(employeeIds);
-  }, [serviceCenterStaff]);
-
-  /**
-   * GET BOOKING TRANSACTIONS BY MONTH AND SERVICE CENTER
-   * GET STAFF HOLIDAYS BY MONTH AND SERVICE CENTER
-   * GET MASTER HOLIDAYS BY MONTH
-   */
+  }, [bookingTransactions, serviceCenterStaff]);
 
   React.useEffect(() => {
-    if (selectedDate && selectedServiceCenter) {
-      const formatedDate = dayjs(selectedDate).format("DD-MM-YYYY");
+    if (selectedDate && selectedServiceCenter && selectedBrand) {
+      const formatedDate = dayjs(selectedDate).format("YYYY-MM-DD");
+      const endDate = dayjs(selectedDate).format("YYYY-MM-DD");
       dispatch(
-        getBookingTransactionsByDateAndServiceCenter(
-          navigate,
-          formatedDate,
-          selectedServiceCenter.code
-        )
+        getBookingTransactionsByDateAndServiceCenter(navigate, {
+          startDate: formatedDate,
+          endDate,
+          serviceCenterCode: selectedServiceCenter.code,
+          isUpdate: false,
+          brandCode: selectedBrand?.brandCode,
+          excludeStatusCodes,
+        })
       );
-
       const code = selectedServiceCenter.code;
       const fdate = dayjs(selectedDate).format("MMM,DD YYYY");
-      dispatch(getAvailableSlotsFetch(navigate, fdate, code));
+      dispatch(
+        getAvailableSlotsFetch(navigate, fdate, code, selectedBrand?.brandCode)
+      );
       dispatch(
         getStaffHolidaysByServiceCenter(
           navigate,
           formatedDate,
           selectedServiceCenter.code,
+          selectedBrand?.brandCode,
           "date"
         )
       );
-      dispatch(getMasterHolidaysByMonth(navigate, formatedDate));
+      dispatch(
+        getMasterHolidaysByMonth(
+          navigate,
+          selectedBrand?.brandCode,
+          formatedDate,
+          "date"
+        )
+      );
     }
-  }, [dispatch, navigate, selectedDate, selectedServiceCenter]);
+  }, [dispatch, navigate, selectedDate, selectedServiceCenter, selectedBrand]);
 
-  /**
-   * GET EMPLOEE LEAVES BY MONTH AND SERVICE CENTER EMPLOYEES(IDs)
-   */
   React.useEffect(() => {
-    if (selectedDate && serviceCenterEmployeeIds.length) {
-      const formatedDate = dayjs(selectedDate).format("DD-MM-YYYY");
+    if (selectedDate && serviceCenterEmployeeIds.length && selectedBrand) {
+      const formatedDate = dayjs(selectedDate).format("YYYY-MM-DD");
       const obj = {
         date: formatedDate,
         employeeIds: serviceCenterEmployeeIds,
+        brandCode: selectedBrand?.brandCode,
       };
       dispatch(getServiceCenterEmployeeLeaves(navigate, obj, "date"));
     }
-  }, [dispatch, navigate, serviceCenterEmployeeIds, selectedDate]);
+  }, [
+    dispatch,
+    navigate,
+    serviceCenterEmployeeIds,
+    selectedDate,
+    selectedBrand,
+  ]);
 
-  /**
-   * SET MORNING AND AFTERNOON SLOTS
-   */
   React.useEffect(() => {
     if (timeSlots.length) {
       const morningS = [];
@@ -385,9 +452,6 @@ const AddBooking = () => {
     }
   }, [timeSlots]);
 
-  /**
-   * SET AVAILABLE ADVISORS
-   */
   React.useEffect(() => {
     if (
       selectedDate &&
@@ -395,9 +459,6 @@ const AddBooking = () => {
       selectedServiceCenter &&
       serviceAdvisors.length
     ) {
-      /**
-       * SET AVAILABLE SERVICE ADVISIORS ON DATE AND TIME SLOT
-       */
       const formattedDateKey = dayjs(selectedDate);
       let availableAdvisors = serviceAdvisors.filter((advisor) => {
         return (
@@ -445,9 +506,6 @@ const AddBooking = () => {
     serviceCenterEmployeesLeaves,
   ]);
 
-  /**
-   * SHOW EXTRA HOURS FIELD
-   */
   React.useEffect(() => {
     const extraOperation = selectedVehicleOperations.find(
       (item) => item.timeHours === 0
@@ -462,9 +520,6 @@ const AddBooking = () => {
     }
   }, [bookingForm, selectedVehicleOperations]);
 
-  /**
-   * SET FIRST BOOKING STATUS
-   */
   React.useEffect(() => {
     if (bookingStatuses.length) {
       setSelectedBookingStatus(bookingStatuses[0]);
@@ -477,9 +532,6 @@ const AddBooking = () => {
     }
   }, [createBookingSuccess]);
 
-  /**
-   * SET DATA AFTER SEARCH
-   */
   React.useEffect(() => {
     if (bookingForm && customer && vehicleModels.length && searchBy) {
       const vehicleModelCode = customer.vehicleModelCode
@@ -513,14 +565,10 @@ const AddBooking = () => {
         vehicleModel: vehicleModelCode,
         vehicleModelYear: customer.vehicleModelYear,
         KmReading: customer.kmReading,
-        // vinNumber: customer.vinNumber,
       });
     }
   }, [bookingForm, searchBy, customer, vehicleModels]);
 
-  /**
-   * SET DAY REMAINING HOURS
-   */
   React.useEffect(() => {
     if (selectedDate) {
       if (serviceTechnicians.length) {
@@ -546,9 +594,6 @@ const AddBooking = () => {
           100,
           isRamadanPeriod
         );
-        // const simpleBookingTransaction = bookingTransactions.filter(
-        //   (item) => !item.carryForwardBookingId
-        // );
         const dateBookedHours =
           getTransactionsBookedHoursByDate(bookingTransactions);
         const rHours = techniciansAvailableTime - dateBookedHours;
@@ -587,18 +632,10 @@ const AddBooking = () => {
             return item1.operationId;
           }
         );
-        // const searchedHours = searchedVehicleOperations.reduce(
-        //   (accumulator, operation) => {
-        //     return accumulator + Number(operation.operationHours);
-        //   },
-        //   0
-        // );
-        // setRemainingHours((prev) => prev - searchedHours);
         bookingForm.setFieldsValue({
           vehicleOperationIds: searchedVehicleOperationIds,
           extraServiceHours: "",
         });
-        // RESET PREVIOUS EXTRA HOURS AND SELETED OPERATIONS
         setExtraHoursInput(0);
         setShowExtraHoursField(false);
         bookingForm.setFieldsValue({
@@ -622,7 +659,6 @@ const AddBooking = () => {
           vehicleOperationIds: [],
           extraServiceHours: "",
         });
-        // RESET PREVIOUS EXTRA HOURS AND SELETED OPERATIONS
         setShowExtraHoursField(false);
         setSelectedVehicleOperations([]);
       }
@@ -668,7 +704,7 @@ const AddBooking = () => {
           {}
         )
       );
-      setFilteredCustomersByRegNumber(result);
+      setFilteredCustomersByRegNumber([...result]);
     } else {
       setFilteredCustomersByRegNumber([]);
     }
@@ -680,9 +716,6 @@ const AddBooking = () => {
     }
   }, [filteredCustomersByRegNumber]);
 
-  /**
-   * SET SLOT FROM URL PRAMS
-   */
   React.useEffect(() => {
     if (urlSlotCode && availableSlots.length) {
       const urlSlot = availableSlots.find((item) => item.code === urlSlotCode);
@@ -690,22 +723,22 @@ const AddBooking = () => {
     }
   }, [urlSlotCode, availableSlots]);
 
-  /**
-   * INCASE OF CARRY FORWARD/SELECT
-   * FIRST AVAILABLE SLOT AND MOVE TO NEXT STEP
-   */
-
   React.useEffect(() => {
-    if (carryForwardId) {
-      dispatch(getBookingTransactionsDetails(navigate, carryForwardId));
+    if (carryForwardId && selectedBrand) {
+      dispatch(
+        getBookingTransactionsDetails(
+          navigate,
+          carryForwardId,
+          selectedBrand?.brandCode
+        )
+      );
     }
-  }, [carryForwardId, dispatch, navigate]);
+  }, [carryForwardId, dispatch, navigate, selectedBrand]);
 
   React.useEffect(() => {
     if (carryForwardId && appointmentDetail) {
       searchByMobileNumber(appointmentDetail.customerMobile);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carryForwardId, appointmentDetail]);
 
   React.useEffect(() => {
@@ -771,8 +804,18 @@ const AddBooking = () => {
       bookingForm.getFieldError("customerMobile")?.length === 0 &&
       value !== ""
     ) {
-      dispatch(searchCustomersByMobileRegOrVinNumber(navigate, value));
-      dispatch(getCustomerHistory(navigate, value));
+      dispatch(
+        searchCustomersByMobileRegOrVinNumber(navigate, {
+          mobileNumber: value,
+          brandCode: selectedBrand?.brandCode,
+        })
+      );
+      dispatch(
+        getCustomerHistory(navigate, {
+          mobileNumber: value,
+          brandCode: selectedBrand?.brandCode,
+        })
+      );
     }
   };
 
@@ -780,31 +823,38 @@ const AddBooking = () => {
     setSearchBy("VIN_NUMBER");
     if (bookingForm.getFieldError("vinNumber")?.length === 0 && value !== "") {
       dispatch(
-        searchCustomersByMobileRegOrVinNumber(navigate, null, null, value)
+        searchCustomersByMobileRegOrVinNumber(navigate, {
+          vinNumber: value,
+          brandCode: selectedBrand?.brandCode,
+        })
       );
-      dispatch(getCustomerHistory(navigate, null, null, value));
+      dispatch(
+        getCustomerHistory(navigate, {
+          vinNumber: value,
+          brandCode: selectedBrand?.brandCode,
+        })
+      );
     }
   };
 
-  //   const searchByRegisterationNumber = (value) => {
-  //     setSearchBy("REG_NUMBER");
-  //     if (
-  //       bookingForm.getFieldError("vehicleRegNo")?.length === 0 &&
-  //       value !== ""
-  //     ) {
-  //       dispatch(searchCustomersByMobileRegOrVinNumber(navigate, null, value));
-  //       dispatch(getCustomerHistory(navigate, null, value));
-  //     }
-  //   };
-
   const searchCustomersByRegNumber = (value) => {
+    dispatch({
+      type: types.CUSTOMERS_BY_REG_NUMBER_RESET,
+    });
+    setFilteredCustomersByRegNumber([]);
+    setRegNumberCustomersModalOpen(false);
+
     setSearchBy("REG_NUMBER");
     if (
       bookingForm.getFieldError("vehicleRegNo")?.length === 0 &&
       value !== ""
     ) {
-      dispatch(getCustomersByRegNumber(navigate, value));
-      // dispatch(getCustomerHistory(navigate, null, value));
+      dispatch(
+        getCustomersByRegNumber(navigate, {
+          regNumber: value,
+          brandCode: selectedBrand?.brandCode,
+        })
+      );
     }
   };
 
@@ -817,7 +867,12 @@ const AddBooking = () => {
       type: types.GET_CUSTOMER_DATA,
       payload: customerDetails,
     });
-    dispatch(getCustomerHistory(navigate, null, customerDetails.vehicleRegNo));
+    dispatch(
+      getCustomerHistory(navigate, {
+        regNumber: customerDetails.vehicleRegNo,
+        brandCode: selectedBrand?.brandCode,
+      })
+    );
     setRegNumberCustomersModalOpen(false);
   };
 
@@ -834,13 +889,11 @@ const AddBooking = () => {
         : "",
       extraServiceHours: bookingFormValues.extraServiceHours
         ? bookingFormValues.extraServiceHours.toString()
-        : ""
-        ? bookingFormValues.serviceAdvisor.toString()
-        : null,
+        : "",
       ...(carryForwardId && { carryForwardBookingId: carryForwardId }),
       sendSmsToCustomer,
+      brandCode: selectedBrand?.brandCode,
     };
-    // console.log("requestData: ", requestData);
     await dispatch(createNewBooking(navigate, requestData));
   };
 
@@ -863,7 +916,6 @@ const AddBooking = () => {
       const validated = await isCustomFormValidated();
       if (validated) {
         const values = bookingForm.getFieldsValue();
-
         setBookingFormValues((prevState) => ({
           ...prevState,
           ...values,
@@ -872,6 +924,7 @@ const AddBooking = () => {
       }
     }
   };
+
   const handleStepPrev = () => {
     setCurrentStep(currentStep - 1);
   };
@@ -879,56 +932,11 @@ const AddBooking = () => {
   const isCustomFormValidated = React.useCallback(async () => {
     try {
       await bookingForm.validateFields();
-      console.log("validated");
       return true;
     } catch (errors) {
-      console.log("Not validated: ", errors);
       return false;
     }
   }, [bookingForm]);
-
-  const columns = [
-    {
-      title: "Visit Date",
-      dataIndex: "visitDate",
-      key: "visitDate",
-      render: (value) => {
-        return value;
-        // return moment(value, "DD/MM/YYYY").format("DD MMM, YYYY");
-        // return moment(value, "YYYY-MM-DD").format("DD MMM, YYYY");
-      },
-    },
-    {
-      title: "Millage(KM)",
-      dataIndex: "kmReading",
-      key: "kmReading",
-    },
-  ];
-
-  const nestedColumns = [
-    {
-      title: "taskNumber",
-      dataIndex: "taskNumber",
-      key: "taskNumber",
-    },
-    {
-      title: "description",
-      dataIndex: "description",
-      key: "description",
-    },
-  ];
-
-  const firstExpandedRow = (record, index, indent, expanded) => {
-    return (
-      <Table
-        size="small"
-        rowKey={record.taskNumber}
-        columns={nestedColumns}
-        dataSource={record.tasks}
-        pagination={false}
-      />
-    );
-  };
 
   const renderSlotsLoading = () => {
     return (
@@ -1013,7 +1021,6 @@ const AddBooking = () => {
                   style={{
                     display: "flex",
                     flexDirection: "row",
-                    // justifyContent: "center",
                     alignItems: "center",
                   }}
                 >
@@ -1034,7 +1041,6 @@ const AddBooking = () => {
                       }}
                     ></div>
                   )}
-
                   {twenty4HourTo12Hour(item.startTime)}
                 </div>
               </Card>
@@ -1053,27 +1059,38 @@ const AddBooking = () => {
             <Card>
               <Text strong>Service Center:</Text>
               <div style={{ marginBottom: "16px" }}>
-                {selectedServiceCenter && (
+                {selectedBrand && selectedServiceCenter && (
                   <>
                     <Select
                       disabled={carryForwardId}
                       style={{ width: "100%" }}
-                      defaultValue={selectedServiceCenter.code}
+                      value={
+                        selectedServiceCenter
+                          ? selectedServiceCenter.code
+                          : undefined
+                      }
                       onChange={(value) => {
-                        const selected = profile.serviceCenters.find(
+                        const selected = selectedBrand.serviceCenters.find(
                           (item) => item.code === value
                         );
                         setSelectedServiceCenter(selected);
+                        const newSearchParams = new URLSearchParams(
+                          location.search
+                        );
+                        setSelectedTimeSlot(null);
+                        newSearchParams.set("serviceCenterCode", selected.code);
+                        navigate(
+                          `${location.pathname}?${newSearchParams.toString()}`,
+                          { replace: true }
+                        );
                       }}
-                      options={
-                        profile &&
-                        profile.serviceCenters.map((serviceCenter) => {
-                          return {
-                            value: serviceCenter.code,
-                            label: serviceCenter.name,
-                          };
+                      options={selectedBrand.serviceCenters.map(
+                        (serviceCenter) => ({
+                          value: serviceCenter.code,
+                          label: serviceCenter.name,
                         })
-                      }
+                      )}
+                      placeholder="Select Service Center"
                     />
                     {carryForwardId && (
                       <>
@@ -1106,8 +1123,7 @@ const AddBooking = () => {
                 selected={selectedDate ? new Date(selectedDate) : new Date()}
                 inline
                 minDate={moment().toDate()}
-                // disabled={true}
-                filterDate={() => !(timeSlotsLoading || availableSlotsLoading)} // to disable the date when loading slots
+                filterDate={() => !(timeSlotsLoading || availableSlotsLoading)}
                 calendarContainer={DatePickerContainer}
                 dateFormat="YYYY-MM-DD"
                 onChange={(date) => {
@@ -1116,7 +1132,6 @@ const AddBooking = () => {
                   const searchParams = new URLSearchParams(location.search);
                   searchParams.delete("slotCode");
                   searchParams.delete("date");
-                  // searchParams.delete("carryForward");
                   const newUrl = `${
                     location.pathname
                   }?${searchParams.toString()}`;
@@ -1205,31 +1220,11 @@ const AddBooking = () => {
             </Descriptions>
           </Col>
         </Row>
-        {customerHistoryLoading ? (
-          <Skeleton />
-        ) : customerHistory.length ? (
-          <Row style={{ marginTop: "16px" }} justify="center">
-            <Col span={24}>
-              <Divider>Customer Booking History</Divider>
-              <Table
-                bordered
-                rowKey="visitDate"
-                size="small"
-                scroll={{ x: "fit-content" }}
-                columns={columns}
-                dataSource={customerHistory}
-                pagination={false}
-                loading={customerHistoryLoading}
-                expandable={{
-                  expandedRowRender: firstExpandedRow,
-                  defaultExpandAllRows: false,
-                }}
-              />
-            </Col>
-          </Row>
-        ) : (
-          ""
-        )}
+
+        <CustomerBookingHistory
+          loading={customerHistoryLoading}
+          data={customerHistory}
+        />
         <Form
           form={bookingForm}
           layout="vertical"
@@ -1257,12 +1252,14 @@ const AddBooking = () => {
                       },
                     ]}
                     extra={
-                      carryForwardId && (
-                        <Text type="warning">
-                          You can not select advisor when adding carry forward
-                          appointment
-                        </Text>
-                      )
+                      <>
+                        {carryForwardId && (
+                          <Text type="warning" style={{ display: "block" }}>
+                            You can not select advisor when adding carry forward
+                            appointment
+                          </Text>
+                        )}
+                      </>
                     }
                   >
                     <Select
@@ -1270,31 +1267,52 @@ const AddBooking = () => {
                       placeholder="Service Advisor"
                       showSearch
                       optionFilterProp="children"
-                      filterOption={(input, option) => {
-                        return (
-                          option.children
-                            .toLowerCase()
-                            .indexOf(input.toLowerCase()) >= 0
-                        );
-                      }}
+                      optionLabelProp="label"
+                      dropdownRender={(menu) => (
+                        <>
+                          <div
+                            style={{
+                              padding: "4px 12px",
+                              fontSize: 12,
+                              color: "#888",
+                            }}
+                          >
+                            Advisors (with selected date booking counts)
+                          </div>
+                          {menu}
+                        </>
+                      )}
                       onChange={(value) => {
                         const advisor = serviceAdvisors.find(
                           (item) => item.userId === value
                         );
                         setSelectedServiceAdvisor(advisor);
-                        //  onFilterChange('company_id', e);
                       }}
                     >
                       {serviceAdvisors.map((serviceAdvisor) => {
                         const isAvailable = availableServiceAdvisors.find(
                           (advisor) => advisor.userId === serviceAdvisor.userId
                         );
+
                         return (
                           <Select.Option
-                            disabled={!isAvailable}
+                            key={serviceAdvisor.userId}
                             value={serviceAdvisor.userId}
+                            label={serviceAdvisor.userName}
+                            disabled={!isAvailable}
                           >
-                            {serviceAdvisor.userName}
+                            <span
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                              }}
+                            >
+                              <span>{serviceAdvisor.userName}</span>
+                              <Badge
+                                showZero
+                                count={serviceAdvisor.transactionsCount}
+                              />
+                            </span>
                           </Select.Option>
                         );
                       })}
@@ -1312,11 +1330,6 @@ const AddBooking = () => {
                         required: true,
                         message: "Please input Customer Mobile!",
                       },
-                      // {
-                      //   pattern:
-                      //     /^(?:2|3|4|6|7|9|50|51|52|55|56|57|58|59)[0-9]{7}$/,
-                      //   message: "Please enter a valid Mobile number",
-                      // },
                     ]}
                     extra="Enter mobile number and press enter KEY to auto-fill the details"
                   >
@@ -1330,7 +1343,6 @@ const AddBooking = () => {
                       }}
                       disabled={customerLoading}
                       onChange={(e) => {
-                        // setCustomerFilledMobile(e.target.value);
                         if (!whatsappChanged) {
                           bookingForm.setFieldsValue({
                             customerWhatsappNumber: e.target.value,
@@ -1357,11 +1369,6 @@ const AddBooking = () => {
                         required: true,
                         message: "Please input Whatsapp number!",
                       },
-                      // {
-                      //   pattern:
-                      //     /^(?:2|3|4|6|7|9|50|51|52|55|56|57|58|59)[0-9]{7}$/,
-                      //   message: "Please enter a valid Whatsapp number",
-                      // },
                     ]}
                   >
                     <Input
@@ -1414,6 +1421,65 @@ const AddBooking = () => {
                   </Form.Item>
                 </Col>
               </Row>
+              <Row gutter={16}>
+                <Col span={12}>
+                  <Form.Item
+                    label={
+                      <div style={{ display: "flex", alignItems: "center" }}>
+                        <span>Customer Service Representative Name</span>
+                        <Tooltip title="Alternative contact person when the main customer is not available for vehicle pickup or communication">
+                          <Button
+                            type="text"
+                            size="small"
+                            style={{
+                              padding: 0,
+                              minWidth: "auto",
+                              height: "auto",
+                            }}
+                            icon={<QuestionCircleOutlined />}
+                          />
+                        </Tooltip>
+                      </div>
+                    }
+                    name="csrName"
+                    type="text"
+                    rules={[
+                      {
+                        required: false,
+                        message:
+                          "Please input Customer Service Representative Name",
+                      },
+                    ]}
+                  >
+                    <Input placeholder="CSR Name" />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item
+                    label="CSR Mobile Number"
+                    name="csrMobile"
+                    type="text"
+                    rules={[
+                      {
+                        required: false,
+                        message:
+                          "Please input Customer Service Representative Mobile Number",
+                      },
+                    ]}
+                  >
+                    <Input
+                      addonBefore="+971"
+                      type="number"
+                      count={{
+                        show: true,
+                        len: 9,
+                      }}
+                      disabled={customerLoading}
+                      placeholder="CSR Mobile (9 Digits) e.g; 503817063"
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
             </Col>
             <Col span={12}>
               <Divider>Vehicle Details</Divider>
@@ -1447,7 +1513,6 @@ const AddBooking = () => {
               <Row>
                 <Col span={24}>
                   <Form.Item
-                    // label="Vehicle Registeration Number"
                     label={
                       <div
                         style={{
@@ -1466,22 +1531,7 @@ const AddBooking = () => {
                                 style={{ marginLeft: "4px" }}
                               />
                             ))
-                          ) : // filteredCustomersByRegNumber.map((item) => {
-                          //     return (
-                          //       item.vehicleRegNo && (
-                          //         <Tag
-                          //           style={{ cursor: "pointer" }}
-                          //           onClick={() =>
-                          //             // onVehicleRegNumberTagClick(item)
-                          //             setRegNumberCustomersModalOpen(true)
-                          //           }
-                          //         >
-                          //           {item.vehicleRegNo}
-                          //         </Tag>
-                          //       )
-                          //     );
-                          //   })
-                          filteredCustomersByRegNumber.length ? (
+                          ) : filteredCustomersByRegNumber.length ? (
                             <Button
                               style={{ padding: "0px" }}
                               type="link"
@@ -1505,8 +1555,7 @@ const AddBooking = () => {
                         message: "Please input Vehicle Registeration Number!",
                       },
                     ]}
-                    extra="Enter registeration number and press enter KEY to
-                    auto-fill the details"
+                    extra="Enter registeration number and press enter KEY to auto-fill the details"
                   >
                     <Input.Search
                       placeholder="Vehicle Registeration Number"
@@ -1676,13 +1725,11 @@ const AddBooking = () => {
                               }}
                             >
                               <Text>{operation.name}</Text>
-                              {/** CHECK FOR EXTRA SERVICE */}
                               {operation.timeHours !== 0 ? (
                                 <Text type="secondary" italic>
                                   {` ${convertFloatToHoursMinutes(
                                     operation.timeHours
-                                  )} 
-                                `}
+                                  )} `}
                                 </Text>
                               ) : (
                                 <Text type="secondary" italic>
@@ -1697,7 +1744,6 @@ const AddBooking = () => {
                   </Form.Item>
                 </Col>
               </Row>
-
               {showExtraHoursField && (
                 <Row>
                   <Col span={24}>
@@ -1740,16 +1786,14 @@ const AddBooking = () => {
                               }
                               return Promise.resolve();
                             }
-
                             return Promise.reject();
                           },
                         },
                       ]}
-                      extra="Extra service hours must be a positive number, nagavite or invalid number will not be accepted"
+                      extra="Extra service hours must be a positive number, negative or invalid number will not be accepted"
                     >
                       <InputNumber
                         style={{ width: "100%" }}
-                        // min={0.1}
                         value={extraHoursInput}
                         placeholder="Extra Service Time"
                         onChange={(value) => {
@@ -1760,7 +1804,6 @@ const AddBooking = () => {
                   </Col>
                 </Row>
               )}
-
               <Row>
                 <Col span={24}>
                   <Form.Item
@@ -1816,14 +1859,26 @@ const AddBooking = () => {
               </Form.Item>
             </Col>
           </Row>
-          {showSendSMS && (
+          <Row>
+            <Col span={24}>
+              <Form.Item
+                label={null}
+                name="isWalkin"
+                valuePropName="checked"
+                style={{ marginBottom: "10px" }}
+              >
+                <Checkbox>Walk-In</Checkbox>
+              </Form.Item>
+            </Col>
+          </Row>
+          {selectedBrand?.sendSMS && (
             <Row>
               <Col span={24}>
                 <Checkbox
                   checked={sendSmsToCustomer}
                   onChange={(e) => setSendSmsToCustomer(e.target.checked)}
                 >
-                  Send SMS To Customer
+                  Send Booking Confirm SMS To Customer
                 </Checkbox>
               </Col>
             </Row>
@@ -1840,7 +1895,7 @@ const AddBooking = () => {
         <Row justify="center">
           <Col span={24}>
             <Card style={{ marginTop: "20px" }}>
-              {showSendSMS && (
+              {selectedBrand?.sendSMS && (
                 <>
                   <Divider style={{ margin: "10px 0px" }} orientation="left">
                     Notifications
@@ -1874,7 +1929,7 @@ const AddBooking = () => {
                 Advisor / Customer Details
               </Divider>
               <div style={divContainer}>
-                <Text type="secondary">Serivce Advisor Name:</Text>
+                <Text type="secondary">Service Advisor Name:</Text>
                 <Text strong>
                   {selectedServiceAdvisor
                     ? selectedServiceAdvisor.userName
@@ -1897,7 +1952,7 @@ const AddBooking = () => {
                 Vehicle Details
               </Divider>
               <div style={{ ...divContainer, marginTop: "10px" }}>
-                <Text type="secondary">Vehicle Registeration No.:</Text>
+                <Text type="secondary">Vehicle Registration No.:</Text>
                 <Text strong>{bookingFormValues.vehicleRegNo}</Text>
               </div>
               <div style={{ ...divContainer, marginTop: "10px" }}>
@@ -1911,7 +1966,7 @@ const AddBooking = () => {
                 <Text strong>{bookingFormValues.vehicleModelYear}</Text>
               </div>
               <div style={{ ...divContainer, marginTop: "10px" }}>
-                <Text type="secondary">Milage(KM):</Text>
+                <Text type="secondary">Mileage(KM):</Text>
                 <Text strong>{bookingFormValues.KmReading} KM</Text>
               </div>
               <Divider style={{ margin: "10px 0px" }} orientation="left">
@@ -1948,7 +2003,15 @@ const AddBooking = () => {
               </div>
               <div style={{ ...divContainer, marginTop: "10px" }}>
                 <Text type="secondary">Remarks:</Text>
-                <Text strong>{bookingForm.getFieldValue("remarks")}</Text>
+                <Text strong>
+                  {bookingForm.getFieldValue("remarks")
+                    ? bookingForm.getFieldValue("remarks")
+                    : "---"}
+                </Text>
+              </div>
+              <div style={{ ...divContainer, marginTop: "10px" }}>
+                <Text type="secondary">Walk-In:</Text>
+                <Text strong>{bookingFormValues.isWalkin ? "Yes" : "No"}</Text>
               </div>
             </Card>
           </Col>
@@ -1963,7 +2026,6 @@ const AddBooking = () => {
         <Result
           status="success"
           title="Appointment Booked Successfully!"
-          // subTitle="Order number: 2017182818828182881 Cloud server configuration takes 1-5 minutes, please wait."
           extra={[
             <Button
               type="primary"
@@ -1973,10 +2035,9 @@ const AddBooking = () => {
                 searchParams.delete("slotCode");
                 searchParams.delete("date");
                 searchParams.delete("carryForward");
-                const newUrl = `${
-                  location.pathname
-                }?${searchParams.toString()}`;
-                navigate(newUrl, { replace: true });
+                navigate(`${location.pathname}?${searchParams.toString()}`, {
+                  replace: true,
+                });
                 window.location.reload();
               }}
             >
@@ -2000,34 +2061,6 @@ const AddBooking = () => {
         return renderStepFourContent();
     }
   };
-
-  const regNumberCustomersModalTableColumns = [
-    {
-      title: "Plate",
-      dataIndex: "vehicleRegNo",
-      key: "vehicleRegNo",
-    },
-    {
-      title: "Customer Name",
-      dataIndex: "customerName",
-      key: "customerName",
-    },
-    {
-      title: "VIN Number",
-      dataIndex: "vinNumber",
-      key: "vinNumber",
-    },
-    {
-      title: "Action",
-      dataIndex: "vinNumber",
-      key: "vinNumber",
-      render: (_, record) => (
-        <Button type="link" onClick={() => onVehicleRegNumberTagClick(record)}>
-          Select
-        </Button>
-      ),
-    },
-  ];
 
   const stepsItems = steps.map((item) => ({
     key: item.title,
@@ -2124,22 +2157,12 @@ const AddBooking = () => {
           </div>
         )}
       </Card>
-
-      <Modal
-        title="Customers By Registeration Number"
+      <CustomersByRegNumberModal
         open={regNumberCustomersModalOpen}
-        onOk={() => setRegNumberCustomersModalOpen(false)}
-        onCancel={() => setRegNumberCustomersModalOpen(false)}
-        footer={null}
-        width={600}
-      >
-        <Table
-          size="small"
-          dataSource={filteredCustomersByRegNumber}
-          columns={regNumberCustomersModalTableColumns}
-          pagination={false}
-        />
-      </Modal>
+        onClose={() => setRegNumberCustomersModalOpen(false)}
+        data={filteredCustomersByRegNumber}
+        onSelectCustomer={onVehicleRegNumberTagClick}
+      />
     </>
   );
 };

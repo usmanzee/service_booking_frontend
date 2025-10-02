@@ -45,14 +45,28 @@ export const setScreenLoader = (status) => async (dispatch) => {
   }
 };
 
-export const getRolesAction = (navigate) => async (dispatch) => {
+export const setSelectedBrand = (brand) => async (dispatch) => {
+  try {
+    dispatch({
+      type: types.SET_SELECTED_BRAND,
+      payload: brand,
+    });
+  } catch (error) {
+    dispatch({
+      type: types.SET_SELECTED_BRAND,
+      payload: null,
+    });
+  }
+};
+
+export const getRolesAction = (navigate, brandCode) => async (dispatch) => {
   try {
     dispatch({
       type: types.ROLES_FETCH,
     });
     const config = {
       apiVersion: "baseUrl",
-      headers: { Authorization: "Bearer " + getToken() },
+      headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
     };
     const response = await API.get(config)("/api/role/all");
     const data = response.data;
@@ -114,28 +128,54 @@ export const getEmployeesAction = (navigate) => async (dispatch) => {
   }
 };
 
-export const getServiceCentersFetch = (navigate) => async (dispatch) => {
+export const getBookingSourceAction = (navigate) => async (dispatch) => {
   try {
     dispatch({
-      type: types.SERVICE_CENTERS_FETCH,
+      type: types.BOOKING_SOURCES_FETCH,
     });
     const config = {
       apiVersion: "baseUrl",
       headers: { Authorization: "Bearer " + getToken() },
     };
-    const response = await API.get(config)("/api/servicecenter/all");
+    const response = await API.get(config)(
+      "/api/bookingtransaction/booking-sources"
+    );
     const data = response.data;
     dispatch({
-      type: types.SERVICE_CENTERS_DATA,
+      type: types.BOOKING_SOURCES_DATA,
       payload: data,
     });
   } catch (error) {
     handleError(error, navigate, dispatch);
     dispatch({
-      type: types.SERVICE_CENTERS_ERROR,
+      type: types.BOOKING_SOURCES_ERROR,
     });
   }
 };
+
+export const getServiceCentersFetch =
+  (navigate, brandCode) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.SERVICE_CENTERS_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
+      };
+      const response = await API.get(config)("/api/servicecenter/all");
+      const data = response.data;
+      dispatch({
+        type: types.SERVICE_CENTERS_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.SERVICE_CENTERS_ERROR,
+      });
+    }
+  };
 export const getServiceCenterDetailFetch =
   (navigate, code) => async (dispatch) => {
     try {
@@ -196,20 +236,27 @@ export const addDeleteServiceCenterHoliday =
       dispatch({
         type: types.ADD_DELETE_SERVICE_CENTER_HOLIDAY_FETCH,
       });
+      const { brandCode } = requestData;
       const config = {
         apiVersion: "baseUrl",
         headers: {
           Authorization: "Bearer " + getToken(),
-          "Content-Type": "multipart/form-data",
+          // "Content-Type": "multipart/form-data",
+          app_code: brandCode,
         },
       };
       const response = await API.post(config)(
         "/api/servicecenter/add-delete-holiday",
         requestData
       );
+      const payload = {
+        brandCode,
+        ...response.data,
+      };
+      console.log("payload: ", payload);
       dispatch({
         type: types.ADD_DELETE_SERVICE_CENTER_HOLIDAY_SUCCESS,
-        payload: response.data,
+        payload,
       });
       message.success("Service Center Holiday updated successfully!");
     } catch (error) {
@@ -245,28 +292,29 @@ export const getUserServiceCentersAction = (navigate) => async (dispatch) => {
   }
 };
 
-export const getVehicleModelsFetch = (navigate) => async (dispatch) => {
-  try {
-    dispatch({
-      type: types.VEHICLE_MODELS_FETCH,
-    });
-    const config = {
-      apiVersion: "baseUrl",
-      headers: { Authorization: "Bearer " + getToken() },
-    };
-    const response = await API.get(config)("/api/vehiclemodel/all");
-    const data = response.data;
-    dispatch({
-      type: types.VEHICLE_MODELS_DATA,
-      payload: data,
-    });
-  } catch (error) {
-    handleError(error, navigate, dispatch);
-    dispatch({
-      type: types.VEHICLE_MODELS_ERROR,
-    });
-  }
-};
+export const getVehicleModelsFetch =
+  (navigate, brandCode) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.VEHICLE_MODELS_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
+      };
+      const response = await API.get(config)("/api/vehiclemodel/all");
+      const data = response.data;
+      dispatch({
+        type: types.VEHICLE_MODELS_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.VEHICLE_MODELS_ERROR,
+      });
+    }
+  };
 export const updateVehicleModel =
   (navigate, requestData) => async (dispatch) => {
     try {
@@ -296,59 +344,65 @@ export const updateVehicleModel =
       });
     }
   };
-export const getSlotsFetch = (navigate) => async (dispatch) => {
-  try {
-    dispatch({
-      type: types.SLOTS_FETCH,
-    });
-    const config = {
-      apiVersion: "baseUrl",
-      headers: { Authorization: "Bearer " + getToken() },
-    };
-    const response = await API.get(config)("/api/timeslot/all");
-    const data = response.data;
-    dispatch({
-      type: types.SLOTS_DATA,
-      payload: data,
-    });
-  } catch (error) {
-    handleError(error, navigate, dispatch);
-    dispatch({
-      type: types.SLOTS_ERROR,
-    });
-  }
-};
-export const getBookingStatusesFetch = (navigate) => async (dispatch) => {
-  try {
-    dispatch({
-      type: types.BOOKING_STATUSES_FETCH,
-    });
-    const config = {
-      apiVersion: "baseUrl",
-      headers: { Authorization: "Bearer " + getToken() },
-    };
-    const response = await API.get(config)("/api/bookingstatus/all");
-    const data = response.data;
-    dispatch({
-      type: types.BOOKING_STATUSES_DATA,
-      payload: data,
-    });
-  } catch (error) {
-    handleError(error, navigate, dispatch);
-    dispatch({
-      type: types.BOOKING_STATUSES_ERROR,
-    });
-  }
-};
+export const getSlotsFetch =
+  (navigate, brandCode, serviceCenterCode = null) =>
+  async (dispatch) => {
+    try {
+      dispatch({
+        type: types.SLOTS_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
+      };
+      const response = await API.get(config)(
+        "/api/timeslot/all?serviceCenterCode=" +
+          (serviceCenterCode ? serviceCenterCode : "")
+      );
+      const data = response.data;
+      dispatch({
+        type: types.SLOTS_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.SLOTS_ERROR,
+      });
+    }
+  };
+export const getBookingStatusesFetch =
+  (navigate, brandCode) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.BOOKING_STATUSES_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
+      };
+      const response = await API.get(config)("/api/bookingstatus/all");
+      const data = response.data;
+      dispatch({
+        type: types.BOOKING_STATUSES_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.BOOKING_STATUSES_ERROR,
+      });
+    }
+  };
 export const getAvailableSlotsFetch =
-  (navigate, date, serviceCenterCode) => async (dispatch) => {
+  (navigate, date, serviceCenterCode, brandCode) => async (dispatch) => {
     try {
       dispatch({
         type: types.AVAILABLE_SLOTS_FETCH,
       });
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       const response = await API.get(config)(
         `/api/timeslot/available?date=${date}&location=${serviceCenterCode}`
@@ -366,14 +420,14 @@ export const getAvailableSlotsFetch =
     }
   };
 export const getServiceStaff =
-  (navigate, serviceCenterCode) => async (dispatch) => {
+  (navigate, serviceCenterCode, brandCode) => async (dispatch) => {
     try {
       dispatch({
         type: types.SERVICE_CENTER_STAFF_FETCH,
       });
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       const response = await API.get(config)(
         `/api/servicecenter/staff?serviceCenterCode=${serviceCenterCode}`
@@ -391,38 +445,39 @@ export const getServiceStaff =
     }
   };
 
-export const getVehicleOprationsAction = (navigate) => async (dispatch) => {
-  try {
-    dispatch({
-      type: types.VEHICLE_OPERATIONS_FETCH,
-    });
-    const config = {
-      apiVersion: "baseUrl",
-      headers: { Authorization: "Bearer " + getToken() },
-    };
-    const response = await API.get(config)("/api/vehicleoperation/all");
-    const data = response.data;
-    dispatch({
-      type: types.VEHICLE_OPERATIONS_DATA,
-      payload: data,
-    });
-  } catch (error) {
-    handleError(error, navigate, dispatch);
-    dispatch({
-      type: types.VEHICLE_OPERATIONS_ERROR,
-    });
-  }
-};
+export const getVehicleOprationsAction =
+  (navigate, brandCode) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.VEHICLE_OPERATIONS_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
+      };
+      const response = await API.get(config)("/api/vehicleoperation/all");
+      const data = response.data;
+      dispatch({
+        type: types.VEHICLE_OPERATIONS_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.VEHICLE_OPERATIONS_ERROR,
+      });
+    }
+  };
 
 export const getVehicleOprationsByMillageAction =
-  (navigate) => async (dispatch) => {
+  (navigate, brandCode) => async (dispatch) => {
     try {
       dispatch({
         type: types.VEHICLE_OPERATIONS_BY_MILLAGE_FETCH,
       });
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       const response = await API.get(config)(
         "/api/vehicleoperation/operations-by-millage"
@@ -445,10 +500,11 @@ export const customerSendOTP = (navigate, requestData) => async (dispatch) => {
     dispatch({
       type: types.CUSTOMER_SEND_OTP_FETCH,
     });
+    const { brandCode } = requestData;
     const config = {
       apiVersion: "baseUrl",
       headers: {
-        "Content-Type": "multipart/form-data",
+        app_code: brandCode,
       },
     };
     const response = await API.post(config)("/api/otp/send", requestData);
@@ -531,7 +587,7 @@ export const getServiceCentersNextAvailableDateFetch =
     }
   };
 export const getMasterHolidaysByMonth =
-  (navigate, date, actionType = "month") =>
+  (navigate, brandCode, date, actionType = "month") =>
   async (dispatch) => {
     try {
       dispatch({
@@ -539,7 +595,7 @@ export const getMasterHolidaysByMonth =
       });
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       const response = await API.get(config)(
         `/api/common/holidays-by-month?date=${date}&actionType=${actionType}`
@@ -564,9 +620,10 @@ export const getServiceCenterEmployeeLeaves =
       dispatch({
         type: types.SERVICE_CENTER_EMPLOYEES_LEAVES_FETCH,
       });
+      const { brandCode } = requestData;
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       const bodyData = {
         ...requestData,
@@ -577,28 +634,6 @@ export const getServiceCenterEmployeeLeaves =
         bodyData
       );
       const data = response.data;
-      // const data = [
-      //   {
-      //     employeeId: "00000201",
-      //     fromDate: "22/05/2024 12:00:00 AM",
-      //     toDate: "22/05/2024 12:00:00 AM",
-      //   },
-      //   {
-      //     employeeId: "00000201",
-      //     fromDate: "17/05/2024 12:00:00 AM",
-      //     toDate: "17/05/2024 12:00:00 AM",
-      //   },
-      //   {
-      //     employeeId: "00300241",
-      //     fromDate: "14/05/2024 12:00:00 AM",
-      //     toDate: "14/05/2024 12:00:00 AM",
-      //   },
-      //   {
-      //     employeeId: "00011883",
-      //     fromDate: "06/05/2024 12:00:00 AM",
-      //     toDate: "15/05/2024 12:00:00 AM",
-      //   },
-      // ];
       dispatch({
         type: types.SERVICE_CENTER_EMPLOYEES_LEAVES_DATA,
         payload: data,

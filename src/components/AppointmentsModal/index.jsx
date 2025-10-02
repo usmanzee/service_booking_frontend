@@ -7,6 +7,7 @@ import {
   Select,
   Table,
   theme,
+  Tooltip,
   Typography,
 } from "antd";
 import {
@@ -17,7 +18,11 @@ import { useDispatch } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import { updateBooking } from "../../redux/BookingTransactionActions";
 import moment from "moment";
-import { ArrowRightOutlined, EditOutlined } from "@ant-design/icons";
+import {
+  ArrowRightOutlined,
+  EditOutlined,
+  UserSwitchOutlined,
+} from "@ant-design/icons";
 
 const { Text } = Typography;
 
@@ -37,6 +42,7 @@ export const AppointmentsModal = (props) => {
     showSendSMS,
     themeToken,
     bookingStatusConstants,
+    selectedBrand,
   } = props;
 
   const [appointmentToUpdate, setAppointmentToUpdate] = React.useState(null);
@@ -150,6 +156,7 @@ export const AppointmentsModal = (props) => {
       statusCode: newStatusCode,
       sendSmsToCustomer,
       actionType: "updateStatus",
+      brandCode: appointment?.appCode,
     };
     dispatch(updateBooking(navigate, requestData));
   };
@@ -228,7 +235,43 @@ export const AppointmentsModal = (props) => {
       title: "Customer Name",
       dataIndex: "customerName",
       key: "customerName",
-      width: 180,
+      width: 120,
+      render: (value, row) => {
+        const hasCsr = row.csrName || row.csrMobile;
+        return (
+          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <span>{value}</span>
+            {hasCsr && (
+              <Tooltip
+                title={
+                  <div>
+                    <div>
+                      <strong>Customer Service Representative:</strong>
+                    </div>
+                    <div>Name: {row.csrName || "N/A"}</div>
+                    <div>
+                      Mobile: {row.csrMobile ? `+971 ${row.csrMobile}` : "N/A"}
+                    </div>
+                  </div>
+                }
+                placement="top"
+              >
+                <Button
+                  type="text"
+                  size="small"
+                  style={{
+                    padding: 0,
+                    minWidth: "auto",
+                    height: "auto",
+                    fontSize: "14px",
+                  }}
+                  icon={<UserSwitchOutlined />}
+                />
+              </Tooltip>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: "Customer Mobile",
@@ -324,7 +367,7 @@ export const AppointmentsModal = (props) => {
           <>
             <div style={{ display: "flex", flexDirection: "column" }}>
               <Link
-                to={`/update-booking/${row.id}`}
+                to={`/update-booking/${row.id}?brandCode=${value?.appCode}`}
                 target="_blank"
                 style={{ marginBottom: "8px" }}
               >
@@ -338,7 +381,7 @@ export const AppointmentsModal = (props) => {
                 </Button>
               </Link>
               <Link
-                to={`/add-booking?serviceCenterCode=${row.locationCode}&carryForward=${row.id}`}
+                to={`/add-booking?brandCode=${value?.appCode}&serviceCenterCode=${row.locationCode}&carryForward=${row.id}`}
                 target="_blank"
               >
                 <Button
@@ -372,6 +415,12 @@ export const AppointmentsModal = (props) => {
         }}
         width={"90%"}
         cancelButtonProps={{ style: { display: "none" } }}
+        styles={{
+          body: {
+            maxHeight: "70vh",
+            overflowY: "auto",
+          },
+        }}
       >
         <Table
           bordered

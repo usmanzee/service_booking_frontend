@@ -110,6 +110,40 @@ const profileReducer = (state = initialState.profile, action) => {
         ...state,
         data: null,
       };
+    case types.SET_SELECTED_BRAND:
+      return {
+        ...state,
+        selectedBrand: action.payload,
+      };
+    case types.ADD_DELETE_SERVICE_CENTER_HOLIDAY_SUCCESS: {
+      const { brandCode, code, holidays } = action.payload;
+
+      const updatedBrands = state.data.brands.map((brand) =>
+        brand.brandCode === brandCode
+          ? {
+              ...brand,
+              serviceCenters: brand.serviceCenters.map((sc) =>
+                sc.code === code ? { ...sc, holidays } : sc
+              ),
+            }
+          : brand
+      );
+
+      const updatedSelectedBrand =
+        state.selectedBrand?.brandCode === brandCode
+          ? updatedBrands.find((b) => b.brandCode === brandCode)
+          : state.selectedBrand;
+
+      return {
+        ...state,
+        data: {
+          ...state.data,
+          brands: updatedBrands,
+        },
+        selectedBrand: updatedSelectedBrand,
+      };
+    }
+
     default:
       return state;
   }
@@ -172,6 +206,27 @@ const usersReducer = (state = initialState.users, action) => {
         ...state,
         updateUserLoading: false,
         updateUserError: false,
+      };
+    case types.DELETE_USER_FETCH:
+      return {
+        ...state,
+        deleteUserLoading: true,
+        deleteUserSuccess: false,
+        deleteUserError: false,
+      };
+    case types.DELETE_USER_SUCCESS:
+      return {
+        ...state,
+        deleteUserLoading: false,
+        deleteUserSuccess: true,
+        list: state.list.filter((u) => u.id !== action.payload),
+      };
+    case types.DELETE_USER_ERROR:
+      return {
+        ...state,
+        deleteUserLoading: false,
+        deleteUserSuccess: false,
+        deleteUserError: true,
       };
     case types.USER_DETAIL_FETCH:
       return {
@@ -263,6 +318,29 @@ const employeesReducer = (state = initialState.employees, action) => {
   }
 };
 
+const bookingSourcesReducer = (state = initialState.bookingSources, action) => {
+  switch (action.type) {
+    case types.BOOKING_SOURCES_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.BOOKING_SOURCES_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+      };
+    case types.BOOKING_SOURCES_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    default:
+      return state;
+  }
+};
+
 const serviceCentersReducer = (state = initialState.serviceCenters, action) => {
   switch (action.type) {
     case types.SERVICE_CENTERS_FETCH:
@@ -322,15 +400,24 @@ const serviceCentersReducer = (state = initialState.serviceCenters, action) => {
         ...state,
         addDeleteHolidayLoading: true,
       };
-    case types.ADD_DELETE_SERVICE_CENTER_HOLIDAY_SUCCESS:
+    case types.ADD_DELETE_SERVICE_CENTER_HOLIDAY_SUCCESS: {
+      const { code, holidays } = action.payload;
+
       return {
         ...state,
         addDeleteHolidayLoading: false,
         addDeleteHolidaySuccess: true,
-        list: state.list.map((item) =>
-          item.code === action.payload.code ? action.payload : item
+        list: state.list.map((sc) =>
+          sc.code === code
+            ? {
+                ...sc,
+                holidays,
+              }
+            : sc
         ),
       };
+    }
+
     case types.ADD_DELETE_SERVICE_CENTER_HOLIDAY_ERROR:
       return {
         ...state,
@@ -657,7 +744,7 @@ const bookingTransactionsReducer = (
         ...state,
         searchAppointments: {
           ...state.searchAppointments,
-          list: initialState.searchAppointments,
+          list: [],
         },
       };
     case types.BOOKING_TRANSACTION_CREATE_FETCH:
@@ -1179,6 +1266,7 @@ const rootReducer = combineReducers({
   profile: profileReducer,
   users: usersReducer,
   employees: employeesReducer,
+  bookingSources: bookingSourcesReducer,
   roles: rolesReducer,
   brands: brandsReducer,
   userServiceCenters: userServiceCentersReducer,

@@ -105,3 +105,30 @@ export const updateUserAction =
       });
     }
   };
+
+export const deleteUserAction = (userId, navigate) => async (dispatch) => {
+  try {
+    dispatch({
+      type: types.DELETE_USER_FETCH,
+    });
+
+    const config = {
+      apiVersion: "baseUrl",
+      headers: { Authorization: "Bearer " + getToken() },
+    };
+
+    const response = await API.delete(config)(`/api/user/delete/${userId}`);
+
+    dispatch({
+      type: types.DELETE_USER_SUCCESS,
+      payload: userId,
+    });
+
+    message.success(response.data?.message || "User Deleted Successfully.");
+  } catch (error) {
+    handleError(error, navigate, dispatch);
+    dispatch({
+      type: types.DELETE_USER_ERROR,
+    });
+  }
+};

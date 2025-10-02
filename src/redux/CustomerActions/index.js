@@ -6,7 +6,15 @@ import { getToken } from "../../utils/common";
 import { handleError } from "../actions";
 
 export const searchCustomersByMobileRegOrVinNumber =
-  (navigate, mobileNumber = null, regNumber = null, vinNumber = null) =>
+  (
+    navigate,
+    {
+      mobileNumber = null,
+      regNumber = null,
+      vinNumber = null,
+      brandCode = null,
+    }
+  ) =>
   async (dispatch) => {
     try {
       dispatch({
@@ -14,7 +22,7 @@ export const searchCustomersByMobileRegOrVinNumber =
       });
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       let queryPrams = "";
       if (mobileNumber) {
@@ -41,7 +49,15 @@ export const searchCustomersByMobileRegOrVinNumber =
   };
 
 export const getCustomerHistory =
-  (navigate, mobileNumber = null, regNumber = null, vinNumber = null) =>
+  (
+    navigate,
+    {
+      mobileNumber = null,
+      regNumber = null,
+      vinNumber = null,
+      brandCode = null,
+    }
+  ) =>
   async (dispatch) => {
     try {
       dispatch({
@@ -49,7 +65,7 @@ export const getCustomerHistory =
       });
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       let queryPrams = "";
       if (mobileNumber) {
@@ -76,7 +92,7 @@ export const getCustomerHistory =
   };
 
 export const getCustomersByRegNumber =
-  (navigate, regNumber = null) =>
+  (navigate, { regNumber = null, brandCode = null }) =>
   async (dispatch) => {
     try {
       dispatch({
@@ -84,7 +100,7 @@ export const getCustomersByRegNumber =
       });
       const config = {
         apiVersion: "baseUrl",
-        headers: { Authorization: "Bearer " + getToken() },
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       const url = `/api/customer/search-by-reg-number?regNumber=${regNumber}`;
 
