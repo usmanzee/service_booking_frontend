@@ -36,7 +36,7 @@ import { getBookingStatusesFetch } from "../../redux/actions";
 import { FullScreen, useFullScreenHandle } from "react-full-screen";
 import processGIF from "../../assets/images/process.gif";
 import dayjs from "dayjs";
-import { bookingStatusConstants, rolesConstants } from "../../constants";
+import { rolesConstants } from "../../constants";
 
 const { Text } = Typography;
 
@@ -167,11 +167,7 @@ const Services = () => {
   React.useEffect(() => {
     if (bookingTransactions.length) {
       const sortedTransaction = bookingTransactions
-        .filter(
-          (transaction) =>
-            transaction.statusCode !== bookingStatusConstants.CANCELLED ||
-            transaction.statusCode !== bookingStatusConstants.NO_SHOW
-        )
+        .filter((transaction) => transaction.statusAffectsCapacity !== false)
         .sort((a, b) => a.customerName.localeCompare(b.customerName));
       setFilteredTransactions(sortedTransaction);
     } else {
@@ -183,11 +179,11 @@ const Services = () => {
     if (newStatusCode === appointment.statusCode) {
       return;
     }
-    const showSMSOption =
-      selectedBrand.sendSMS &&
-      (newStatusCode == bookingStatusConstants.CANCELLED ||
-        newStatusCode === bookingStatusConstants.COMPLETED ||
-        newStatusCode === bookingStatusConstants.DELIVERED);
+    // Find the new status object to check if SMS should be sent
+    const newStatus = bookingStatuses.find(
+      (status) => status.code === newStatusCode
+    );
+    const showSMSOption = newStatus?.sendSms || false;
 
     const modalInstance = Modal.confirm({
       width: showSMSOption ? "30%" : "25%",
@@ -282,7 +278,7 @@ const Services = () => {
                 row.vehicleOperations.map((item) => (
                   <li>
                     {`${item.name} (${convertFloatToHoursMinutes(
-                      item.timeHours === 0
+                      item.isExtraService
                         ? item.extraServiceHours
                         : item.timeHours
                     )})`}
@@ -299,35 +295,6 @@ const Services = () => {
   };
 
   const columns = [
-    // {
-    //   title: "ID",
-    //   dataIndex: "id",
-    //   key: "id",
-    //   width: 100,
-    //   render: (value, row) => {
-    //     return (
-    //       <div style={{ cursor: "pointer" }}>
-    //         {row.statusCode === bookingStatusConstants.WORK_IN_PROGRESS ? (
-    //           <>
-    //             <div
-    //               style={{
-    //                 display: "flex",
-    //                 flexDirection: "row",
-    //                 alignItems: "center",
-    //               }}
-    //             >
-    //               <Image width={20} src={processGIF} preview={false} />
-    //               <div style={{ marginLeft: "5px" }}>{renderIdText(row)}</div>
-    //             </div>
-    //           </>
-    //         ) : (
-    //           renderIdText(row)
-    //         )}
-    //       </div>
-    //     );
-    //   },
-    // },
-
     {
       title: "ID",
       dataIndex: "id",
@@ -381,7 +348,7 @@ const Services = () => {
                         row.vehicleOperations.map((item) => (
                           <li>
                             {`${item.name} (${convertFloatToHoursMinutes(
-                              item.timeHours === 0
+                              item.isExtraService
                                 ? item.extraServiceHours
                                 : item.timeHours
                             )})`}
@@ -538,7 +505,7 @@ const Services = () => {
                 <Select
                   style={{ width: "100%" }}
                   value={value}
-                  disabled={row.statusCode === bookingStatusConstants.CANCELLED}
+                  disabled={!row.statusIsUpdatable}
                   onChange={(newValue) => handleStatusChange(newValue, row)}
                 >
                   {bookingStatuses.map((item) => (

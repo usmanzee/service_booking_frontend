@@ -129,7 +129,6 @@ const UpdateBooking = () => {
   const [bookingForm] = Form.useForm();
   const location = useLocation();
   const params = useParams();
-  const excludeStatusCodes = "CANCELLED, NO_SHOW";
 
   const {
     loading: profileLoading,
@@ -224,6 +223,14 @@ const UpdateBooking = () => {
     React.useState(null);
   const [sendSmsToCustomer, setSendSmsToCustomer] = React.useState(false);
   const [isWalkin, setIsWalkin] = React.useState(false);
+
+  // Dynamically generate excludeStatusCodes based on affectsCapacity
+  const excludeStatusCodes = React.useMemo(() => {
+    return bookingStatuses
+      .filter((status) => status.affectsCapacity === false)
+      .map((status) => status.code)
+      .join(", ");
+  }, [bookingStatuses]);
 
   const resetBookingModalAndForm = React.useCallback(() => {
     setSelectedDate(dayjs().format("YYYY-MM-DD"));
@@ -359,7 +366,12 @@ const UpdateBooking = () => {
   }, [serviceCenterStaff]);
 
   React.useEffect(() => {
-    if (selectedDate && selectedServiceCenter && selectedBrand) {
+    if (
+      selectedDate &&
+      selectedServiceCenter &&
+      selectedBrand &&
+      bookingStatuses.length > 0
+    ) {
       const formatedDate = dayjs(selectedDate).format("YYYY-MM-DD");
       const endDate = dayjs(selectedDate).format("YYYY-MM-DD");
       dispatch(
@@ -395,7 +407,15 @@ const UpdateBooking = () => {
         )
       );
     }
-  }, [dispatch, navigate, selectedDate, selectedServiceCenter, selectedBrand]);
+  }, [
+    dispatch,
+    navigate,
+    selectedDate,
+    selectedServiceCenter,
+    selectedBrand,
+    bookingStatuses,
+    excludeStatusCodes,
+  ]);
 
   React.useEffect(() => {
     if (selectedDate && serviceCenterEmployeeIds.length && selectedBrand) {
@@ -491,8 +511,9 @@ const UpdateBooking = () => {
   ]);
 
   React.useEffect(() => {
+    console.log("selectedVehicleOperations: ", selectedVehicleOperations);
     const extraOperation = selectedVehicleOperations.find(
-      (item) => item.timeHours === 0
+      (item) => item.isExtraService
     );
     if (extraOperation) {
       setShowExtraHoursField(true);
@@ -606,7 +627,7 @@ const UpdateBooking = () => {
     if (selectedVehicleOperations.length) {
       const extraServiceHours = extraHoursInput ? Number(extraHoursInput) : 0;
       var serviceHours = selectedVehicleOperations.reduce(function (acc, item) {
-        return item.timeHours === 0
+        return item.isExtraService
           ? acc + Number(extraServiceHours)
           : acc + item.timeHours;
       }, 0);
@@ -676,7 +697,7 @@ const UpdateBooking = () => {
         }
       );
       const extraService = appointmentDetail.vehicleOperations.find(
-        (item) => item.timeHours === 0
+        (item) => item.isExtraService
       );
       if (extraService) {
         setExtraHoursInput(extraService.extraServiceHours);
@@ -691,6 +712,7 @@ const UpdateBooking = () => {
             timeHours: item.timeHours,
             extraServiceHours: item.extraServiceHours,
             selected: true,
+            isExtraService: item.isExtraService,
           };
         }
       );
@@ -1772,22 +1794,10 @@ const UpdateBooking = () => {
             </Col>
           </Row>
 
-          {selectedBrand?.sendSMS && (
+          {selectedBookingStatus?.sendSms && (
             <Row>
               <Col span={24}>
                 <Checkbox
-                  disabled={
-                    selectedBookingStatus.code ==
-                      bookingStatusConstants.APPOINTMENT_BOOKED ||
-                    selectedBookingStatus.code ==
-                      bookingStatusConstants.NO_SHOW ||
-                    selectedBookingStatus.code ==
-                      bookingStatusConstants.WORK_IN_PROGRESS ||
-                    selectedBookingStatus.code ==
-                      bookingStatusConstants.CUSTOMER_ARRIVED ||
-                    selectedBookingStatus.code ==
-                      bookingStatusConstants.CANCELLED
-                  }
                   checked={sendSmsToCustomer}
                   onChange={(e) => setSendSmsToCustomer(e.target.checked)}
                 >
@@ -1808,7 +1818,7 @@ const UpdateBooking = () => {
         <Row justify="center">
           <Col span={24}>
             <Card style={{ marginTop: "20px" }}>
-              {selectedBrand?.sendSMS && (
+              {selectedBookingStatus?.sendSms && (
                 <>
                   <Divider style={{ margin: "10px 0px" }} orientation="left">
                     Notifications
@@ -1901,7 +1911,7 @@ const UpdateBooking = () => {
                         }}
                       >
                         {`${operation.name}(${convertFloatToHoursMinutes(
-                          operation.timeHours === 0
+                          operation.isExtraService
                             ? bookingFormValues.extraServiceHours
                             : operation.timeHours
                         )})`}

@@ -388,3 +388,40 @@ export const createNewPublicBooking =
       });
     }
   };
+
+export const updateInternalNotes =
+  (navigate, requestData) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.UPDATE_INTERNAL_NOTES_FETCH,
+      });
+      const { appCode } = requestData;
+      const config = {
+        apiVersion: "baseUrl",
+        headers: {
+          Authorization: "Bearer " + getToken(),
+          app_code: appCode,
+        },
+      };
+      const response = await API.post(config)(
+        "/api/bookingtransaction/update-notes",
+        requestData
+      );
+      dispatch({
+        type: types.UPDATE_INTERNAL_NOTES_SUCCESS,
+        payload: response.data,
+      });
+      message.success("Notes updated successfully!");
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.UPDATE_INTERNAL_NOTES_ERROR,
+      });
+    }
+  };
+
+export const resetInternalNotesState = () => (dispatch) => {
+  dispatch({
+    type: types.UPDATE_INTERNAL_NOTES_RESET,
+  });
+};

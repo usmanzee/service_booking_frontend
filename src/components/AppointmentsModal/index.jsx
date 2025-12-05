@@ -39,10 +39,11 @@ export const AppointmentsModal = (props) => {
     bookingStatuses,
     updateBookingLoading,
     updateBookingSuccess,
-    showSendSMS,
     themeToken,
     bookingStatusConstants,
     selectedBrand,
+    readOnly = false, // New prop to hide status dropdown and actions
+    title = "Bookings", // New prop for custom title
   } = props;
 
   const [appointmentToUpdate, setAppointmentToUpdate] = React.useState(null);
@@ -66,11 +67,11 @@ export const AppointmentsModal = (props) => {
     if (newStatusCode === appointment.statusCode) {
       return;
     }
-    const showSMSOption =
-      showSendSMS &&
-      (newStatusCode == bookingStatusConstants.CANCELLED ||
-        newStatusCode === bookingStatusConstants.COMPLETED ||
-        newStatusCode === bookingStatusConstants.DELIVERED);
+    // Find the new status object to check if SMS should be sent
+    const newStatus = bookingStatuses.find(
+      (status) => status.code === newStatusCode
+    );
+    const showSMSOption = newStatus?.sendSms || false;
 
     const modalInstance = Modal.confirm({
       width: showSMSOption ? "30%" : "25%",
@@ -181,7 +182,7 @@ export const AppointmentsModal = (props) => {
                     row.vehicleOperations.map((item) => (
                       <li>
                         {`${item.name} (${convertFloatToHoursMinutes(
-                          item.timeHours === 0
+                          item.isExtraService
                             ? item.extraServiceHours
                             : item.timeHours
                         )})`}
@@ -229,6 +230,15 @@ export const AppointmentsModal = (props) => {
       width: 80,
       render: (value) => {
         return twenty4HourTo12Hour(value);
+      },
+    },
+    {
+      title: "Service Advisor",
+      dataIndex: "serviceAdvisorName",
+      key: "serviceAdvisorName",
+      width: 120,
+      render: (value) => {
+        return value ? value : "N/A";
       },
     },
     {
@@ -340,8 +350,21 @@ export const AppointmentsModal = (props) => {
       dataIndex: "statusCode",
       key: "statusCode",
       fixed: "right",
-      width: 220,
+      width: readOnly ? 120 : 220,
       render: (value, row) => {
+        if (readOnly) {
+          const status = bookingStatuses.find((s) => s.code === row.statusCode);
+          return (
+            <Text
+              style={{
+                color: status?.hexColorCode || "#000",
+                fontWeight: "bold",
+              }}
+            >
+              {status?.name || row.statusCode}
+            </Text>
+          );
+        }
         return (
           <Select
             style={{ width: "100%" }}
@@ -399,18 +422,23 @@ export const AppointmentsModal = (props) => {
     },
   ];
 
+  // Filter out Actions column when in readOnly mode
+  const displayColumns = readOnly
+    ? columns.filter((col) => col.key !== "action")
+    : columns;
+
   return (
     <>
       <Modal
-        title="Bookings"
+        title={title}
         maskClosable={false}
         open={open}
         onOk={() => {
-          setAppointments([]);
+          if (setAppointments) setAppointments([]);
           onOk();
         }}
         onCancel={() => {
-          setAppointments([]);
+          if (setAppointments) setAppointments([]);
           onCancel();
         }}
         width={"90%"}
@@ -428,7 +456,7 @@ export const AppointmentsModal = (props) => {
           size="middle"
           // scroll={{ x: "calc(20%)" }}
           scroll={{ x: "fit-content" }}
-          columns={columns}
+          columns={displayColumns}
           dataSource={appointments}
           pagination={{
             pageSize: 10,

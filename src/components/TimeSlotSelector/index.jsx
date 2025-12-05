@@ -14,7 +14,7 @@ export const TimeSlotSelector = ({
   selectedDate,
   onSlotClick,
   loading,
-  token
+  token,
 }) => {
   const renderSlotsLoading = () => {
     return (
@@ -153,9 +153,7 @@ export const TimeSlotSelector = ({
               }`}
         </Text>
       </div>
-      <div>
-        {loading ? renderSlotsLoading() : renderSlots(morningSlots)}
-      </div>
+      <div>{loading ? renderSlotsLoading() : renderSlots(morningSlots)}</div>
       <Divider style={{ margin: "6px 0px 8px 0px" }} />
       <div
         style={{
@@ -179,9 +177,7 @@ export const TimeSlotSelector = ({
               }`}
         </Text>
       </div>
-      <div>
-        {loading ? renderSlotsLoading() : renderSlots(afternoonSlots)}
-      </div>
+      <div>{loading ? renderSlotsLoading() : renderSlots(afternoonSlots)}</div>
     </Card>
   );
 };

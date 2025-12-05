@@ -254,10 +254,9 @@ export const getTransactionsBookedHoursByDate = (dateTransactions) => {
     const transactionOperations = transaction.vehicleOperations;
     transactionDoneTime = transactionOperations.reduce(
       (accumulator, operationItem) => {
-        return (accumulator +=
-          operationItem.operationId === 13
-            ? operationItem.extraServiceHours
-            : operationItem.timeHours);
+        return (accumulator += operationItem.isExtraService
+          ? operationItem.extraServiceHours
+          : operationItem.timeHours);
       },
       0
     );

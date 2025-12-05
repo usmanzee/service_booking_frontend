@@ -136,7 +136,6 @@ const AddBooking = () => {
   const urlDate = urlParams.get("date");
   const urlSlotCode = urlParams.get("slotCode");
   const carryForwardId = urlParams.get("carryForward");
-  const excludeStatusCodes = "CANCELLED, NO_SHOW";
 
   const {
     loading: profileLoading,
@@ -260,6 +259,14 @@ const AddBooking = () => {
     bookingForm.resetFields();
   }, [dispatch, bookingStatuses, bookingForm]);
 
+  // Dynamically generate excludeStatusCodes based on affectsCapacity
+  const excludeStatusCodes = React.useMemo(() => {
+    return bookingStatuses
+      .filter((status) => status.affectsCapacity === false)
+      .map((status) => status.code)
+      .join(", ");
+  }, [bookingStatuses]);
+
   React.useEffect(() => {
     if (selectedBrand) {
       dispatch(getBookingStatusesFetch(navigate, selectedBrand?.brandCode));
@@ -375,7 +382,12 @@ const AddBooking = () => {
   }, [bookingTransactions, serviceCenterStaff]);
 
   React.useEffect(() => {
-    if (selectedDate && selectedServiceCenter && selectedBrand) {
+    if (
+      selectedDate &&
+      selectedServiceCenter &&
+      selectedBrand &&
+      bookingStatuses.length > 0
+    ) {
       const formatedDate = dayjs(selectedDate).format("YYYY-MM-DD");
       const endDate = dayjs(selectedDate).format("YYYY-MM-DD");
       dispatch(
@@ -411,7 +423,15 @@ const AddBooking = () => {
         )
       );
     }
-  }, [dispatch, navigate, selectedDate, selectedServiceCenter, selectedBrand]);
+  }, [
+    dispatch,
+    navigate,
+    selectedDate,
+    selectedServiceCenter,
+    selectedBrand,
+    bookingStatuses,
+    excludeStatusCodes,
+  ]);
 
   React.useEffect(() => {
     if (selectedDate && serviceCenterEmployeeIds.length && selectedBrand) {
@@ -469,6 +489,7 @@ const AddBooking = () => {
           !bookingTransactions.find(
             (transaction) =>
               Number(transaction.serviceAdvisorId) === advisor.userId &&
+              transaction.bookingDate === selectedDate &&
               transaction.slotCode === selectedTimeSlot.code
           ) &&
           !serviceCenterEmployeesLeaves.find((leave) => {
@@ -508,7 +529,7 @@ const AddBooking = () => {
 
   React.useEffect(() => {
     const extraOperation = selectedVehicleOperations.find(
-      (item) => item.timeHours === 0
+      (item) => item.isExtraService
     );
     if (extraOperation) {
       setShowExtraHoursField(true);
@@ -676,7 +697,7 @@ const AddBooking = () => {
     if (selectedVehicleOperations.length) {
       const extraServiceHours = extraHoursInput ? Number(extraHoursInput) : 0;
       var serviceHours = selectedVehicleOperations.reduce(function (acc, item) {
-        return item.timeHours === 0
+        return item.isExtraService
           ? acc + extraServiceHours
           : acc + item.timeHours;
       }, 0);
@@ -751,7 +772,7 @@ const AddBooking = () => {
   React.useEffect(() => {
     if (carryForwardId && vehicleOperations.length) {
       const extraOperation = vehicleOperations.find(
-        (item) => item.timeHours === 0
+        (item) => item.isExtraService
       );
       if (extraOperation) {
         setShowExtraHoursField(true);
@@ -791,7 +812,7 @@ const AddBooking = () => {
         setSelectedVehicleOperations(
           selectedVehicleOperations.filter((item) => item.id !== value)
         );
-        if (operation.timeHours === 0) {
+        if (operation.isExtraService) {
           setExtraHoursInput(0);
         }
       }
@@ -1268,6 +1289,9 @@ const AddBooking = () => {
                       showSearch
                       optionFilterProp="children"
                       optionLabelProp="label"
+                      filterOption={(input, option) =>
+                        option.label.includes(input.toLowerCase())
+                      }
                       dropdownRender={(menu) => (
                         <>
                           <div
@@ -1290,6 +1314,8 @@ const AddBooking = () => {
                       }}
                     >
                       {serviceAdvisors.map((serviceAdvisor) => {
+                        const searchLabel =
+                          `${serviceAdvisor.userName} ${serviceAdvisor.transactionsCount}`.toLowerCase();
                         const isAvailable = availableServiceAdvisors.find(
                           (advisor) => advisor.userId === serviceAdvisor.userId
                         );
@@ -1298,7 +1324,7 @@ const AddBooking = () => {
                           <Select.Option
                             key={serviceAdvisor.userId}
                             value={serviceAdvisor.userId}
-                            label={serviceAdvisor.userName}
+                            label={searchLabel}
                             disabled={!isAvailable}
                           >
                             <span
@@ -1593,17 +1619,17 @@ const AddBooking = () => {
                       }}
                       showSearch
                       optionFilterProp="children"
-                      filterOption={(input, option) => {
-                        return (
-                          option.children
-                            .toLowerCase()
-                            .indexOf(input.toLowerCase()) >= 0
-                        );
-                      }}
+                      filterOption={(input, option) =>
+                        option.label.includes(input.toLowerCase())
+                      }
                     >
                       {vehicleModels.map((vehicleModel) => {
                         return (
-                          <Select.Option value={vehicleModel.id}>
+                          <Select.Option
+                            key={vehicleModel.id}
+                            value={vehicleModel.id}
+                            label={vehicleModel.desc.toLowerCase()}
+                          >
                             {vehicleModel.desc}
                           </Select.Option>
                         );
@@ -1706,18 +1732,24 @@ const AddBooking = () => {
                       optionFilterProp="children"
                       onSelect={handleOperationValuesSelect}
                       onDeselect={handleOperationValuesDeSelect}
-                      filterOption={(input, option) => {
-                        return (
-                          option.children
-                            .toLowerCase()
-                            .indexOf(input.toLowerCase()) >= 0
-                        );
-                      }}
+                      filterOption={(input, option) =>
+                        option.label.includes(input.toLowerCase())
+                      }
                       style={{ width: "100%" }}
                     >
                       {vehicleOperations.map((operation) => {
                         return (
-                          <Select.Option value={operation.id}>
+                          <Select.Option
+                            key={operation.id}
+                            value={operation.id}
+                            label={`${
+                              operation.name
+                            } ${convertFloatToHoursMinutes(
+                              operation.isExtraService
+                                ? extraHoursInput || 0
+                                : operation.timeHours
+                            )}`.toLowerCase()}
+                          >
                             <div
                               style={{
                                 display: "flex",
@@ -1725,7 +1757,7 @@ const AddBooking = () => {
                               }}
                             >
                               <Text>{operation.name}</Text>
-                              {operation.timeHours !== 0 ? (
+                              {operation.isExtraService ? (
                                 <Text type="secondary" italic>
                                   {` ${convertFloatToHoursMinutes(
                                     operation.timeHours
@@ -1820,6 +1852,10 @@ const AddBooking = () => {
                       placeholder="Select Booking Status"
                       style={{ width: "100%" }}
                       loading={bookingStatusesLoading}
+                      showSearch
+                      filterOption={(input, option) =>
+                        option.label.includes(input.toLowerCase())
+                      }
                       onChange={(value) => {
                         const status = bookingStatuses.find(
                           (item) => item.code === value
@@ -1829,7 +1865,11 @@ const AddBooking = () => {
                     >
                       {bookingStatuses.map((bookingStatus) => {
                         return (
-                          <Select.Option value={bookingStatus.code}>
+                          <Select.Option
+                            id={bookingStatus.code}
+                            value={bookingStatus.code}
+                            label={bookingStatus.name.toLowerCase()}
+                          >
                             {bookingStatus.name}
                           </Select.Option>
                         );
@@ -1871,7 +1911,7 @@ const AddBooking = () => {
               </Form.Item>
             </Col>
           </Row>
-          {selectedBrand?.sendSMS && (
+          {selectedBookingStatus?.sendSms && (
             <Row>
               <Col span={24}>
                 <Checkbox
@@ -1895,7 +1935,7 @@ const AddBooking = () => {
         <Row justify="center">
           <Col span={24}>
             <Card style={{ marginTop: "20px" }}>
-              {selectedBrand?.sendSMS && (
+              {selectedBookingStatus?.sendSms && (
                 <>
                   <Divider style={{ margin: "10px 0px" }} orientation="left">
                     Notifications
@@ -1988,7 +2028,7 @@ const AddBooking = () => {
                         }}
                       >
                         {`${operation.name}(${convertFloatToHoursMinutes(
-                          operation.timeHours === 0
+                          operation.isExtraService
                             ? bookingFormValues.extraServiceHours
                             : operation.timeHours
                         )})`}

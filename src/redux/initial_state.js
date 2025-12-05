@@ -198,6 +198,13 @@ const ramdanPeriodState = {
   data: null,
 };
 
+const internalNotesState = {
+  loading: false,
+  success: false,
+  error: false,
+  data: null,
+};
+
 const initialState = {
   auth: authState,
   screenLoader: screenLoaderState,
@@ -227,6 +234,7 @@ const initialState = {
   masterHolidays: masterHolidaysState,
   serviceCenterEmployeesLeaves: serviceCenterEmployeesLeavesState,
   ramadanPeriod: ramdanPeriodState,
+  internalNotes: internalNotesState,
 };
 
 export { initialState };

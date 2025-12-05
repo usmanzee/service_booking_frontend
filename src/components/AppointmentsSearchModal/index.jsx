@@ -72,7 +72,7 @@ export const AppointmentsSearchModal = (props) => {
                     row.vehicleOperations.map((item) => (
                       <li>
                         {`${item.name} (${convertFloatToHoursMinutes(
-                          item.timeHours === 0
+                          item.isExtraService
                             ? item.extraServiceHours
                             : item.timeHours
                         )})`}

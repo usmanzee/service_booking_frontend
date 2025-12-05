@@ -533,10 +533,11 @@ export const customerOTPVerify =
       dispatch({
         type: types.CUSTOMER_VERIFY_OTP_FETCH,
       });
+      const { brandCode } = requestData;
       const config = {
         apiVersion: "baseUrl",
         headers: {
-          "Content-Type": "multipart/form-data",
+          app_code: brandCode,
         },
       };
       const response = await API.post(config)("/api/otp/verify", requestData);
@@ -544,6 +545,10 @@ export const customerOTPVerify =
         dispatch({
           type: types.CUSTOMER_VERIFY_OTP_SUCCESS,
           payload: requestData,
+        });
+        dispatch({
+          type: types.GET_CUSTOMER_DATA,
+          payload: response && response.data ? response.data : null,
         });
         message.success("OTP has been send verified!");
       } else {

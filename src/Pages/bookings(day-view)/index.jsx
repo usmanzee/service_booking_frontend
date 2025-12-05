@@ -27,6 +27,8 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   searchAppointments,
   updateBooking,
+  updateInternalNotes,
+  resetInternalNotesState,
 } from "../../redux/BookingTransactionActions";
 import { getBookingStatusesFetch, getServiceStaff } from "../../redux/actions";
 import customParseFormat from "dayjs/plugin/customParseFormat";
@@ -35,8 +37,13 @@ import {
   EditOutlined,
   PlusOutlined,
   UserSwitchOutlined,
+  PrinterOutlined,
+  FormOutlined,
 } from "@ant-design/icons";
 import { bookingStatusConstants, rolesConstants } from "../../constants";
+import { useReactToPrint } from "react-to-print";
+import { BookingPrintComponent } from "../../components/BookingPrintComponent";
+import { BookingExportComponent, InternalNotesModal } from "../../components";
 
 dayjs.extend(customParseFormat);
 
@@ -79,6 +86,12 @@ const DayViewBookings = (props) => {
     list: searchAppointmentsData,
   } = searchAppointmentsBookings;
 
+  const {
+    loading: internalNotesLoading,
+    success: internalNotesSuccess,
+    data: internalNotesData,
+  } = useSelector((state) => state.internalNotes);
+
   const [selectedServiceCenter, setSelectedServiceCenter] =
     React.useState(null);
   const [serviceAdvisors, setServiceAdvisors] = React.useState([]);
@@ -97,6 +110,13 @@ const DayViewBookings = (props) => {
   const [selectedBookingStatusCodes, setSelectedBookingStatusCodes] =
     React.useState([]);
   const [bookingId, setBookingId] = React.useState(null);
+  const [printModalVisible, setPrintModalVisible] = React.useState(false);
+  const [selectedBookingToPrint, setSelectedBookingToPrint] =
+    React.useState(null);
+  const [notesModalVisible, setNotesModalVisible] = React.useState(false);
+  const [selectedBookingForNotes, setSelectedBookingForNotes] =
+    React.useState(null);
+  const printRef = React.useRef(null);
   const serviceCenterChangedByBrand = React.useRef(false);
   const staffFetchedForBrandChange = React.useRef(false);
 
@@ -343,15 +363,65 @@ const DayViewBookings = (props) => {
     }
   }, [serviceCenterStaff]);
 
+  // Handle internal notes update success
+  React.useEffect(() => {
+    if (internalNotesSuccess && internalNotesData) {
+      setNotesModalVisible(false);
+      setSelectedBookingForNotes(null);
+      dispatch(resetInternalNotesState());
+    }
+  }, [internalNotesSuccess, internalNotesData, dispatch]);
+
+  const handlePrint = useReactToPrint({
+    contentRef: printRef,
+    documentTitle: selectedBookingToPrint
+      ? `Booking_${selectedBookingToPrint.id}_${
+          selectedBookingToPrint.customerName || "Details"
+        }`
+      : "Booking_Details",
+    pageStyle: `
+      @page {
+        size: A4;
+        margin: 0;
+      }
+      @media print {
+        body {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+      }
+    `,
+  });
+
+  const handlePrintBooking = (booking) => {
+    setSelectedBookingToPrint(booking);
+    setPrintModalVisible(true);
+  };
+
+  const handleOpenNotesModal = (booking) => {
+    setSelectedBookingForNotes(booking);
+    setNotesModalVisible(true);
+  };
+
+  const handleSaveNotes = (bookingId, notes) => {
+    if (!selectedBookingForNotes) return;
+    const requestData = {
+      bookingId,
+      internalNotes: notes,
+      appCode: selectedBookingForNotes.appCode,
+    };
+    dispatch(updateInternalNotes(navigate, requestData));
+  };
+
   const handleStatusChange = async (newStatusCode, appointment) => {
     if (newStatusCode === appointment.statusCode) {
       return;
     }
-    const showSMSOption =
-      selectedBrand.sendSMS &&
-      (newStatusCode === bookingStatusConstants.CANCELLED ||
-        newStatusCode === bookingStatusConstants.COMPLETED ||
-        newStatusCode === bookingStatusConstants.DELIVERED);
+    // Find the new status object to check if SMS should be sent
+    const newStatus = bookingStatuses.find(
+      (status) => status.code === newStatusCode
+    );
+    const showSMSOption = newStatus?.sendSms || false;
 
     const modalInstance = Modal.confirm({
       width: showSMSOption ? "30%" : "25%",
@@ -485,7 +555,7 @@ const DayViewBookings = (props) => {
                         row.vehicleOperations.map((item) => (
                           <li>
                             {`${item.name} (${convertFloatToHoursMinutes(
-                              item.timeHours === 0
+                              item.isExtraService
                                 ? item.extraServiceHours
                                 : item.timeHours
                             )})`}
@@ -672,6 +742,74 @@ const DayViewBookings = (props) => {
       },
     },
     {
+      title: "Internal Notes",
+      dataIndex: "internalNotes",
+      key: "internalNotes",
+      width: 200,
+      fixed: "right",
+      render: (value, row) => {
+        // Extract text content from HTML for preview
+        const getTextPreview = (html) => {
+          if (!html) return "---";
+          const div = document.createElement("div");
+          div.innerHTML = html;
+          const text = div.textContent || div.innerText || "";
+          return text.trim() || "---";
+        };
+        const textPreview = getTextPreview(value);
+        const hasContent = value && textPreview !== "---";
+
+        // Render HTML content in tooltip
+        const tooltipContent = hasContent ? (
+          <div
+            style={{
+              maxWidth: "300px",
+              maxHeight: "200px",
+              overflow: "auto",
+            }}
+            dangerouslySetInnerHTML={{ __html: value }}
+          />
+        ) : null;
+
+        return (
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <Popover
+              content={tooltipContent}
+              title="Internal Notes"
+              trigger="hover"
+              placement="left"
+              overlayStyle={{ maxWidth: "350px" }}
+            >
+              <span
+                style={{
+                  maxWidth: "140px",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  display: "inline-block",
+                  cursor: hasContent ? "pointer" : "default",
+                }}
+              >
+                {textPreview}
+              </span>
+            </Popover>
+            <Tooltip title="Edit internal notes">
+              <Button
+                type="text"
+                size="small"
+                icon={<FormOutlined />}
+                onClick={() => handleOpenNotesModal(row)}
+                style={{
+                  color: token.colorPrimary,
+                  padding: "2px 6px",
+                }}
+              />
+            </Tooltip>
+          </div>
+        );
+      },
+    },
+    {
       title: "Remarks/Notes",
       dataIndex: "remarks",
       key: "remarks",
@@ -708,7 +846,7 @@ const DayViewBookings = (props) => {
                 <Select
                   style={{ width: "100%" }}
                   value={value}
-                  disabled={row.statusCode === bookingStatusConstants.CANCELLED}
+                  disabled={!row.statusIsUpdatable}
                   onChange={(newValue) => handleStatusChange(newValue, row)}
                 >
                   {bookingStatuses.map((item) => (
@@ -734,7 +872,7 @@ const DayViewBookings = (props) => {
       title: "Actions",
       key: "action",
       fixed: "right",
-      width: 160,
+      width: 180,
       render: (row, value) => {
         return (
           <>
@@ -766,10 +904,19 @@ const DayViewBookings = (props) => {
                   type="dashed"
                   icon={<ArrowRightOutlined />}
                   iconPosition="start"
+                  style={{ marginBottom: "8px" }}
                 >
                   Carry Forward
                 </Button>
               </Link>
+              <Button
+                type="default"
+                iconPosition="start"
+                onClick={() => handlePrintBooking(row)}
+                style={{ width: "140px" }}
+              >
+                Details
+              </Button>
             </div>
           </>
         );
@@ -788,7 +935,6 @@ const DayViewBookings = (props) => {
   return (
     <>
       <Card>
-        <Row justify="end"></Row>
         <Row justifyContent="start" gutter={8} style={{ marginBottom: "16px" }}>
           <Col span={3}>
             <Text strong>Booking ID</Text>
@@ -996,27 +1142,32 @@ const DayViewBookings = (props) => {
               style={{ marginTop: "1em" }}
             >{`Appointments Count: (${searchAppointmentsData.length})`}</Title>
           </Col>
-          {profile &&
-            [SUPER_ADMIN, ADMIN, RECEPTIONIST].includes(profile.roleCode) && (
-              <Col
-                span={4}
-                style={{ display: "flex", justifyContent: "flex-end" }}
-              >
-                <Link
-                  to={`/add-booking?brandCode=${selectedBrand?.brandCode}${
-                    selectedServiceCenter
-                      ? `&serviceCenterCode=${selectedServiceCenter.code}`
-                      : ""
-                  }`}
-                  style={{ color: "inherit" }}
-                  target="_blank"
-                >
-                  <Button type="primary" icon={<PlusOutlined />}>
-                    Add Booking
-                  </Button>
-                </Link>
-              </Col>
-            )}
+          <Col flex="none">
+            <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+              <BookingExportComponent
+                data={searchAppointmentsData}
+                filename="Bookings_Export"
+              />
+
+              {profile &&
+                [SUPER_ADMIN, ADMIN, RECEPTIONIST].includes(
+                  profile.roleCode
+                ) && (
+                  <Link
+                    to={`/add-booking?brandCode=${selectedBrand?.brandCode}${
+                      selectedServiceCenter
+                        ? `&serviceCenterCode=${selectedServiceCenter.code}`
+                        : ""
+                    }`}
+                    target="_blank"
+                  >
+                    <Button type="primary" icon={<PlusOutlined />}>
+                      Add Booking
+                    </Button>
+                  </Link>
+                )}
+            </div>
+          </Col>
         </Row>
         <Table
           bordered
@@ -1043,6 +1194,57 @@ const DayViewBookings = (props) => {
           }}
         />
       </Card>
+
+      {/* Details Modal */}
+      <Modal
+        title="Booking Details"
+        open={printModalVisible}
+        onCancel={() => setPrintModalVisible(false)}
+        width={900}
+        footer={[
+          <Button key="close" onClick={() => setPrintModalVisible(false)}>
+            Close
+          </Button>,
+          <Button
+            key="print"
+            type="primary"
+            icon={<PrinterOutlined />}
+            onClick={handlePrint}
+          >
+            Print
+          </Button>,
+        ]}
+        className="booking-print-modal"
+      >
+        {/* Modal view - shows all details */}
+        <BookingPrintComponent
+          bookingData={selectedBookingToPrint}
+          printOnly={false}
+        />
+        {/* Print view - hidden, only shows essential details */}
+        <div style={{ display: "none" }}>
+          <BookingPrintComponent
+            ref={printRef}
+            bookingData={selectedBookingToPrint}
+            printOnly={true}
+          />
+        </div>
+      </Modal>
+
+      {/* Internal Notes Modal */}
+      <InternalNotesModal
+        open={notesModalVisible}
+        onCancel={() => {
+          setNotesModalVisible(false);
+          setSelectedBookingForNotes(null);
+          dispatch(resetInternalNotesState());
+        }}
+        onSave={handleSaveNotes}
+        bookingId={selectedBookingForNotes?.id}
+        initialNotes={selectedBookingForNotes?.internalNotes}
+        loading={internalNotesLoading}
+        themeToken={token}
+      />
     </>
   );
 };

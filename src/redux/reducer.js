@@ -2,7 +2,6 @@ import { combineReducers } from "redux";
 import types from "./types";
 
 import { initialState } from "./initial_state";
-import { bookingStatusConstants } from "../constants";
 
 const authReducer = (state = initialState.auth, action) => {
   switch (action.type) {
@@ -777,10 +776,7 @@ const bookingTransactionsReducer = (
       };
     case types.BOOKING_TRANSACTION_UPDATE_SUCCESS:
       let newByMonthAndServiceCenter = state.byMonthAndServiceCenter.list;
-      if (
-        action.payload.statusCode === bookingStatusConstants.CANCELLED ||
-        bookingStatusConstants.NO_SHOW
-      ) {
+      if (action.payload.statusAffectsCapacity === false) {
         newByMonthAndServiceCenter = state.byMonthAndServiceCenter.list.filter(
           (item) => item.id !== action.payload.id
         );
@@ -813,6 +809,40 @@ const bookingTransactionsReducer = (
         updateSuccess: false,
         updateError: false,
       };
+    case types.UPDATE_INTERNAL_NOTES_SUCCESS:
+      const updatedSearchAppointmentsWithNotes = state.searchAppointments.list.map(
+        (item) =>
+          item.id === action.payload.id
+            ? { ...item, internalNotes: action.payload.internalNotes }
+            : item
+      );
+      const updatedByMonthAndServiceCenterWithNotes = state.byMonthAndServiceCenter.list.map(
+        (item) =>
+          item.id === action.payload.id
+            ? { ...item, internalNotes: action.payload.internalNotes }
+            : item
+      );
+      const updatedByTodayAndServiceCenterWithNotes = state.byTodayAndServiceCenter.list.map(
+        (item) =>
+          item.id === action.payload.id
+            ? { ...item, internalNotes: action.payload.internalNotes }
+            : item
+      );
+      return {
+        ...state,
+        searchAppointments: {
+          ...state.searchAppointments,
+          list: updatedSearchAppointmentsWithNotes,
+        },
+        byMonthAndServiceCenter: {
+          ...state.byMonthAndServiceCenter,
+          list: updatedByMonthAndServiceCenterWithNotes,
+        },
+        byTodayAndServiceCenter: {
+          ...state.byTodayAndServiceCenter,
+          list: updatedByTodayAndServiceCenterWithNotes,
+        },
+      };
     default:
       return state;
   }
@@ -827,6 +857,7 @@ const serviceCenterStaffReducer = (
       return {
         ...state,
         loading: true,
+        list: [],
       };
     case types.SERVICE_CENTER_STAFF_DATA:
       return {
@@ -1260,6 +1291,35 @@ const ramadanPeriodReducer = (state = initialState.ramadanPeriod, action) => {
   }
 };
 
+const internalNotesReducer = (state = initialState.internalNotes, action) => {
+  switch (action.type) {
+    case types.UPDATE_INTERNAL_NOTES_FETCH:
+      return {
+        ...state,
+        loading: true,
+        success: false,
+        error: false,
+      };
+    case types.UPDATE_INTERNAL_NOTES_SUCCESS:
+      return {
+        ...state,
+        loading: false,
+        success: true,
+        data: action.payload,
+      };
+    case types.UPDATE_INTERNAL_NOTES_ERROR:
+      return {
+        ...state,
+        loading: false,
+        error: true,
+      };
+    case types.UPDATE_INTERNAL_NOTES_RESET:
+      return initialState.internalNotes;
+    default:
+      return state;
+  }
+};
+
 const rootReducer = combineReducers({
   auth: authReducer,
   login: loginReducer,
@@ -1290,6 +1350,7 @@ const rootReducer = combineReducers({
   masterHolidays: masterHolidaysReducer,
   serviceCenterEmployeesLeaves: serviceCenterEmployeesLeavesReducer,
   ramadanPeriod: ramadanPeriodReducer,
+  internalNotes: internalNotesReducer,
 });
 
 export default rootReducer;

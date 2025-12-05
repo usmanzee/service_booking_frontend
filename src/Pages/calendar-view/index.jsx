@@ -67,7 +67,6 @@ const CalendarViewBookings = () => {
   const navigate = useNavigate();
   const { token } = theme.useToken();
   const dateFormat = "YYYY-MM-DD";
-  const excludeStatusCodes = "CANCELLED, NO_SHOW";
 
   const {
     loading: profileLoading,
@@ -117,8 +116,17 @@ const CalendarViewBookings = () => {
   const [serviceCenterEmployeeIds, setServiceCenterEmployeeIds] = useState([]);
   const [selectedDate, setSelectedDate] = useState(null);
   const [appointmentsModalOpen, setAppointmentsModalOpen] = useState(false);
-  const [selectedDateSlotAppointments, setSelectedDateSlotAppointments] = useState([]);
+  const [selectedDateSlotAppointments, setSelectedDateSlotAppointments] =
+    useState([]);
   const [daySlotData, setDaySlotData] = useState({});
+
+  // Dynamically generate excludeStatusCodes based on affectsCapacity
+  const excludeStatusCodes = React.useMemo(() => {
+    return bookingStatuses
+      .filter((status) => status.affectsCapacity === false)
+      .map((status) => status.code)
+      .join(", ");
+  }, [bookingStatuses]);
 
   // Effects for data fetching - EXACT COPY from bookings screen
   useEffect(() => {
@@ -186,7 +194,8 @@ const CalendarViewBookings = () => {
       selectedMonth &&
       selectedYear &&
       selectedServiceCenter &&
-      selectedBrand
+      selectedBrand &&
+      bookingStatuses.length > 0
     ) {
       const startDate = dayjs()
         .year(selectedYear)
@@ -232,6 +241,8 @@ const CalendarViewBookings = () => {
     selectedYear,
     selectedServiceCenter,
     selectedBrand,
+    bookingStatuses,
+    excludeStatusCodes,
   ]);
 
   useEffect(() => {
@@ -267,10 +278,10 @@ const CalendarViewBookings = () => {
       monthDates.length &&
       vehicleOperations.length
     ) {
-      var operationMinHours = Math.min(
+      const operationMinHours = Math.min(
         ...vehicleOperations
+          .filter((item) => !item.isExtraService)
           .map((item) => item.timeHours)
-          .filter((timeHours) => timeHours !== 0)
       );
 
       const formatedDatesInMonth = monthDates.map((date) => {
@@ -401,9 +412,12 @@ const CalendarViewBookings = () => {
           );
 
         // Check if current day's last slot has passed
-        const isCurrentDaySlotsPassed = dateKey === dayjs().format("YYYY-MM-DD") &&
+        const isCurrentDaySlotsPassed =
+          dateKey === dayjs().format("YYYY-MM-DD") &&
           timeSlots.length > 0 &&
-          dayjs().isAfter(dayjs(`${dateKey} ${timeSlots[timeSlots.length - 1].endTime}`));
+          dayjs().isAfter(
+            dayjs(`${dateKey} ${timeSlots[timeSlots.length - 1].endTime}`)
+          );
 
         const returnObj = {
           key: dateKey,
@@ -447,9 +461,9 @@ const CalendarViewBookings = () => {
     masterHolidays,
     serviceCenterEmployeesLeaves,
     ramadanPeriod,
+    timeSlots,
   ]);
 
-  // EXACT COPY of slot-level data calculation from bookings screen (lines 465-523)
   useEffect(() => {
     if (timeSlots.length && monthFormatedDates.length) {
       const slotDataByDate = {};
@@ -461,11 +475,12 @@ const CalendarViewBookings = () => {
             monthDate.key,
             slot.code
           );
-          const slotCarryForwardTransactions = getCarryForwardTransactionsByDateAndSlot(
-            bookingTransactions,
-            monthDate.key,
-            slot.code
-          );
+          const slotCarryForwardTransactions =
+            getCarryForwardTransactionsByDateAndSlot(
+              bookingTransactions,
+              monthDate.key,
+              slot.code
+            );
 
           let slotAvailableAdvisors = monthDate.availableAdvisors.filter(
             (advisor) => {
@@ -490,12 +505,16 @@ const CalendarViewBookings = () => {
           return {
             slotCode: slot.code,
             slot: slot,
-            disabled: monthDate.disabled || !isInWorkingTime || isSlotTimePassed,
+            disabled:
+              monthDate.disabled || !isInWorkingTime || isSlotTimePassed,
             transactionsCount: slotTransactions.length,
             carryForwardTransactionsCount: slotCarryForwardTransactions.length,
             slotAvailableAdvisors: slotAvailableAdvisors,
-            availableSlots: monthDate.availableAdvisors.length - slotTransactions.length,
-            isAvailable: monthDate.availableAdvisors.length > slotTransactions.length && monthDate.isAvailable,
+            availableSlots:
+              monthDate.availableAdvisors.length - slotTransactions.length,
+            isAvailable:
+              monthDate.availableAdvisors.length > slotTransactions.length &&
+              monthDate.isAvailable,
             appointments: slotTransactions.concat(slotCarryForwardTransactions),
           };
         });
@@ -512,28 +531,36 @@ const CalendarViewBookings = () => {
     if (!monthFormatedDates.length) return { weeks: [] };
 
     const weeks = [];
-    const startOfMonth = dayjs().year(selectedYear).month(selectedMonth - 1).startOf('month');
-    const endOfMonth = dayjs().year(selectedYear).month(selectedMonth - 1).endOf('month');
+    const startOfMonth = dayjs()
+      .year(selectedYear)
+      .month(selectedMonth - 1)
+      .startOf("month");
+    const endOfMonth = dayjs()
+      .year(selectedYear)
+      .month(selectedMonth - 1)
+      .endOf("month");
 
     // Get start of calendar (including days from previous month)
-    const startOfCalendar = startOfMonth.startOf('week');
-    const endOfCalendar = endOfMonth.endOf('week');
+    const startOfCalendar = startOfMonth.startOf("week");
+    const endOfCalendar = endOfMonth.endOf("week");
 
     const allCalendarDays = [];
     let current = startOfCalendar;
 
     while (current.isBefore(endOfCalendar) || current.isSame(endOfCalendar)) {
       const dateKey = current.format(dateFormat);
-      const monthFormattedDay = monthFormatedDates.find(d => d.key === dateKey);
+      const monthFormattedDay = monthFormatedDates.find(
+        (d) => d.key === dateKey
+      );
 
       allCalendarDays.push({
         date: dateKey,
         dayjs: current,
         isCurrentMonth: current.month() === selectedMonth - 1,
-        isToday: current.isSame(dayjs(), 'day'),
-        data: monthFormattedDay || null
+        isToday: current.isSame(dayjs(), "day"),
+        data: monthFormattedDay || null,
       });
-      current = current.add(1, 'day');
+      current = current.add(1, "day");
     }
 
     // Group days into weeks
@@ -551,63 +578,74 @@ const CalendarViewBookings = () => {
     setSelectedYear(date.year());
   }, []);
 
-  const handleServiceCenterChange = useCallback((value) => {
-    const selected = selectedBrand.serviceCenters.find(
-      (item) => item.code === value
-    );
-    setSelectedServiceCenter(selected);
-    localStorage.setItem(
-      storageConstants.selectedBookingServiceCenter,
-      JSON.stringify(selected)
-    );
-  }, [selectedBrand]);
+  const handleServiceCenterChange = useCallback(
+    (value) => {
+      const selected = selectedBrand.serviceCenters.find(
+        (item) => item.code === value
+      );
+      setSelectedServiceCenter(selected);
+      localStorage.setItem(
+        storageConstants.selectedBookingServiceCenter,
+        JSON.stringify(selected)
+      );
+    },
+    [selectedBrand]
+  );
 
-  const navigateMonth = useCallback((direction) => {
-    const currentDate = dayjs().year(selectedYear).month(selectedMonth - 1);
-    const newDate = direction === 'prev'
-      ? currentDate.subtract(1, 'month')
-      : currentDate.add(1, 'month');
+  const navigateMonth = useCallback(
+    (direction) => {
+      const currentDate = dayjs()
+        .year(selectedYear)
+        .month(selectedMonth - 1);
+      const newDate =
+        direction === "prev"
+          ? currentDate.subtract(1, "month")
+          : currentDate.add(1, "month");
 
-    setSelectedMonth(newDate.month() + 1);
-    setSelectedYear(newDate.year());
-  }, [selectedMonth, selectedYear]);
+      setSelectedMonth(newDate.month() + 1);
+      setSelectedYear(newDate.year());
+    },
+    [selectedMonth, selectedYear]
+  );
 
-  const handleDayClick = useCallback((day, slotCode = null) => {
-    if (!day.isCurrentMonth || !day.data) return;
-    if (day.data.disabled) return;
+  const handleDayClick = useCallback(
+    (day, slotCode = null) => {
+      if (!day.isCurrentMonth || !day.data) return;
+      if (day.data.disabled) return;
 
-    // If clicked on specific slot, show appointments for that slot
-    if (slotCode) {
-      const appointments = bookingTransactions
-        .filter(
-          (bookingTransaction) =>
-            bookingTransaction.bookingDate === day.date &&
-            bookingTransaction.slotCode === slotCode
-        )
-        .map((item) => {
-          return {
-            ...item,
-            uuid: new Date().getTime(),
-          };
-        });
-      setSelectedDateSlotAppointments(appointments);
-    } else {
-      // Show all appointments for the day
-      const appointments = bookingTransactions
-        .filter(
-          (bookingTransaction) =>
-            bookingTransaction.bookingDate === day.date
-        )
-        .map((item) => {
-          return {
-            ...item,
-            uuid: new Date().getTime(),
-          };
-        });
-      setSelectedDateSlotAppointments(appointments);
-    }
-    setAppointmentsModalOpen(true);
-  }, [bookingTransactions]);
+      // If clicked on specific slot, show appointments for that slot
+      if (slotCode) {
+        const appointments = bookingTransactions
+          .filter(
+            (bookingTransaction) =>
+              bookingTransaction.bookingDate === day.date &&
+              bookingTransaction.slotCode === slotCode
+          )
+          .map((item) => {
+            return {
+              ...item,
+              uuid: new Date().getTime(),
+            };
+          });
+        setSelectedDateSlotAppointments(appointments);
+      } else {
+        // Show all appointments for the day
+        const appointments = bookingTransactions
+          .filter(
+            (bookingTransaction) => bookingTransaction.bookingDate === day.date
+          )
+          .map((item) => {
+            return {
+              ...item,
+              uuid: new Date().getTime(),
+            };
+          });
+        setSelectedDateSlotAppointments(appointments);
+      }
+      setAppointmentsModalOpen(true);
+    },
+    [bookingTransactions]
+  );
 
   const handleAppointmentsModalOk = useCallback(() => {
     setAppointmentsModalOpen(false);
@@ -617,155 +655,245 @@ const CalendarViewBookings = () => {
     setAppointmentsModalOpen(false);
   }, []);
 
-  const getDayBackgroundColor = useCallback((day) => {
-    if (!day.isCurrentMonth) return token.colorBgContainer;
-    if (!day.data) return token.colorBgContainer;
-    if (day.data.disabled) return token.colorBgContainerDisabled;
+  const getDayBackgroundColor = useCallback(
+    (day) => {
+      if (!day.isCurrentMonth) return token.colorBgContainer;
+      if (!day.data) return token.colorBgContainer;
+      if (day.data.disabled) return token.colorBgContainerDisabled;
 
-    // Use EXACT same logic as bookings screen
-    if (!day.data.isAvailable) {
-      return token.colorErrorBgHover;
-    } else {
-      if (day.data.isDayInitialHoursPassed) {
-        return token.colorWarningBgHover;
+      if (!day.data.isAvailable) {
+        return token.colorErrorBgHover;
       } else {
-        return token.colorSuccessBgHover;
+        if (day.data.isDayInitialHoursPassed) {
+          return token.colorWarningBgHover;
+        } else {
+          return token.colorSuccessBgHover;
+        }
       }
-    }
-  }, [token]);
+    },
+    [token]
+  );
 
-  const renderDay = useCallback((day) => {
-    const backgroundColor = getDayBackgroundColor(day);
-    const dayData = day.data;
-    const slotData = daySlotData[day.date] || [];
+  const renderDay = useCallback(
+    (day) => {
+      const backgroundColor = getDayBackgroundColor(day);
+      const dayData = day.data;
+      const slotData = daySlotData[day.date] || [];
 
-    const dayStats = dayData ? (
-      <div>
-        <div><strong>Day Summary:</strong></div>
-        <div>Bookings: {dayData.transactionsCount}</div>
-        <div>Carry Forward: {dayData.carryForwardTransactionsCount}</div>
-        <div>Available Advisors: {dayData.availableAdvisors.length}</div>
-        <div>Technicians: {dayData.availableTechnicians.length}</div>
-        <div>Total Hours: {convertFloatToHoursMinutes(dayData.totalAvailableHours)}</div>
-        <div>Remaining Hours: <span style={{ color: dayData.remainingHours < 0 ? '#ff4d4f' : '#000' }}>
-          {convertFloatToHoursMinutes(dayData.remainingHours)}</span></div>
-        {dayData.isDayInitialHoursPassed && (
-          <div style={{ color: '#faad14', fontWeight: 'bold' }}>⚠️ 85%+ hours used</div>
-        )}
-      </div>
-    ) : null;
-
-    return (
-      <Tooltip
-        title={day.isCurrentMonth && dayStats ? dayStats : null}
-        placement="topLeft"
-        overlayStyle={{ maxWidth: '300px' }}
-      >
-        <div
-          key={day.date}
-          className={`calendar-day ${!day.isCurrentMonth ? 'other-month' : ''} ${day.isToday ? 'today' : ''}`}
-          style={{
-            backgroundColor,
-            border: `1px solid ${token.colorBorder}`,
-            padding: '4px',
-            minHeight: '120px',
-            cursor: 'pointer',
-            opacity: !day.isCurrentMonth ? 0.5 : 1,
-          }}
-          onClick={() => handleDayClick(day)}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <Text strong={day.isToday} style={{ fontSize: '12px' }}>
-              {day.dayjs.date()}
-            </Text>
-            {day.isCurrentMonth && dayData && dayData.isAvailable && !dayData.disabled && (
-              <Link
-                to={`/add-booking?brandCode=${selectedBrand?.brandCode}&serviceCenterCode=${selectedServiceCenter.code}&date=${day.date}`}
-                target="_blank"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <Button
-                  type="primary"
-                  size="small"
-                  icon={<PlusOutlined />}
-                  style={{ fontSize: '8px', padding: '1px 2px', height: '16px', minWidth: '16px' }}
-                />
-              </Link>
+      const dayStats = dayData ? (
+        <div>
+          <div>
+            <strong>Day Summary:</strong>
+          </div>
+          <div>Bookings: {dayData.transactionsCount}</div>
+          <div>Carry Forward: {dayData.carryForwardTransactionsCount}</div>
+          <div>Available Advisors: {dayData.availableAdvisors.length}</div>
+          <div>Technicians: {dayData.availableTechnicians.length}</div>
+          <div>
+            Total Hours:{" "}
+            {convertFloatToHoursMinutes(dayData.totalAvailableHours)}
+          </div>
+          <div>
+            Booked Hours:{" "}
+            {convertFloatToHoursMinutes(
+              dayData.totalAvailableHours - dayData.remainingHours
             )}
           </div>
-
-          {day.isCurrentMonth && dayData && (
-            <div style={{ fontSize: '9px', color: token.colorTextSecondary, marginBottom: '2px' }}>
-              <span>Total: {dayData.transactionsCount}</span>
-              {dayData.carryForwardTransactionsCount > 0 && (
-                <span style={{ marginLeft: '4px', color: token.colorWarning }}>
-                  CF: {dayData.carryForwardTransactionsCount}
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Time Slots */}
-          {day.isCurrentMonth && slotData.length > 0 && (
-            <div style={{ maxHeight: '90px', overflowY: 'auto', fontSize: '8px' }}>
-              {slotData.slice(0, 8).map((slot, index) => { // Show first 8 slots to fit in calendar cell
-                const hasAppointments = slot.transactionsCount > 0 || slot.carryForwardTransactionsCount > 0;
-                const slotColor = slot.disabled ?
-                  token.colorTextDisabled :
-                  hasAppointments ? token.colorSuccess : token.colorTextSecondary;
-
-                return (
-                  <div
-                    key={slot.slotCode}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: '1px',
-                      padding: '1px 2px',
-                      backgroundColor: hasAppointments ? token.colorSuccessBg : 'transparent',
-                      borderRadius: '2px',
-                      cursor: 'pointer',
-                      color: slotColor
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDayClick(day, slot.slotCode);
-                    }}
-                  >
-                    <span>{twenty4HourTo12Hour(slot.slot.startTime)}</span>
-                    <div>
-                      {slot.transactionsCount > 0 && (
-                        <Badge count={slot.transactionsCount} size="small" style={{ fontSize: '6px', minWidth: '12px', height: '12px' }} />
-                      )}
-                      {slot.carryForwardTransactionsCount > 0 && (
-                        <Badge
-                          count={slot.carryForwardTransactionsCount}
-                          size="small"
-                          style={{
-                            backgroundColor: token.colorWarning,
-                            fontSize: '6px',
-                            minWidth: '12px',
-                            height: '12px',
-                            marginLeft: '2px'
-                          }}
-                        />
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-              {slotData.length > 8 && (
-                <div style={{ textAlign: 'center', color: token.colorTextSecondary, fontSize: '7px' }}>
-                  +{slotData.length - 8} more slots
-                </div>
-              )}
+          <div>
+            Remaining Hours:{" "}
+            <span
+              style={{
+                color: dayData.remainingHours < 0 ? "#ff4d4f" : "#ffffffff",
+              }}
+            >
+              {convertFloatToHoursMinutes(dayData.remainingHours)}
+            </span>
+          </div>
+          {dayData.isDayInitialHoursPassed && (
+            <div style={{ color: "#faad14", fontWeight: "bold" }}>
+              ⚠️ 85%+ hours used
             </div>
           )}
         </div>
-      </Tooltip>
-    );
-  }, [getDayBackgroundColor, handleDayClick, selectedBrand, selectedServiceCenter, token, daySlotData, convertFloatToHoursMinutes, twenty4HourTo12Hour]);
+      ) : null;
+
+      return (
+        <Tooltip
+          title={day.isCurrentMonth && dayStats ? dayStats : null}
+          placement="topLeft"
+          overlayStyle={{ maxWidth: "300px" }}
+        >
+          <div
+            key={day.date}
+            className={`calendar-day ${
+              !day.isCurrentMonth ? "other-month" : ""
+            } ${day.isToday ? "today" : ""}`}
+            style={{
+              backgroundColor,
+              border: `1px solid ${token.colorBorder}`,
+              padding: "4px",
+              minHeight: "120px",
+              cursor: "pointer",
+              opacity: !day.isCurrentMonth ? 0.5 : 1,
+            }}
+            onClick={() => handleDayClick(day)}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: "4px",
+              }}
+            >
+              <Text
+                strong={day.isToday}
+                style={{
+                  fontSize: "14px",
+                  fontWeight: day.isToday ? "bold" : "normal",
+                }}
+              >
+                {day.dayjs.date()}
+              </Text>
+              {day.isCurrentMonth &&
+                dayData &&
+                dayData.isAvailable &&
+                !dayData.disabled && (
+                  <Link
+                    to={`/add-booking?brandCode=${selectedBrand?.brandCode}&serviceCenterCode=${selectedServiceCenter.code}&date=${day.date}`}
+                    target="_blank"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <Button
+                      type="primary"
+                      size="small"
+                      icon={<PlusOutlined />}
+                      style={{
+                        fontSize: "10px",
+                        padding: "1px 2px",
+                        height: "16px",
+                        minWidth: "16px",
+                      }}
+                    />
+                  </Link>
+                )}
+            </div>
+
+            {day.isCurrentMonth && dayData && (
+              <div
+                style={{
+                  fontSize: "11px",
+                  color: token.colorTextSecondary,
+                  marginBottom: "2px",
+                }}
+              >
+                <span>Total: {dayData.transactionsCount}</span>
+                {dayData.carryForwardTransactionsCount > 0 && (
+                  <span
+                    style={{ marginLeft: "4px", color: token.colorWarning }}
+                  >
+                    CF: {dayData.carryForwardTransactionsCount}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Time Slots */}
+            {day.isCurrentMonth && slotData.length > 0 && (
+              <div
+                style={{
+                  maxHeight: "90px",
+                  overflowY: "auto",
+                  fontSize: "10px",
+                }}
+              >
+                {slotData.slice(0, 8).map((slot, index) => {
+                  // Show first 8 slots to fit in calendar cell
+                  const hasAppointments =
+                    slot.transactionsCount > 0 ||
+                    slot.carryForwardTransactionsCount > 0;
+                  const slotColor = slot.disabled
+                    ? token.colorTextDisabled
+                    : hasAppointments
+                    ? token.colorSuccess
+                    : token.colorTextSecondary;
+
+                  return (
+                    <div
+                      key={slot.slotCode}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        marginBottom: "1px",
+                        padding: "1px 2px",
+                        borderRadius: "2px",
+                        cursor: "pointer",
+                        // color: slotColor,
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDayClick(day, slot.slotCode);
+                      }}
+                    >
+                      <span>{twenty4HourTo12Hour(slot.slot.startTime)}</span>
+                      <div>
+                        {slot.transactionsCount > 0 && (
+                          <Badge
+                            count={slot.transactionsCount}
+                            size="small"
+                            style={{
+                              fontSize: "8px",
+                              minWidth: "12px",
+                              height: "12px",
+                            }}
+                          />
+                        )}
+                        {slot.carryForwardTransactionsCount > 0 && (
+                          <Badge
+                            count={slot.carryForwardTransactionsCount}
+                            size="small"
+                            style={{
+                              backgroundColor: token.colorWarning,
+                              fontSize: "8px",
+                              minWidth: "12px",
+                              height: "12px",
+                              marginLeft: "2px",
+                            }}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                {slotData.length > 8 && (
+                  <div
+                    style={{
+                      textAlign: "center",
+                      color: token.colorTextSecondary,
+                      fontSize: "9px",
+                    }}
+                  >
+                    +{slotData.length - 8} more slots
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </Tooltip>
+      );
+    },
+    [
+      getDayBackgroundColor,
+      handleDayClick,
+      selectedBrand,
+      selectedServiceCenter,
+      token,
+      daySlotData,
+      convertFloatToHoursMinutes,
+      twenty4HourTo12Hour,
+    ]
+  );
 
   const isLoading =
     profileLoading ||
@@ -788,7 +916,7 @@ const CalendarViewBookings = () => {
             </Title>
           </Col>
           <Col>
-            <Button type="dashed" onClick={() => navigate('/bookings')}>
+            <Button type="dashed" onClick={() => navigate("/bookings")}>
               Switch to Table View
             </Button>
           </Col>
@@ -797,7 +925,7 @@ const CalendarViewBookings = () => {
       style={{ borderRadius: "8px" }}
     >
       {/* Controls */}
-      <Row gutter={[16, 16]} style={{ marginBottom: '24px' }}>
+      <Row gutter={[16, 16]} style={{ marginBottom: "24px" }}>
         <Col span={6}>
           <Text strong>Month</Text>
           <Row gutter={8}>
@@ -806,16 +934,24 @@ const CalendarViewBookings = () => {
                 style={{ width: "100%" }}
                 allowClear={false}
                 picker="month"
-                value={dayjs().year(selectedYear).month(selectedMonth - 1)}
+                value={dayjs()
+                  .year(selectedYear)
+                  .month(selectedMonth - 1)}
                 format="YYYY-MM"
                 onChange={handleDateChange}
               />
             </Col>
             <Col>
-              <Button icon={<LeftOutlined />} onClick={() => navigateMonth('prev')} />
+              <Button
+                icon={<LeftOutlined />}
+                onClick={() => navigateMonth("prev")}
+              />
             </Col>
             <Col>
-              <Button icon={<RightOutlined />} onClick={() => navigateMonth('next')} />
+              <Button
+                icon={<RightOutlined />}
+                onClick={() => navigateMonth("next")}
+              />
             </Col>
           </Row>
         </Col>
@@ -834,23 +970,6 @@ const CalendarViewBookings = () => {
             />
           )}
         </Col>
-
-        <Col span={12}>
-          <Row gutter={8}>
-            <Col span={6}>
-              <Text strong>Advisors: {serviceAdvisors.length}</Text>
-            </Col>
-            <Col span={6}>
-              <Text strong>Technicians: {serviceTechnicians.length}</Text>
-            </Col>
-            <Col span={6}>
-              <Text strong>Slots per Day: {serviceAdvisors.length * timeSlots.length}</Text>
-            </Col>
-            <Col span={6}>
-              <Text strong>Tech Hours/Day: {serviceTechnicians.length * 10}h</Text>
-            </Col>
-          </Row>
-        </Col>
       </Row>
 
       {/* Calendar Grid */}
@@ -859,50 +978,59 @@ const CalendarViewBookings = () => {
           className="calendar-view-grid"
           style={{
             border: `1px solid ${token.colorBorder}`,
-            borderRadius: '6px',
-            overflow: 'hidden',
-            width: '100%'
+            borderRadius: "6px",
+            overflow: "hidden",
+            width: "100%",
           }}
         >
           {/* Header */}
           <div
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(7, 1fr)',
-              backgroundColor: token.colorBgContainer
+              display: "grid",
+              gridTemplateColumns: "repeat(7, 1fr)",
+              backgroundColor: token.colorBgContainer,
             }}
           >
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, index) => (
-              <div
-                key={day}
-                className="calendar-header"
-                style={{
-                  textAlign: 'center',
-                  padding: '12px',
-                  fontWeight: 'bold',
-                  borderRight: index < 6 ? `1px solid ${token.colorBorder}` : 'none',
-                  backgroundColor: token.colorBgContainer,
-                }}
-              >
-                {day}
-              </div>
-            ))}
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
+              (day, index) => (
+                <div
+                  key={day}
+                  className="calendar-header"
+                  style={{
+                    textAlign: "center",
+                    padding: "12px",
+                    fontWeight: "bold",
+                    borderRight:
+                      index < 6 ? `1px solid ${token.colorBorder}` : "none",
+                    backgroundColor: token.colorBgContainer,
+                  }}
+                >
+                  {day}
+                </div>
+              )
+            )}
           </div>
 
           {/* Calendar Body */}
           <div
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(7, 1fr)',
-              minHeight: 'auto'
+              display: "grid",
+              gridTemplateColumns: "repeat(7, 1fr)",
+              minHeight: "auto",
             }}
           >
             {calendarData.weeks.flat().map((day, index) => (
               <div
                 key={day.date}
                 style={{
-                  borderRight: (index + 1) % 7 !== 0 ? `1px solid ${token.colorBorder}` : 'none',
-                  borderBottom: Math.floor(index / 7) < calendarData.weeks.length - 1 ? `1px solid ${token.colorBorder}` : 'none'
+                  borderRight:
+                    (index + 1) % 7 !== 0
+                      ? `1px solid ${token.colorBorder}`
+                      : "none",
+                  borderBottom:
+                    Math.floor(index / 7) < calendarData.weeks.length - 1
+                      ? `1px solid ${token.colorBorder}`
+                      : "none",
                 }}
               >
                 {renderDay(day)}
@@ -913,19 +1041,47 @@ const CalendarViewBookings = () => {
       </Spin>
 
       {/* Legend */}
-      <Row style={{ marginTop: '16px' }} gutter={16}>
+      <Row style={{ marginTop: "16px" }} gutter={16}>
         <Col span={24}>
           <Text strong>Legend: </Text>
-          <span style={{ backgroundColor: token.colorSuccessBgHover, padding: '2px 8px', marginRight: '8px', borderRadius: '4px' }}>
+          <span
+            style={{
+              backgroundColor: token.colorSuccessBgHover,
+              padding: "2px 8px",
+              marginRight: "8px",
+              borderRadius: "4px",
+            }}
+          >
             Available
           </span>
-          <span style={{ backgroundColor: token.colorWarningBgHover, padding: '2px 8px', marginRight: '8px', borderRadius: '4px' }}>
+          <span
+            style={{
+              backgroundColor: token.colorWarningBgHover,
+              padding: "2px 8px",
+              marginRight: "8px",
+              borderRadius: "4px",
+            }}
+          >
             Warning (85%+ tech hours used)
           </span>
-          <span style={{ backgroundColor: token.colorErrorBgHover, padding: '2px 8px', marginRight: '8px', borderRadius: '4px' }}>
+          <span
+            style={{
+              backgroundColor: token.colorErrorBgHover,
+              padding: "2px 8px",
+              marginRight: "8px",
+              borderRadius: "4px",
+            }}
+          >
             Not Available
           </span>
-          <span style={{ backgroundColor: token.colorBgContainerDisabled, padding: '2px 8px', marginRight: '8px', borderRadius: '4px' }}>
+          <span
+            style={{
+              backgroundColor: token.colorBgContainerDisabled,
+              padding: "2px 8px",
+              marginRight: "8px",
+              borderRadius: "4px",
+            }}
+          >
             Disabled (Past/Holiday)
           </span>
         </Col>
@@ -942,7 +1098,6 @@ const CalendarViewBookings = () => {
         bookingStatuses={bookingStatuses}
         updateBookingLoading={updateBookingLoading}
         updateBookingSuccess={updateBookingSuccess}
-        showSendSMS={selectedBrand?.sendSMS}
         themeToken={token}
         bookingStatusConstants={bookingStatusConstants}
         selectedBrand={selectedBrand}

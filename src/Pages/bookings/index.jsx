@@ -72,7 +72,6 @@ const Bookings = () => {
   const dayRef = React.useRef(null);
   const dateMonthFormat = "YYYY-MM";
   const dateFormat = "YYYY-MM-DD";
-  const excludeStatusCodes = "CANCELLED, NO_SHOW";
 
   const {
     loading: profileLoading,
@@ -133,6 +132,14 @@ const Bookings = () => {
   const [availableAdvisorsModalOpen, setAvailableAdvisorsModalOpen] =
     React.useState(false);
   const [autoRefresh, setAutoRefresh] = React.useState(false);
+
+  // Dynamically generate excludeStatusCodes based on affectsCapacity
+  const excludeStatusCodes = React.useMemo(() => {
+    return bookingStatuses
+      .filter((status) => status.affectsCapacity === false)
+      .map((status) => status.code)
+      .join(", ");
+  }, [bookingStatuses]);
 
   React.useEffect(() => {
     const currentYear = dayjs().year();
@@ -199,7 +206,8 @@ const Bookings = () => {
       selectedMonth &&
       selectedYear &&
       selectedServiceCenter &&
-      selectedBrand
+      selectedBrand &&
+      bookingStatuses.length > 0
     ) {
       const startDate = dayjs()
         .year(selectedYear)
@@ -245,6 +253,8 @@ const Bookings = () => {
     selectedYear,
     selectedServiceCenter,
     selectedBrand,
+    bookingStatuses,
+    excludeStatusCodes,
   ]);
 
   React.useEffect(() => {
@@ -280,10 +290,10 @@ const Bookings = () => {
       monthDates.length &&
       vehicleOperations.length
     ) {
-      var operationMinHours = Math.min(
+      const operationMinHours = Math.min(
         ...vehicleOperations
+          .filter((item) => !item.isExtraService)
           .map((item) => item.timeHours)
-          .filter((timeHours) => timeHours !== 0)
       );
 
       const formatedDatesInMonth = monthDates.map((date) => {
@@ -401,6 +411,7 @@ const Bookings = () => {
         const allTransactions = dateTransactions.concat(
           carryForwardDateTransactions
         );
+
         const dateBookedHours =
           getTransactionsBookedHoursByDate(allTransactions);
         const remainingHours = techniciansTotalAvailableTime - dateBookedHours;
@@ -1011,7 +1022,6 @@ const Bookings = () => {
         bookingStatuses={bookingStatuses}
         updateBookingLoading={updateBookingLoading}
         updateBookingSuccess={updateBookingSuccess}
-        showSendSMS={selectedBrand?.sendSMS}
         themeToken={token}
         bookingStatusConstants={bookingStatusConstants}
         selectedBrand={selectedBrand}

@@ -17,6 +17,8 @@ import {
   Typography,
   Grid,
   Spin,
+  Steps,
+  Divider,
 } from "antd";
 
 import dayjs from "dayjs";
@@ -27,26 +29,13 @@ import {
   customerOTPVerify,
   customerSendOTP,
   getAvailableSlotsFetch,
-  getBookingTransactionsByDateAndServiceCenter,
-  getMasterHolidaysByMonth,
   getServiceCentersFetch,
-  getServiceStaff,
-  getStaffHolidaysByServiceCenter,
   getVehicleModelsFetch,
-  getVehicleOprationsAction,
-  getVehicleOprationsByMillageAction,
-  searchCustomersByMobileRegOrVinNumber,
-  getServiceCenterEmployeeLeaves,
   createNewPublicBooking,
-  getRamadanPeriod,
   getBrandsAction,
   setSelectedBrand,
 } from "../../redux/actions";
 import {
-  getAvailableTechniciansByDate,
-  getTechniciansTotalAvailableTime,
-  getTransactionsBookedHoursByDate,
-  getTransactionsByDate,
   padTo2Digits,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
@@ -54,9 +43,12 @@ import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
   RightOutlined,
+  UserOutlined,
+  CarOutlined,
+  CalendarOutlined,
+  CheckOutlined,
 } from "@ant-design/icons";
 import types from "../../redux/types";
-import { rolesConstants } from "../../constants";
 
 import moment from "moment";
 import { useLocation } from "react-router-dom";
@@ -100,28 +92,6 @@ const UserBooking = () => {
     (state) => state.serviceCenters
   );
 
-  const { loading: vehicleOperationsLoading, list: vehicleOperations } =
-    useSelector((state) => state.vehicleOperations);
-
-  const { loading: serviceCenterStaffLoading, list: serviceCenterStaff } =
-    useSelector((state) => state.serviceCenterStaff);
-
-  const { loading: staffHolidaysLoading, list: staffHolidays } = useSelector(
-    (state) => state.staffHolidays.byMonthAndServiceCenter
-  );
-
-  const {
-    loading: serviceCenterEmployeesLeavesLoading,
-    list: serviceCenterEmployeesLeaves,
-  } = useSelector((state) => state.serviceCenterEmployeesLeaves);
-
-  const { byDateAndServiceCenter: byDateAndServiceCenterBookings } =
-    useSelector((state) => state.bookingTransactions);
-
-  const { loading: ramadanPeriodLoading, data: ramadanPeriod } = useSelector(
-    (state) => state.ramadanPeriod
-  );
-
   const {
     otpSentLoading,
     otpSentSuccess,
@@ -132,16 +102,9 @@ const UserBooking = () => {
     bookingErrorMessage,
   } = useSelector((state) => state.publicUserBooking);
 
-  const { loading: bookingTransactionsLoading, list: bookingTransactions } =
-    byDateAndServiceCenterBookings;
-
   const { loading: customerLoading, data: customer } = useSelector(
     (state) => state.customerDetail
   );
-  const {
-    loading: vehicleOperationsByMillageLoading,
-    list: vehicleOperationsByMillage,
-  } = useSelector((state) => state.vehicleOperationsByMillage);
 
   const [selectedDate, setSelectedDate] = useState(dayjs().format(dateFormat));
   const [screenSelectedBrand, setScreenSelectedBrand] = React.useState(null);
@@ -151,19 +114,10 @@ const UserBooking = () => {
   const [selectedServiceCenter, setSelectedServiceCenter] =
     React.useState(null);
 
-  const [serviceAdvisors, setServiceAdvisors] = React.useState([]);
-  const [serviceTechnicians, setServiceTechnicians] = React.useState([]);
-  const [serviceCenterEmployeeIds, setServiceCenterEmployeeIds] =
-    React.useState([]);
-
-  const [initialRemainingHours, setInitialRemainingHours] = React.useState(0);
-  const [remainingHours, setRemainingHours] = React.useState(0);
   const [whatsappChanged, setWhatsappChanged] = React.useState(false);
-  const [searchBy, setSearchBy] = React.useState("");
   const [userPhoneNumber, setUserPhoneNumber] = React.useState(null);
   const [step, setStep] = React.useState(1);
-  const [selectedVehicleModel, setSelectedVehicleModel] = React.useState(null);
-  const [kmReading, setkmReading] = React.useState("");
+  const [subStep, setSubStep] = React.useState(1); // For Step 3 sub-steps
 
   const [timeLeft, setTimeLeft] = useState(0);
   const otpInputRef = useRef(null);
@@ -187,7 +141,6 @@ const UserBooking = () => {
       }
       dispatch(setSelectedBrand(brand));
       setScreenSelectedBrand(brand);
-      // Sync the form field with the selected brand
       mobileNumberForm.setFieldsValue({
         brandCode: brand.brandCode,
       });
@@ -198,17 +151,6 @@ const UserBooking = () => {
     if (screenSelectedBrand) {
       dispatch(getVehicleModelsFetch(navigate, screenSelectedBrand.brandCode));
       dispatch(getServiceCentersFetch(navigate, screenSelectedBrand.brandCode));
-      dispatch(
-        getVehicleOprationsAction(navigate, screenSelectedBrand.brandCode)
-      );
-      dispatch(
-        getVehicleOprationsByMillageAction(
-          navigate,
-          screenSelectedBrand.brandCode
-        )
-      );
-      const currentYear = dayjs().year();
-      dispatch(getRamadanPeriod(navigate, currentYear));
     }
   }, [dispatch, navigate, screenSelectedBrand]);
 
@@ -232,34 +174,13 @@ const UserBooking = () => {
   }, [userForm, serviceCenters]);
 
   React.useEffect(() => {
-    if (screenSelectedBrand && selectedServiceCenter) {
-      dispatch(
-        getServiceStaff(
-          navigate,
-          selectedServiceCenter.code,
-          screenSelectedBrand.brandCode
-        )
-      );
-    }
-  }, [dispatch, navigate, selectedServiceCenter, screenSelectedBrand]);
-
-  React.useEffect(() => {
     if (screenSelectedBrand && selectedDate && selectedServiceCenter) {
       const code = selectedServiceCenter.code;
       const fdate = dayjs(selectedDate).format("MMM,DD YYYY");
-      const startDate = dayjs(selectedDate).format("YYYY-MM-DD");
-      const endDate = dayjs(selectedDate).format("YYYY-MM-DD");
       userForm.setFieldsValue({
         slotCode: null,
       });
-      dispatch(
-        getBookingTransactionsByDateAndServiceCenter(navigate, {
-          startDate,
-          endDate,
-          serviceCenterCode: code,
-          brandCode: screenSelectedBrand?.brandCode,
-        })
-      );
+
       dispatch(
         getAvailableSlotsFetch(
           navigate,
@@ -268,132 +189,14 @@ const UserBooking = () => {
           screenSelectedBrand.brandCode
         )
       );
-
-      dispatch(
-        getStaffHolidaysByServiceCenter(
-          navigate,
-          startDate,
-          code,
-          screenSelectedBrand.brandCode,
-          "date"
-        )
-      );
-
-      dispatch(
-        getMasterHolidaysByMonth(
-          navigate,
-          screenSelectedBrand.brandCode,
-          startDate,
-          "date"
-        )
-      );
     }
   }, [
     dispatch,
     navigate,
     screenSelectedBrand,
-    screenSelectedBrand?.brandCode,
     selectedDate,
     selectedServiceCenter,
     userForm,
-  ]);
-
-  React.useEffect(() => {
-    if (
-      selectedDate &&
-      serviceCenterEmployeeIds.length &&
-      screenSelectedBrand
-    ) {
-      const date = dayjs(selectedDate).format("YYYY-MM-DD");
-      const obj = {
-        date: date,
-        employeeIds: serviceCenterEmployeeIds,
-        brandCode: screenSelectedBrand.brandCode,
-      };
-      dispatch(getServiceCenterEmployeeLeaves(navigate, obj, "date"));
-    }
-  }, [
-    dispatch,
-    navigate,
-    selectedDate,
-    serviceCenterEmployeeIds,
-    screenSelectedBrand,
-  ]);
-
-  React.useEffect(() => {
-    const employeeIds = [];
-    if (serviceCenterStaff.length) {
-      const advisors = serviceCenterStaff.filter((item) => {
-        if (!employeeIds.includes(item.employeeId)) {
-          employeeIds.push(item.employeeId);
-        }
-        return item.roleCode === rolesConstants.SERVICE_ADVISOR;
-      });
-
-      const technicians = serviceCenterStaff.filter((item) => {
-        if (!employeeIds.includes(item.employeeId)) {
-          employeeIds.push(item.employeeId);
-        }
-        return item.roleCode === rolesConstants.SERVICE_TECHNICIAN;
-      });
-
-      setServiceAdvisors(advisors);
-      setServiceTechnicians(technicians);
-      setServiceCenterEmployeeIds(employeeIds);
-    }
-  }, [serviceCenterStaff]);
-
-  React.useEffect(() => {
-    if (selectedDate && serviceTechnicians.length) {
-      const availableTechnicians = serviceTechnicians.filter((technician) => {
-        return !staffHolidays.find(
-          (holiday) =>
-            holiday.userId === technician.userId &&
-            holiday.date === selectedDate
-        );
-      });
-      const formattedDate = dayjs(selectedDate);
-      const isRamadanPeriod = ramadanPeriod
-        ? formattedDate.isBetween(
-            dayjs(ramadanPeriod.fromDate),
-            dayjs(ramadanPeriod.toDate),
-            null,
-            "[]"
-          )
-        : false;
-      const techniciansAvailableTime = getTechniciansTotalAvailableTime(
-        availableTechnicians.length,
-        100,
-        isRamadanPeriod
-      );
-      const transactions = bookingTransactions.filter(
-        (bookingTransaction) => bookingTransaction.bookingDate === selectedDate
-      );
-      let dateBookedHours = 0;
-      for (var transaction of transactions) {
-        let transactionDoneTime = 0;
-        const transactionOperations = transaction.vehicleOperations;
-        transactionDoneTime = transactionOperations.reduce(
-          (accumulator, operationItem) => {
-            return (accumulator += operationItem.timeHours);
-          },
-          0
-        );
-        dateBookedHours += transactionDoneTime;
-      }
-      const remainingHours = techniciansAvailableTime - dateBookedHours;
-      setRemainingHours(remainingHours);
-      setInitialRemainingHours(remainingHours);
-    } else {
-      setRemainingHours(0);
-      setInitialRemainingHours(0);
-    }
-  }, [
-    selectedDate,
-    staffHolidays,
-    serviceTechnicians,
-    bookingTransactions,
-    ramadanPeriod,
   ]);
 
   useEffect(() => {
@@ -409,33 +212,16 @@ const UserBooking = () => {
         otpInputRef.current?.focus();
       }
       if (otpVerifySuccess) {
-        dispatch(
-          searchCustomersByMobileRegOrVinNumber(navigate, {
-            mobileNumber: userPhoneNumber,
-            brandCode: screenSelectedBrand?.brandCode,
-          })
-        );
         setStep(3);
       }
     }
-  }, [
-    dispatch,
-    navigate,
-    userPhoneNumber,
-    step,
-    otpVerifySuccess,
-    otpSentSuccess,
-    screenSelectedBrand,
-  ]);
+  }, [dispatch, navigate, step, otpVerifySuccess, otpSentSuccess]);
 
   React.useEffect(() => {
     if (customer && step === 3) {
       const vehicleModelCode = customer.vehicleModelCode
         ? Number(customer.vehicleModelCode)
         : "";
-      const model = vehicleModels.find((item) => item.id === vehicleModelCode);
-      setSelectedVehicleModel(model);
-      setkmReading(customer.kmReading);
       const formDataValues = {
         customerMobile: customer.customerMobile
           ? customer.customerMobile
@@ -455,118 +241,88 @@ const UserBooking = () => {
       };
       userForm.setFieldsValue(formDataValues);
     }
-  }, [step, userForm, searchBy, customer, vehicleModels, userPhoneNumber]);
+  }, [step, userForm, customer, vehicleModels, userPhoneNumber]);
 
   useEffect(() => {
     if (bookingSuccess) {
       setStep(4);
+      setSubStep(1); // Reset sub-step
     }
   }, [bookingSuccess]);
 
-  const handleOperationValuesSelect = (value) => {
-    if (value) {
-      const operation = vehicleOperations.find((item) => item.id === value);
-      const operationHours = operation ? operation.timeHours : 0;
-      setRemainingHours((prev) => prev - operationHours);
+  // Reset sub-step when entering step 3
+  useEffect(() => {
+    if (step === 3) {
+      setSubStep(1);
+    }
+  }, [step]);
+
+  const handleNextSubStep = async () => {
+    try {
+      // Validate current sub-step fields
+      let fieldsToValidate = [];
+      if (subStep === 1) {
+        fieldsToValidate = [
+          "customerMobile",
+          "customerWhatsappNumber",
+          "customerName",
+          "customerEmail",
+        ];
+      } else if (subStep === 2) {
+        fieldsToValidate = [
+          "vehicleRegNo",
+          "vinNumber",
+          "vehicleModelId",
+          "vehicleModelYear",
+          "KmReading",
+        ];
+      } else if (subStep === 3) {
+        fieldsToValidate = ["serviceCenterCode", "date", "slotCode"];
+      }
+
+      await userForm.validateFields(fieldsToValidate);
+      if (subStep < 4) {
+        setSubStep(subStep + 1);
+      }
+    } catch (error) {
+      console.log("Validation failed:", error);
     }
   };
 
-  const handleOperationValuesDeSelect = (value) => {
-    if (value) {
-      const operation = vehicleOperations.find((item) => item.id === value);
-      const operationHours = operation ? operation.timeHours : 0;
-      setRemainingHours((prev) => prev + operationHours);
+  const handlePrevSubStep = () => {
+    if (subStep > 1) {
+      setSubStep(subStep - 1);
     }
   };
 
   const submitForm = async (values) => {
-    const requestData = {
-      ...values,
-      date: values.date.format("MMM,DD YYYY"),
-      location: selectedServiceCenter.code,
-      timeslot: values.slotCode,
-      vehicleModel: values.vehicleModelId.toString(),
-      vehicleModelYear: values.vehicleModelYear.toString(),
-      sendSmsToCustomer: true,
-      isPublicUser: true,
-      brandCode: screenSelectedBrand.brandCode,
-    };
-
-    const searchedVehicleOperations = vehicleOperationsByMillage.filter(
-      (item) => {
-        return (
-          item.vehicleModelType === selectedVehicleModel.type &&
-          requestData["KmReading"] >= item.fromKmMillage &&
-          requestData["KmReading"] <= item.toKmMillage
-        );
-      }
-    );
-    const searchedVehicleOperationIds = searchedVehicleOperations.map(
-      (item1) => {
-        return item1.operationId;
-      }
-    );
-    const searchedHours = searchedVehicleOperations.reduce(
-      (accumulator, operation) => {
-        return accumulator + Number(operation.operationHours);
-      },
-      0
-    );
-    const defaultId = 3;
-    let defaultHours = 0;
-    const defaultOperation = vehicleOperations.find(
-      (item) => item.id === defaultId
-    );
-    if (defaultOperation) {
-      defaultHours = defaultOperation.timeHours;
-    }
-    requestData["vehicleOperationIds"] = searchedVehicleOperationIds.length
-      ? searchedVehicleOperationIds
-      : [defaultId];
-    const selectedTimeHours = searchedHours ? searchedHours : defaultHours;
-    const dateTransactions = getTransactionsByDate(
-      bookingTransactions,
-      selectedDate
-    );
-    const availableTechnicians = getAvailableTechniciansByDate(
-      serviceTechnicians,
-      selectedDate,
-      staffHolidays,
-      serviceCenterEmployeesLeaves
-    );
-    const formattedDate = dayjs(selectedDate);
-    const isRamadanPeriod = ramadanPeriod
-      ? formattedDate.isBetween(
-          dayjs(ramadanPeriod.fromDate),
-          dayjs(ramadanPeriod.toDate),
-          null,
-          "[]"
-        )
-      : false;
-    const techniciansAvailableTime = getTechniciansTotalAvailableTime(
-      availableTechnicians.length,
-      100,
-      isRamadanPeriod
-    );
-    const dateBookedHours = getTransactionsBookedHoursByDate(dateTransactions);
-    const technicianRemainingHours = techniciansAvailableTime - dateBookedHours;
-    if (technicianRemainingHours < selectedTimeHours) {
-      message.error(
-        "Unfortunately, booking can not be done on this date, please change the date and slot and try again."
-      );
+    // Only allow submission if on the final sub-step
+    if (subStep !== 4) {
+      console.log("Preventing submission - not on final step. Current subStep:", subStep);
       return;
     }
+
+    console.log("Submit Form Values:", values);
+
+    // Use selectedDate state if form date is not available
+    const bookingDate = values.date
+      ? values.date.format("MMM,DD YYYY")
+      : dayjs(selectedDate, dateFormat).format("MMM,DD YYYY");
+
+    const requestData = {
+      ...values,
+      date: bookingDate,
+      location: selectedServiceCenter?.code,
+      timeslot: values.slotCode,
+      vehicleModel: values.vehicleModelId ? values.vehicleModelId.toString() : "",
+      vehicleModelYear: values.vehicleModelYear ? values.vehicleModelYear.toString() : "",
+      sendSmsToCustomer: true,
+      isPublicUser: true,
+      brandCode: screenSelectedBrand?.brandCode,
+    };
+
+    console.log("Request Data:", requestData);
     dispatch(createNewPublicBooking(navigate, requestData));
-    const startDate = dayjs(selectedDate).format("YYYY-MM-DD");
-    const endDate = dayjs(selectedDate).format("YYYY-MM-DD");
-    dispatch(
-      getBookingTransactionsByDateAndServiceCenter(navigate, {
-        startDate,
-        endDate,
-        serviceCenterCode: selectedServiceCenter.code,
-        brandCode: screenSelectedBrand?.brandCode,
-      })
-    );
   };
 
   const handleResendOTP = () => {
@@ -723,6 +479,7 @@ const UserBooking = () => {
           const payload = {
             mobileNumber: `971${userPhoneNumber}`,
             otp: values.otp,
+            brandCode: screenSelectedBrand?.brandCode,
           };
           dispatch(customerOTPVerify(navigate, payload));
         }}
@@ -817,427 +574,562 @@ const UserBooking = () => {
     );
   };
 
-  const renderStepThree = () => {
-    const isSmallScreen = screens.xs;
+  // Progress Indicator Component
+  const renderProgressIndicator = () => {
+    const steps = [
+      { icon: <UserOutlined />, title: "Personal" },
+      { icon: <CarOutlined />, title: "Vehicle" },
+      { icon: <CalendarOutlined />, title: "Booking" },
+      { icon: <CheckOutlined />, title: "Review" },
+    ];
+
     return (
-      <Form
-        form={userForm}
-        layout="vertical"
-        className="row-col"
-        autoComplete="off"
-        scrollToFirstError={true}
-        initialValues={{
-          date: dayjs(selectedDate, dateFormat),
-        }}
-        onFinish={submitForm}
-      >
-        <Row>
-          <Col span={24}>
-            <Form.Item
-              style={{ marginBottom: 4 }}
-              label="Mobile Number"
-              labelStyle={{ fontSize: "10px" }}
-              name="customerMobile"
-              type="text"
-              rules={[
-                {
-                  required: true,
-                  message: "Please input Mobile Number",
-                },
-                // {
-                //   pattern: /^(?:2|3|4|6|7|9|50|51|52|55|56|57|58|59)[0-9]{7}$/,
-                //   message: "Please enter a valid Mobile number",
-                // },
-              ]}
+      <div className="sub-step-progress">
+        {steps.map((s, index) => (
+          <div key={index} className="progress-step-wrapper">
+            <div
+              className={`progress-step ${
+                subStep > index + 1 ? "completed" : ""
+              } ${subStep === index + 1 ? "active" : ""}`}
             >
-              <Input
-                disabled={true}
-                size={isSmallScreen ? "middle" : "large"}
-                addonBefore="+971"
-                type="number"
-                placeholder="Mobile Number(9 Digits) e.g; 50xxxxxxx"
-                count={{
-                  show: true,
-                  len: 9,
-                }}
-                onChange={(e) => {
-                  if (!whatsappChanged) {
-                    userForm.setFieldsValue({
-                      customerWhatsappNumber: e.target.value,
-                    });
-                  }
-                }}
+              <div className="progress-icon">{s.icon}</div>
+            </div>
+            {!screens.xs && <div className="progress-title">{s.title}</div>}
+            {index < steps.length - 1 && (
+              <div
+                className={`progress-line ${
+                  subStep > index + 1 ? "completed" : ""
+                }`}
               />
-            </Form.Item>
-          </Col>
-        </Row>
-        <Row>
-          <Col span={24}>
-            <Form.Item
-              style={{ marginBottom: 4 }}
-              label="Whatsapp Number"
-              name="customerWhatsappNumber"
-              autoFocus={true}
-              rules={[
-                {
-                  required: true,
-                  message: "Please input Whatsapp number!",
-                },
-                // {
-                //   pattern: /^(?:2|3|4|6|7|9|50|51|52|55|56|57|58|59)[0-9]{7}$/,
-                //   message: "Please enter a valid Whatsapp number",
-                // },
-              ]}
-            >
-              <Input
-                // size="large"
-                size={isSmallScreen ? "middle" : "large"}
-                addonBefore="+971"
-                type="number"
-                placeholder="Whatsapp Number(9 Digits) e.g; 503817063"
-                count={{
-                  show: true,
-                  len: 9,
-                }}
-                onChange={(e) => {
-                  setWhatsappChanged(true);
-                }}
-              />
-            </Form.Item>
-          </Col>
-        </Row>
-        <Row>
-          <Col span={24}>
-            <Form.Item
-              style={{ marginBottom: 4 }}
-              label="Full Name"
-              name="customerName"
-              type="text"
-              rules={[
-                {
-                  required: true,
-                  message: "Please input Full Name!",
-                },
-              ]}
-            >
-              <Input
-                // size="large"
-                size={isSmallScreen ? "middle" : "large"}
-                placeholder="Full Name"
-              />
-            </Form.Item>
-          </Col>
-        </Row>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  };
 
+  // Sub-step 1: Personal Information
+  const renderSubStep1 = (isSmallScreen) => (
+    <div className="sub-step-content">
+      <Title level={4} style={{ marginBottom: 16 }}>
+        <UserOutlined style={{ marginRight: 8 }} />
+        Personal Information
+      </Title>
+      <Row>
+        <Col span={24}>
+          <Form.Item
+            style={{ marginBottom: 12 }}
+            label="Mobile Number"
+            name="customerMobile"
+            type="text"
+            rules={[
+              {
+                required: true,
+                message: "Please input Mobile Number",
+              },
+            ]}
+          >
+            <Input
+              disabled={true}
+              size={isSmallScreen ? "middle" : "large"}
+              addonBefore="+971"
+              type="number"
+              placeholder="Mobile Number(9 Digits) e.g; 50xxxxxxx"
+              count={{
+                show: true,
+                len: 9,
+              }}
+              onChange={(e) => {
+                if (!whatsappChanged) {
+                  userForm.setFieldsValue({
+                    customerWhatsappNumber: e.target.value,
+                  });
+                }
+              }}
+            />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row>
+        <Col span={24}>
+          <Form.Item
+            style={{ marginBottom: 12 }}
+            label="Whatsapp Number"
+            name="customerWhatsappNumber"
+            autoFocus={true}
+            rules={[
+              {
+                required: true,
+                message: "Please input Whatsapp number!",
+              },
+            ]}
+          >
+            <Input
+              size={isSmallScreen ? "middle" : "large"}
+              addonBefore="+971"
+              type="number"
+              placeholder="Whatsapp Number(9 Digits) e.g; 503817063"
+              count={{
+                show: true,
+                len: 9,
+              }}
+              onChange={(e) => {
+                setWhatsappChanged(true);
+              }}
+            />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row>
+        <Col span={24}>
+          <Form.Item
+            style={{ marginBottom: 12 }}
+            label="Full Name"
+            name="customerName"
+            type="text"
+            rules={[
+              {
+                required: true,
+                message: "Please input Full Name!",
+              },
+            ]}
+          >
+            <Input
+              size={isSmallScreen ? "middle" : "large"}
+              placeholder="Full Name"
+            />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row>
+        <Col span={24}>
+          <Form.Item
+            style={{ marginBottom: 12 }}
+            label="Email Address"
+            name="customerEmail"
+            type="email"
+            rules={[
+              {
+                required: true,
+                type: "email",
+                message: "Please input a valid Email address",
+              },
+            ]}
+          >
+            <Input
+              size={isSmallScreen ? "middle" : "large"}
+              placeholder="Email Address"
+            />
+          </Form.Item>
+        </Col>
+      </Row>
+    </div>
+  );
+
+  // Sub-step 2: Vehicle Details
+  const renderSubStep2 = (isSmallScreen) => (
+    <div className="sub-step-content">
+      <Title level={4} style={{ marginBottom: 16 }}>
+        <CarOutlined style={{ marginRight: 8 }} />
+        Vehicle Details
+      </Title>
+      <Row>
+        <Col span={24}>
+          <Form.Item
+            style={{ marginBottom: 12 }}
+            label="Vehicle Registration Number"
+            name="vehicleRegNo"
+            type="text"
+            rules={[
+              {
+                required: true,
+                message: "Please input Vehicle Registration Number!",
+              },
+            ]}
+          >
+            <Input
+              size={isSmallScreen ? "middle" : "large"}
+              placeholder="Vehicle Registration Number"
+            />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row>
+        <Col span={24}>
+          <Form.Item
+            style={{ marginBottom: 12 }}
+            label="Vehicle Identification Number (VIN)"
+            name="vinNumber"
+            type="text"
+            rules={[
+              {
+                required: true,
+                message: "Please input Vehicle Identification Number!",
+              },
+            ]}
+          >
+            <Input
+              size={isSmallScreen ? "middle" : "large"}
+              placeholder="Vehicle Identification Number"
+            />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row>
+        <Col span={24}>
+          <Form.Item
+            style={{ marginBottom: 12 }}
+            label="Vehicle Model"
+            name="vehicleModelId"
+            rules={[
+              {
+                required: true,
+                message: "Please select Vehicle Model!",
+              },
+            ]}
+          >
+            <Select
+              size={isSmallScreen ? "middle" : "large"}
+              placeholder="Vehicle Model"
+              onChange={(value) => {}}
+            >
+              {vehicleModels.map((vehicleModel) => {
+                return (
+                  <Select.Option key={vehicleModel.id} value={vehicleModel.id}>
+                    {vehicleModel.desc}
+                  </Select.Option>
+                );
+              })}
+            </Select>
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row>
+        <Col span={24}>
+          <Form.Item
+            style={{ marginBottom: 12 }}
+            label="Vehicle Model Year"
+            name="vehicleModelYear"
+            type="number"
+            rules={[
+              {
+                required: true,
+                message: "Please input Vehicle Model Year!",
+              },
+            ]}
+          >
+            <Input
+              size={isSmallScreen ? "middle" : "large"}
+              type="number"
+              placeholder="Vehicle Model Year"
+            />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row>
+        <Col span={24}>
+          <Form.Item
+            style={{ marginBottom: 12 }}
+            label="Mileage (KM)"
+            name="KmReading"
+            type="text"
+            rules={[
+              {
+                required: true,
+                message: "Please input Vehicle Mileage in Kilo Meter!",
+              },
+            ]}
+          >
+            <Input
+              size={isSmallScreen ? "middle" : "large"}
+              addonAfter="KM"
+              type="number"
+              placeholder="Vehicle Mileage(KM)"
+              onChange={(e) => {}}
+            />
+          </Form.Item>
+        </Col>
+      </Row>
+    </div>
+  );
+
+  // Sub-step 3: Booking Details
+  const renderSubStep3 = (isSmallScreen) => (
+    <div className="sub-step-content">
+      <Title level={4} style={{ marginBottom: 16 }}>
+        <CalendarOutlined style={{ marginRight: 8 }} />
+        Booking Details
+      </Title>
+      {selectedServiceCenter && (
         <Row>
           <Col span={24}>
             <Form.Item
-              style={{ marginBottom: 4 }}
-              label="Email Address"
-              name="customerEmail"
-              type="email"
+              style={{ marginBottom: 12 }}
+              label="Service Center"
+              name="serviceCenterCode"
               rules={[
                 {
                   required: true,
-                  type: "email",
-                  message: "Please input a valid Email address",
+                  message: "Please select Service Center!",
                 },
               ]}
             >
-              <Input
-                // size="large"
+              <Select
                 size={isSmallScreen ? "middle" : "large"}
-                placeholder="Email Address"
-              />
-            </Form.Item>
-          </Col>
-        </Row>
-
-        {selectedServiceCenter && (
-          <Row>
-            <Col span={24}>
-              <Form.Item
-                style={{ marginBottom: 4 }}
-                label="Service Center"
-                name="serviceCenterCode"
-                rules={[
-                  {
-                    required: true,
-                    message: "Please select ServiceCenter!",
-                  },
-                ]}
+                placeholder="Service Center"
+                onChange={(value) => {
+                  const center = filteredServiceCenters.find(
+                    (item) => item.code === value
+                  );
+                  setSelectedServiceCenter(center);
+                }}
               >
-                <Select
-                  // defaultValue={selectedServiceCenter.code}
-                  // size="large"
-                  size={isSmallScreen ? "middle" : "large"}
-                  placeholder="Service Center"
-                  onChange={(value) => {
-                    const center = filteredServiceCenters.find(
-                      (item) => item.code === value
-                    );
-                    setSelectedServiceCenter(center);
+                {filteredServiceCenters.map((serviceCenter) => {
+                  return (
+                    <Select.Option
+                      key={serviceCenter.code}
+                      value={serviceCenter.code}
+                    >
+                      {serviceCenter.name}
+                    </Select.Option>
+                  );
+                })}
+              </Select>
+            </Form.Item>
+          </Col>
+        </Row>
+      )}
+      <Row>
+        <Col span={24}>
+          <Form.Item
+            style={{ marginBottom: 12 }}
+            label="Service Date"
+            name="date"
+            rules={[
+              {
+                required: true,
+                message: "Please select date!",
+              },
+            ]}
+          >
+            <DatePicker
+              allowClear={false}
+              disabledDate={(current) => {
+                let customDate = moment().format("YYYY-MM-DD");
+                return current && current < moment(customDate, "YYYY-MM-DD");
+              }}
+              size={isSmallScreen ? "middle" : "large"}
+              style={{ width: "100%" }}
+              onChange={(date, dateString) => {
+                const todayDate = date.date();
+                const month = date.month() + 1;
+                const year = date.year();
+                const dateStr = `${padTo2Digits(year)}-${padTo2Digits(
+                  month
+                )}-${padTo2Digits(todayDate)}`;
+                setSelectedDate(dateStr);
+              }}
+            />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row>
+        <Col span={24}>
+          <Form.Item
+            style={{ marginBottom: 12 }}
+            label="Select Time Slot"
+            name="slotCode"
+            rules={[
+              {
+                required: true,
+                message: "Please select time slot!",
+              },
+            ]}
+          >
+            <Select
+              size={isSmallScreen ? "middle" : "large"}
+              placeholder={
+                availableSlotsLoading
+                  ? "Loading Time Slots, Please Wait..."
+                  : "Select Time Slot"
+              }
+              disabled={availableSlotsLoading}
+              loading={availableSlotsLoading}
+              notFoundContent={
+                <div
+                  style={{
+                    padding: "16px 0px",
+                    textAlign: "center",
                   }}
                 >
-                  {filteredServiceCenters.map((serviceCenter) => {
-                    return (
-                      <Select.Option value={serviceCenter.code}>
-                        {serviceCenter.name}
-                      </Select.Option>
-                    );
-                  })}
-                </Select>
-              </Form.Item>
+                  <Empty
+                    description={
+                      <div className="ant-empty-description">
+                        <span>{`No slot available at `}</span>
+                        <span
+                          style={{ color: colorPrimary, fontWeight: "600" }}
+                        >
+                          {selectedServiceCenter && selectedServiceCenter.name}
+                        </span>
+                        <span>{` on `}</span>
+                        <span
+                          style={{ color: colorPrimary, fontWeight: "600" }}
+                        >
+                          {dayjs(selectedDate).format("MMM, DD YYYY")}.
+                        </span>
+                      </div>
+                    }
+                  />
+                </div>
+              }
+            >
+              {availableSlots.map((slot) => {
+                return (
+                  <Select.Option key={slot.code} value={slot.code}>
+                    {twenty4HourTo12Hour(slot.startTime)}
+                  </Select.Option>
+                );
+              })}
+            </Select>
+          </Form.Item>
+        </Col>
+      </Row>
+    </div>
+  );
+
+  // Sub-step 4: Review and Confirm
+  const renderSubStep4 = (isSmallScreen) => {
+    const formValues = userForm.getFieldsValue(true);
+    console.log("Form Values:", formValues); // Debugging line
+    console.log("Selected Service Center State:", selectedServiceCenter);
+    console.log("Selected Date State:", selectedDate);
+
+    const selectedModel = vehicleModels.find(
+      (m) => m.id === formValues.vehicleModelId
+    );
+    const selectedSlot = availableSlots.find(
+      (s) => s.code === formValues.slotCode
+    );
+
+    return (
+      <div className="sub-step-content">
+        <Title level={4} style={{ marginBottom: 16 }}>
+          <CheckOutlined style={{ marginRight: 8 }} />
+          Review & Confirm
+        </Title>
+
+        <div className="review-section">
+          <Text strong style={{ fontSize: 16 }}>
+            Personal Information
+          </Text>
+          <Divider style={{ margin: "12px 0" }} />
+          <Row gutter={[8, 8]}>
+            <Col span={8}>
+              <Text type="secondary">Name:</Text>
+            </Col>
+            <Col span={16}>
+              <Text strong>{formValues.customerName}</Text>
+            </Col>
+            <Col span={8}>
+              <Text type="secondary">Email:</Text>
+            </Col>
+            <Col span={16}>
+              <Text strong>{formValues.customerEmail}</Text>
+            </Col>
+            <Col span={8}>
+              <Text type="secondary">Mobile:</Text>
+            </Col>
+            <Col span={16}>
+              <Text strong>+971{formValues.customerMobile}</Text>
+            </Col>
+            <Col span={8}>
+              <Text type="secondary">WhatsApp:</Text>
+            </Col>
+            <Col span={16}>
+              <Text strong>+971{formValues.customerWhatsappNumber}</Text>
             </Col>
           </Row>
-        )}
-        <Row>
-          <Col span={24}>
-            <Form.Item
-              style={{ marginBottom: 4 }}
-              label="Vehicle Registeration Number"
-              name="vehicleRegNo"
-              type="text"
-              rules={[
-                {
-                  required: true,
-                  message: "Please input Vehicle Registeration Number!",
-                },
-              ]}
-            >
-              <Input
-                // size="large"
-                size={isSmallScreen ? "middle" : "large"}
-                placeholder="Vehicle Registeration Number"
-              />
-            </Form.Item>
-          </Col>
-        </Row>
-        <Row>
-          <Col span={24}>
-            <Form.Item
-              style={{ marginBottom: 4 }}
-              label="Vehicle Identification Number(VIN NUMBER)"
-              name="vinNumber"
-              type="text"
-              rules={[
-                {
-                  required: true,
-                  message: "Please input Vehicle Identification Number!",
-                },
-              ]}
-            >
-              <Input
-                placeholder="Vehicle Identification Number"
-                // disabled={customerLoading}
-                // onPressEnter={(e) => {
-                //   setSearchBy("VIN_NUMBER");
-                //   const value = e.target.value;
-                //   if (
-                //     userForm.getFieldError("vinNumber")?.length === 0 &&
-                //     value !== ""
-                //   ) {
-                //     dispatch(
-                //       searchCustomersByMobileRegOrVinNumber(
-                //         navigate,
-                //         null,
-                //         null,
-                //         value
-                //       )
-                //     );
-                //   }
-                // }}
-              />
-            </Form.Item>
-          </Col>
-        </Row>
-        <Row>
-          <Col span={24}>
-            <Form.Item
-              style={{ marginBottom: 4 }}
-              label="Vehicle Model"
-              name="vehicleModelId"
-              rules={[
-                {
-                  required: true,
-                  message: "Please select Vehicle Model!",
-                },
-              ]}
-            >
-              <Select
-                // size="large"
-                size={isSmallScreen ? "middle" : "large"}
-                placeholder="Vehicle Model"
-                onChange={(value) => {
-                  const model = vehicleModels.find((item) => item.id === value);
-                  setSelectedVehicleModel(model);
-                }}
-              >
-                {vehicleModels.map((vehicleModel) => {
-                  return (
-                    <Select.Option value={vehicleModel.id}>
-                      {vehicleModel.desc}
-                    </Select.Option>
-                  );
-                })}
-              </Select>
-            </Form.Item>
-          </Col>
-        </Row>
+        </div>
 
-        <Row>
-          <Col span={24}>
-            <Form.Item
-              style={{ marginBottom: 4 }}
-              label="Vehicle Model Year"
-              name="vehicleModelYear"
-              type="number"
-              rules={[
-                {
-                  required: true,
-                  message: "Please input Vehicle Model Year!",
-                },
-              ]}
-            >
-              <Input
-                // size="large"
-                size={isSmallScreen ? "middle" : "large"}
-                type="number"
-                placeholder="Vehicle Model Year"
-              />
-            </Form.Item>
-          </Col>
-        </Row>
+        <div className="review-section">
+          <Text strong style={{ fontSize: 16 }}>
+            Vehicle Details
+          </Text>
+          <Divider style={{ margin: "12px 0" }} />
+          <Row gutter={[8, 8]}>
+            <Col span={8}>
+              <Text type="secondary">Reg. No:</Text>
+            </Col>
+            <Col span={16}>
+              <Text strong>{formValues.vehicleRegNo}</Text>
+            </Col>
+            <Col span={8}>
+              <Text type="secondary">VIN:</Text>
+            </Col>
+            <Col span={16}>
+              <Text strong>{formValues.vinNumber}</Text>
+            </Col>
+            <Col span={8}>
+              <Text type="secondary">Model:</Text>
+            </Col>
+            <Col span={16}>
+              <Text strong>{selectedModel?.desc}</Text>
+            </Col>
+            <Col span={8}>
+              <Text type="secondary">Year:</Text>
+            </Col>
+            <Col span={16}>
+              <Text strong>{formValues.vehicleModelYear}</Text>
+            </Col>
+            <Col span={8}>
+              <Text type="secondary">Mileage:</Text>
+            </Col>
+            <Col span={16}>
+              <Text strong>{formValues.KmReading} KM</Text>
+            </Col>
+          </Row>
+        </div>
 
-        <Row>
+        <div className="review-section">
+          <Text strong style={{ fontSize: 16 }}>
+            Booking Details
+          </Text>
+          <Divider style={{ margin: "12px 0" }} />
+          <Row gutter={[8, 8]}>
+            <Col span={8}>
+              <Text type="secondary">Service Center:</Text>
+            </Col>
+            <Col span={16}>
+              <Text strong>{selectedServiceCenter?.name}</Text>
+            </Col>
+            <Col span={8}>
+              <Text type="secondary">Date:</Text>
+            </Col>
+            <Col span={16}>
+              <Text strong>
+                {formValues.date
+                  ? formValues.date.format("MMM DD, YYYY")
+                  : selectedDate
+                  ? dayjs(selectedDate).format("MMM DD, YYYY")
+                  : ""}
+              </Text>
+            </Col>
+            <Col span={8}>
+              <Text type="secondary">Time Slot:</Text>
+            </Col>
+            <Col span={16}>
+              <Text strong>
+                {selectedSlot
+                  ? twenty4HourTo12Hour(selectedSlot.startTime)
+                  : ""}
+              </Text>
+            </Col>
+          </Row>
+        </div>
+
+        <Row className="terms-row" style={{ marginTop: 16 }}>
           <Col span={24}>
-            <Form.Item
-              style={{ marginBottom: 4 }}
-              label="Milage(KM)"
-              name="KmReading"
-              type="text"
-              rules={[
-                {
-                  required: true,
-                  message: "Please input Vehicle Milage in Kilo Meter!",
-                },
-              ]}
-            >
-              <Input
-                // size="large"
-                size={isSmallScreen ? "middle" : "large"}
-                addonAfter="KM"
-                type="number"
-                placeholder="Vehicle Milage(KM)"
-                onChange={(e) => {
-                  setkmReading(e.target.value);
-                }}
-              />
-            </Form.Item>
-          </Col>
-        </Row>
-        <Row>
-          <Col span={24}>
-            <Form.Item
-              style={{ marginBottom: 4 }}
-              label="Service Date"
-              name="date"
-              rules={[
-                {
-                  required: true,
-                  message: "Please select date!",
-                },
-              ]}
-            >
-              <DatePicker
-                allowClear={false}
-                // defaultValue={dayjs(selectedDate, dateFormat)}
-                // size="large"
-                disabledDate={(current) => {
-                  let customDate = moment().format("YYYY-MM-DD");
-                  return current && current < moment(customDate, "YYYY-MM-DD");
-                }}
-                size={isSmallScreen ? "middle" : "large"}
-                style={{ width: "100%" }}
-                onChange={(date, dateString) => {
-                  const todayDate = date.date();
-                  const month = date.month() + 1;
-                  const year = date.year();
-                  const dateStr = `${padTo2Digits(year)}-${padTo2Digits(
-                    month
-                  )}-${padTo2Digits(todayDate)}`;
-                  setSelectedDate(dateStr);
-                }}
-              />
-            </Form.Item>
-          </Col>
-        </Row>
-        <Row>
-          <Col span={24}>
-            <Form.Item
-              style={{ marginBottom: 4 }}
-              label="Select Time Slot"
-              name="slotCode"
-              rules={[
-                {
-                  required: true,
-                  message: "Please select time slot!",
-                },
-              ]}
-            >
-              <Select
-                // size="large"
-                size={isSmallScreen ? "middle" : "large"}
-                placeholder={
-                  availableSlotsLoading
-                    ? "Loading Time Slots, Please Wait..."
-                    : "Select Time Slot"
-                }
-                disabled={availableSlotsLoading}
-                loading={availableSlotsLoading}
-                notFoundContent={
-                  <div
-                    style={{
-                      padding: "16px 0px",
-                      textAlign: "center",
-                    }}
-                  >
-                    <Empty
-                      description={
-                        <div class="ant-empty-description">
-                          <span>{`No slot available at `}</span>
-                          <span
-                            style={{ color: colorPrimary, fontWeight: "600" }}
-                          >
-                            {selectedServiceCenter &&
-                              selectedServiceCenter.name}
-                          </span>
-                          <span>{` on `}</span>
-                          <span
-                            style={{ color: colorPrimary, fontWeight: "600" }}
-                          >
-                            {dayjs(selectedDate).format("MMM, DD YYYY")}.
-                          </span>
-                        </div>
-                      }
-                    />
-                  </div>
-                }
-              >
-                {availableSlots.map((slot) => {
-                  return (
-                    <Select.Option value={slot.code}>
-                      {twenty4HourTo12Hour(slot.startTime)}
-                    </Select.Option>
-                  );
-                })}
-              </Select>
-            </Form.Item>
-          </Col>
-        </Row>
-        <Row className="terms-row">
-          <Col span={24}>
-            <Text>
+            <Text style={{ fontSize: 13 }}>
               I agree to receive emails or SMS messages from Inter Emirates
               Motors. By joining via SMS or Email, I agree to receive recurring
               marketing messages from Inter Emirates Motors on the mobile number
@@ -1246,10 +1138,10 @@ const UserBooking = () => {
           </Col>
         </Row>
 
-        <Row>
+        <Row style={{ marginTop: 12 }}>
           <Col>
             <Form.Item
-              style={{ marginBottom: 4 }}
+              style={{ marginBottom: 12 }}
               name="terms_checked"
               valuePropName="checked"
               rules={[
@@ -1259,13 +1151,13 @@ const UserBooking = () => {
                 },
               ]}
             >
-              <Checkbox>I Agree</Checkbox>
+              <Checkbox>I Agree to Terms & Conditions</Checkbox>
             </Form.Item>
           </Col>
         </Row>
 
         {bookingErrorMessage && (
-          <Row>
+          <Row style={{ marginTop: 12 }}>
             <Col span={24} style={{ display: "flex", flexDirection: "column" }}>
               <Text strong style={{ color: colorError, marginBottom: 8 }}>
                 {bookingErrorMessage}
@@ -1278,18 +1170,92 @@ const UserBooking = () => {
             </Col>
           </Row>
         )}
-        <Row>
-          <Col span={24}>
-            <Form.Item style={{ marginBottom: "0px" }}>
+      </div>
+    );
+  };
+
+  const renderStepThree = () => {
+    const isSmallScreen = screens.xs;
+    return (
+      <Form
+        form={userForm}
+        layout="vertical"
+        className="row-col booking-form"
+        autoComplete="off"
+        scrollToFirstError={true}
+        initialValues={{
+          date: dayjs(selectedDate, dateFormat),
+        }}
+        onFinish={submitForm}
+      >
+        {/* Progress Indicator */}
+        {renderProgressIndicator()}
+
+        {/* Sub-step Content with Animation */}
+        <div className="sub-step-container">
+          {subStep === 1 && renderSubStep1(isSmallScreen)}
+          {subStep === 2 && renderSubStep2(isSmallScreen)}
+          {subStep === 3 && renderSubStep3(isSmallScreen)}
+          {subStep === 4 && renderSubStep4(isSmallScreen)}
+        </div>
+
+        {/* Navigation Buttons */}
+        <Row gutter={12} style={{ marginTop: 24 }}>
+          {subStep > 1 && (
+            <Col xs={12} sm={12} md={8}>
+              <Button
+                size={isSmallScreen ? "middle" : "large"}
+                block
+                onClick={handlePrevSubStep}
+                icon={<ArrowLeftOutlined />}
+              >
+                Back
+              </Button>
+            </Col>
+          )}
+          <Col
+            xs={subStep > 1 ? 12 : 24}
+            sm={subStep > 1 ? 12 : 24}
+            md={subStep > 1 ? 16 : 24}
+          >
+            {subStep < 4 ? (
               <Button
                 type="primary"
-                htmlType="submit"
+                size={isSmallScreen ? "middle" : "large"}
+                htmlType="button"
+                block
+                onClick={handleNextSubStep}
+                icon={<RightOutlined />}
+                iconPosition="end"
+              >
+                Continue
+              </Button>
+            ) : (
+              <Button
+                type="primary"
+                size={isSmallScreen ? "middle" : "large"}
+                htmlType="button"
                 block
                 loading={bookingLoading}
+                icon={<CheckOutlined />}
+                iconPosition="end"
+                onClick={async () => {
+                  try {
+                    // Validate the terms checkbox
+                    await userForm.validateFields(['terms_checked']);
+                    // Get all form values (including those not currently rendered)
+                    const allValues = userForm.getFieldsValue(true);
+                    console.log("All Form Values on Submit:", allValues);
+                    // Call submitForm with all values
+                    submitForm(allValues);
+                  } catch (error) {
+                    console.log("Validation failed:", error);
+                  }
+                }}
               >
-                SUBMIT
+                Confirm Booking
               </Button>
-            </Form.Item>
+            )}
           </Col>
         </Row>
       </Form>
@@ -1339,13 +1305,7 @@ const UserBooking = () => {
         {step === 3 &&
           (availableSlotsLoading ||
             vehicleModelsLoading ||
-            staffHolidaysLoading ||
             serviceCentersLoading ||
-            vehicleOperationsLoading ||
-            serviceCenterStaffLoading ||
-            bookingTransactionsLoading ||
-            vehicleOperationsByMillageLoading ||
-            serviceCenterEmployeesLeavesLoading ||
             customerLoading) && (
             <div
               style={{
@@ -1397,31 +1357,6 @@ const UserBooking = () => {
               paddingLeft: 16,
             }}
             onClick={() => {
-              // mobileNumberForm.resetFields();
-              // mobileNumberForm.setFieldsValue({
-              //   brandCode: selectedServiceCenter.brandCode,
-              // });
-              // otpForm.resetFields();
-              // userForm.resetFields();
-              // setSelectedDate(dayjs().format(dateFormat));
-              // userForm.setFieldValue("date", dayjs());
-              // // setSelectedServiceCenter(null);
-              // setSelectedVehicleModel(null);
-              // setWhatsappChanged(false);
-              // setStep(1);
-              // dispatch({
-              //   type: types.CUSTOMER_SEND_OTP_RESET,
-              // });
-              // dispatch({
-              //   type: types.CUSTOMER_VERIFY_OTP_RESET,
-              // });
-              // dispatch({
-              //   type: types.AVAILABLE_SLOTS_RESET,
-              // });
-              // dispatch({
-              //   type: types.PUBLIC_BOOKING_CREATE_RESET,
-              // });
-
               window.location.reload();
             }}
           >

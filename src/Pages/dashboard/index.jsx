@@ -32,7 +32,13 @@ import {
   getBookingStatusesFetch,
   getServiceCentersNextAvailableDateFetch,
 } from "../../redux/actions";
-import { CustomIcon } from "../../components";
+import {
+  CustomIcon,
+  AppointmentsModal,
+  AdvisorBreakdownModal,
+  CustomerBreakdownModal,
+  ServiceHoursBreakdownModal,
+} from "../../components";
 import { twenty4HourTo12Hour } from "../../helpers/helping-functions";
 
 const { Title, Text } = Typography;
@@ -64,6 +70,20 @@ const Dashboard = () => {
   const [selectedMonth, setSelectedMonth] = React.useState(dayjs());
   const [selectedServiceCenter, setSelectedServiceCenter] =
     React.useState(null);
+
+  // Drilldown modal state
+  const [drilldownModalOpen, setDrilldownModalOpen] = React.useState(false);
+  const [drilldownAppointments, setDrilldownAppointments] = React.useState([]);
+  const [drilldownTitle, setDrilldownTitle] = React.useState("Bookings");
+
+  // Advisor breakdown modal state
+  const [advisorModalOpen, setAdvisorModalOpen] = React.useState(false);
+
+  // Customer breakdown modal state
+  const [customerModalOpen, setCustomerModalOpen] = React.useState(false);
+
+  // Service hours breakdown modal state
+  const [serviceHoursModalOpen, setServiceHoursModalOpen] = React.useState(false);
 
   React.useEffect(() => {
     dispatch(getBookingSourceAction(navigate));
@@ -133,9 +153,9 @@ const Dashboard = () => {
 
   const customerBookingCounts = filterBookingTransactions.reduce(
     (acc, booking) => {
-      const email = booking.customerEmail;
-      if (email) {
-        acc[email] = (acc[email] || 0) + 1;
+      const mobile = booking.customerMobile;
+      if (mobile) {
+        acc[mobile] = (acc[mobile] || 0) + 1;
       }
       return acc;
     },
@@ -149,6 +169,13 @@ const Dashboard = () => {
     uniqueCustomers > 0
       ? ((repeatCustomers / uniqueCustomers) * 100).toFixed(1)
       : 0;
+
+  // Drilldown handler
+  const handleDrilldown = (appointments, title) => {
+    setDrilldownAppointments(appointments);
+    setDrilldownTitle(title);
+    setDrilldownModalOpen(true);
+  };
 
   // Chart configuration for booking status distribution
   const statusChartOptions = {
@@ -174,6 +201,7 @@ const Dashboard = () => {
         name: "Bookings",
         data: bookingStatuses.map((status) => ({
           name: status.name,
+          code: status.code,
           y: filterBookingTransactions.filter(
             (transaction) => transaction.statusCode === status.code
           ).length,
@@ -190,6 +218,18 @@ const Dashboard = () => {
           style: { color: token.colorText, fontSize: "10px" },
         },
         showInLegend: true,
+        point: {
+          events: {
+            click: function () {
+              const statusCode = this.options.code;
+              const statusName = this.name;
+              const filteredBookings = filterBookingTransactions.filter(
+                (t) => t.statusCode === statusCode
+              );
+              handleDrilldown(filteredBookings, `Bookings - ${statusName}`);
+            },
+          },
+        },
       },
     },
   };
@@ -222,12 +262,13 @@ const Dashboard = () => {
       {
         name: "Bookings",
         data:
-          selectedBrand?.serviceCenters.map(
-            (sc) =>
-              filterBookingTransactions.filter(
-                (b) => b.locationCode === sc.code
-              ).length
-          ) || [],
+          selectedBrand?.serviceCenters.map((sc) => ({
+            y: filterBookingTransactions.filter(
+              (b) => b.locationCode === sc.code
+            ).length,
+            code: sc.code,
+            name: sc.name,
+          })) || [],
         color: token.colorPrimary,
       },
     ],
@@ -236,6 +277,19 @@ const Dashboard = () => {
         dataLabels: {
           enabled: true,
           style: { color: token.colorText, fontSize: "10px" },
+        },
+        cursor: "pointer",
+        point: {
+          events: {
+            click: function () {
+              const scCode = this.options.code;
+              const scName = this.options.name;
+              const filteredBookings = filterBookingTransactions.filter(
+                (b) => b.locationCode === scCode
+              );
+              handleDrilldown(filteredBookings, `Bookings - ${scName}`);
+            },
+          },
         },
       },
     },
@@ -273,6 +327,7 @@ const Dashboard = () => {
         name: "Bookings",
         data: bookingSources.map((source) => ({
           name: source,
+          sourceCode: source,
           y: filterBookingTransactions.filter(
             (transaction) => transaction.bookingSource === source
           ).length,
@@ -289,6 +344,18 @@ const Dashboard = () => {
           style: { color: token.colorText, fontSize: "10px" },
         },
         showInLegend: true,
+        point: {
+          events: {
+            click: function () {
+              const sourceCode = this.options.sourceCode;
+              const sourceName = this.name;
+              const filteredBookings = filterBookingTransactions.filter(
+                (t) => t.bookingSource === sourceCode
+              );
+              handleDrilldown(filteredBookings, `Bookings - ${sourceName}`);
+            },
+          },
+        },
       },
     },
   };
@@ -343,10 +410,14 @@ const Dashboard = () => {
               boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
               textAlign: "center",
               borderRadius: "6px",
+              cursor: "pointer",
             }}
             styles={{ padding: "12px 8px" }}
+            onClick={() =>
+              handleDrilldown(filterBookingTransactions, "Total Bookings")
+            }
           >
-            <Tooltip title="Total bookings">
+            <Tooltip title="Click to view all bookings">
               <div
                 style={{
                   backgroundColor: `${token.colorPrimary}20`,
@@ -380,10 +451,12 @@ const Dashboard = () => {
               boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
               textAlign: "center",
               borderRadius: "6px",
+              cursor: "pointer",
             }}
             styles={{ padding: "12px 8px" }}
+            onClick={() => setServiceHoursModalOpen(true)}
           >
-            <Tooltip title="Average service hours">
+            <Tooltip title="Click to view service hours breakdown">
               <div
                 style={{
                   backgroundColor: `${token.colorInfo}20`,
@@ -417,10 +490,12 @@ const Dashboard = () => {
               boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
               textAlign: "center",
               borderRadius: "6px",
+              cursor: "pointer",
             }}
             styles={{ padding: "12px 8px" }}
+            onClick={() => setAdvisorModalOpen(true)}
           >
-            <Tooltip title={`Based on ${uniqueAdvisors} advisors`}>
+            <Tooltip title={`Click to view breakdown by ${uniqueAdvisors} advisors`}>
               <div
                 style={{
                   backgroundColor: `${token.colorWarning}20`,
@@ -454,11 +529,13 @@ const Dashboard = () => {
               boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
               textAlign: "center",
               borderRadius: "6px",
+              cursor: "pointer",
             }}
             styles={{ padding: "12px 8px" }}
+            onClick={() => setCustomerModalOpen(true)}
           >
             <Tooltip
-              title={`${repeatCustomers} repeat of ${uniqueCustomers} customers`}
+              title={`Click to view ${repeatCustomers} repeat customers`}
             >
               <div
                 style={{
@@ -619,6 +696,50 @@ const Dashboard = () => {
           </Card>
         </Col>
       </Row>
+
+      {/* Drilldown Modal */}
+      <AppointmentsModal
+        open={drilldownModalOpen}
+        onOk={() => setDrilldownModalOpen(false)}
+        onCancel={() => setDrilldownModalOpen(false)}
+        appointments={drilldownAppointments}
+        bookingStatuses={bookingStatuses}
+        themeToken={token}
+        readOnly={true}
+        title={drilldownTitle}
+      />
+
+      {/* Advisor Breakdown Modal */}
+      <AdvisorBreakdownModal
+        open={advisorModalOpen}
+        onOk={() => setAdvisorModalOpen(false)}
+        onCancel={() => setAdvisorModalOpen(false)}
+        bookings={filterBookingTransactions}
+        title={`Bookings by Service Advisor (Avg: ${avgBookingsPerAdvisor}/advisor)`}
+        themeToken={token}
+      />
+
+      {/* Customer Breakdown Modal */}
+      <CustomerBreakdownModal
+        open={customerModalOpen}
+        onOk={() => setCustomerModalOpen(false)}
+        onCancel={() => setCustomerModalOpen(false)}
+        bookings={filterBookingTransactions}
+        title={`Repeat Customers (${repeatCustomerRate}% - ${repeatCustomers} of ${uniqueCustomers})`}
+        themeToken={token}
+        showOnlyRepeat={true}
+      />
+
+      {/* Service Hours Breakdown Modal */}
+      <ServiceHoursBreakdownModal
+        open={serviceHoursModalOpen}
+        onOk={() => setServiceHoursModalOpen(false)}
+        onCancel={() => setServiceHoursModalOpen(false)}
+        bookings={filterBookingTransactions}
+        avgServiceHours={avgServiceHours}
+        title={`Service Hours Breakdown (Avg: ${avgServiceHours} hrs)`}
+        themeToken={token}
+      />
     </div>
   );
 };

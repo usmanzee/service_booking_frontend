@@ -68,7 +68,7 @@ export const Main = ({ children }) => {
         <Route path="vehicle-models" element={<VehicleModels />} />
         <Route path="staff-management" element={<StaffManagement />} />
         <Route path="users/edit/:id" element={<EditUser />} />
-        <Route path="bookings" element={<BookingsUpdated />} />
+        <Route path="bookings" element={<Bookings />} />
         {/* <Route path="updated-bookings" element={<BookingsUpdated />} /> */}
         <Route
           path="calendar-view-bookings"
