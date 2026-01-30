@@ -59,6 +59,30 @@
   text-align: center;
 }
 
+/* Internal Notes HTML content styling */
+.internal-notes-content {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.internal-notes-content p {
+  margin: 0 0 8px 0;
+}
+
+.internal-notes-content p:last-child {
+  margin-bottom: 0;
+}
+
+.internal-notes-content ul,
+.internal-notes-content ol {
+  margin: 0 0 8px 0;
+  padding-left: 20px;
+}
+
+.internal-notes-content li {
+  margin-bottom: 4px;
+}
+
 /* Print-specific styles */
 @media print {
   @page {

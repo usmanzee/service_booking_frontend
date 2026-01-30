@@ -6,7 +6,6 @@ import {
   Col,
   DatePicker,
   Image,
-  Modal,
   Popover,
   Row,
   Select,
@@ -37,6 +36,7 @@ import { FullScreen, useFullScreenHandle } from "react-full-screen";
 import processGIF from "../../assets/images/process.gif";
 import dayjs from "dayjs";
 import { rolesConstants } from "../../constants";
+import { StatusChangeModal } from "../../components";
 
 const { Text } = Typography;
 
@@ -76,6 +76,11 @@ const Services = () => {
     React.useState(null);
   const [filteredTransactions, setFilteredTransactions] = React.useState([]);
   const serviceCenterChangedByBrand = React.useRef(false);
+
+  // Status change modal state
+  const [statusChangeModalVisible, setStatusChangeModalVisible] = React.useState(false);
+  const [statusChangeAppointment, setStatusChangeAppointment] = React.useState(null);
+  const [statusChangeNewCode, setStatusChangeNewCode] = React.useState(null);
 
   React.useEffect(() => {
     if (selectedBrand) {
@@ -179,76 +184,12 @@ const Services = () => {
     if (newStatusCode === appointment.statusCode) {
       return;
     }
-    // Find the new status object to check if SMS should be sent
-    const newStatus = bookingStatuses.find(
-      (status) => status.code === newStatusCode
-    );
-    const showSMSOption = newStatus?.sendSms || false;
-
-    const modalInstance = Modal.confirm({
-      width: showSMSOption ? "30%" : "25%",
-      title: !showSMSOption
-        ? `Update Status`
-        : `Update Status & Send SMS Confirmation"`,
-      content: !showSMSOption
-        ? `Are you sure you want to update the status to "${newStatusCode}"?`
-        : `Are you sure you want to update the status & notify customer via SMS alert about the new "${newStatusCode}" status?`,
-      closable: true,
-      footer: (
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            marginTop: 16,
-          }}
-        >
-          <Button danger type="primary" onClick={() => modalInstance.destroy()}>
-            Cancel
-          </Button>
-
-          <div>
-            {showSMSOption && (
-              <Button
-                type="primary"
-                onClick={() => {
-                  updateBookingStatus(newStatusCode, appointment, true);
-                  modalInstance.destroy();
-                }}
-                style={{
-                  marginLeft: 8,
-                  background: token.colorWarningText,
-                }}
-              >
-                Update & Send SMS
-              </Button>
-            )}
-
-            <Button
-              type="default"
-              onClick={() => {
-                updateBookingStatus(newStatusCode, appointment, false);
-                modalInstance.destroy();
-              }}
-              style={{
-                marginLeft: 8,
-                background: token.colorSuccessText,
-                color: token.colorWhite,
-                borderColor: "transparent",
-              }}
-            >
-              {!showSMSOption ? "Update" : "Only Update"}
-            </Button>
-          </div>
-        </div>
-      ),
-    });
+    setStatusChangeAppointment(appointment);
+    setStatusChangeNewCode(newStatusCode);
+    setStatusChangeModalVisible(true);
   };
 
-  const updateBookingStatus = async (
-    newStatusCode,
-    appointment,
-    sendSmsToCustomer
-  ) => {
+  const handleStatusChangeConfirm = async ({ statusCode, subStatusCode, sendSmsToCustomer, appointment }) => {
     const requestData = {
       ...appointment,
       date: dayjs(appointment.bookingDate).format("MMM,DD YYYY"),
@@ -257,7 +198,8 @@ const Services = () => {
       vehicleModel: appointment.vehicleModelCode.toString(),
       vehicleModelYear: appointment.vehicleModelYear.toString(),
       vehicleRegNo: appointment.vehicleRegNumber.toString(),
-      statusCode: newStatusCode,
+      statusCode,
+      subStatusCode,
       sendSmsToCustomer,
       actionType: "updateStatus",
       brandCode: appointment?.appCode,
@@ -632,6 +574,19 @@ const Services = () => {
           </Col>
         </Row>
       </FullScreen>
+
+      <StatusChangeModal
+        visible={statusChangeModalVisible}
+        onClose={() => {
+          setStatusChangeModalVisible(false);
+          setStatusChangeAppointment(null);
+          setStatusChangeNewCode(null);
+        }}
+        appointment={statusChangeAppointment}
+        newStatusCode={statusChangeNewCode}
+        bookingStatuses={bookingStatuses}
+        onConfirm={handleStatusChangeConfirm}
+      />
     </>
   );
 };

@@ -16,6 +16,7 @@ import {
   Modal,
   Tooltip,
 } from "antd";
+import { StatusChangeModal, RemarksModal, RecoveryRequestModal } from "../../components";
 import dayjs from "dayjs";
 import {
   convertFloatToHoursMinutes,
@@ -29,7 +30,13 @@ import {
   updateBooking,
   updateInternalNotes,
   resetInternalNotesState,
+  updateRemarks,
+  resetRemarksState,
 } from "../../redux/BookingTransactionActions";
+import {
+  getRecoveryCompanies,
+  getRecoveryStatuses,
+} from "../../redux/RecoveryActions";
 import { getBookingStatusesFetch, getServiceStaff } from "../../redux/actions";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import {
@@ -39,6 +46,7 @@ import {
   UserSwitchOutlined,
   PrinterOutlined,
   FormOutlined,
+  CarOutlined,
 } from "@ant-design/icons";
 import { bookingStatusConstants, rolesConstants } from "../../constants";
 import { useReactToPrint } from "react-to-print";
@@ -92,6 +100,12 @@ const DayViewBookings = (props) => {
     data: internalNotesData,
   } = useSelector((state) => state.internalNotes);
 
+  const {
+    loading: remarksLoading,
+    success: remarksSuccess,
+    data: remarksData,
+  } = useSelector((state) => state.remarks);
+
   const [selectedServiceCenter, setSelectedServiceCenter] =
     React.useState(null);
   const [serviceAdvisors, setServiceAdvisors] = React.useState([]);
@@ -116,7 +130,20 @@ const DayViewBookings = (props) => {
   const [notesModalVisible, setNotesModalVisible] = React.useState(false);
   const [selectedBookingForNotes, setSelectedBookingForNotes] =
     React.useState(null);
+  const [remarksModalVisible, setRemarksModalVisible] = React.useState(false);
+  const [selectedBookingForRemarks, setSelectedBookingForRemarks] =
+    React.useState(null);
   const printRef = React.useRef(null);
+
+  // Status change modal state
+  const [statusChangeModalVisible, setStatusChangeModalVisible] = React.useState(false);
+  const [statusChangeAppointment, setStatusChangeAppointment] = React.useState(null);
+  const [statusChangeNewCode, setStatusChangeNewCode] = React.useState(null);
+
+  // Recovery modal state
+  const [recoveryModalVisible, setRecoveryModalVisible] = React.useState(false);
+  const [selectedBookingForRecovery, setSelectedBookingForRecovery] = React.useState(null);
+
   const serviceCenterChangedByBrand = React.useRef(false);
   const staffFetchedForBrandChange = React.useRef(false);
 
@@ -192,6 +219,14 @@ const DayViewBookings = (props) => {
       dispatch(getBookingStatusesFetch(navigate, selectedBrand.brandCode));
     }
   }, [dispatch, navigate, selectedBrand]);
+
+  // Fetch recovery companies and statuses on brand change (if recovery is enabled)
+  React.useEffect(() => {
+    if (selectedBrand?.isRecoveryEnabled && selectedBrand?.brandCode) {
+      dispatch(getRecoveryCompanies(navigate, selectedBrand.brandCode));
+      dispatch(getRecoveryStatuses(navigate, selectedBrand.brandCode));
+    }
+  }, [dispatch, navigate, selectedBrand?.brandCode, selectedBrand?.isRecoveryEnabled]);
 
   // Effect for fetching service staff (manual service center changes only)
   React.useEffect(() => {
@@ -372,6 +407,15 @@ const DayViewBookings = (props) => {
     }
   }, [internalNotesSuccess, internalNotesData, dispatch]);
 
+  // Handle remarks update success
+  React.useEffect(() => {
+    if (remarksSuccess && remarksData) {
+      setRemarksModalVisible(false);
+      setSelectedBookingForRemarks(null);
+      dispatch(resetRemarksState());
+    }
+  }, [remarksSuccess, remarksData, dispatch]);
+
   const handlePrint = useReactToPrint({
     contentRef: printRef,
     documentTitle: selectedBookingToPrint
@@ -413,78 +457,31 @@ const DayViewBookings = (props) => {
     dispatch(updateInternalNotes(navigate, requestData));
   };
 
+  const handleOpenRemarksModal = (booking) => {
+    setSelectedBookingForRemarks(booking);
+    setRemarksModalVisible(true);
+  };
+
+  const handleSaveRemarks = (bookingId, remarks) => {
+    if (!selectedBookingForRemarks) return;
+    const requestData = {
+      bookingId,
+      remarks,
+      appCode: selectedBookingForRemarks.appCode,
+    };
+    dispatch(updateRemarks(navigate, requestData));
+  };
+
   const handleStatusChange = async (newStatusCode, appointment) => {
     if (newStatusCode === appointment.statusCode) {
       return;
     }
-    // Find the new status object to check if SMS should be sent
-    const newStatus = bookingStatuses.find(
-      (status) => status.code === newStatusCode
-    );
-    const showSMSOption = newStatus?.sendSms || false;
-
-    const modalInstance = Modal.confirm({
-      width: showSMSOption ? "30%" : "25%",
-      title: !showSMSOption
-        ? `Update Status`
-        : `Update Status & Send SMS Confirmation`,
-      content: !showSMSOption
-        ? `Are you sure you want to update the status to "${newStatusCode}"?`
-        : `Are you sure you want to update the status & notify customer via SMS alert about the new "${newStatusCode}" status?`,
-      closable: true,
-      footer: (
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            marginTop: 16,
-          }}
-        >
-          <Button danger type="primary" onClick={() => modalInstance.destroy()}>
-            Cancel
-          </Button>
-          <div>
-            {showSMSOption && (
-              <Button
-                type="primary"
-                onClick={() => {
-                  updateBookingStatus(newStatusCode, appointment, true);
-                  modalInstance.destroy();
-                }}
-                style={{
-                  marginLeft: 8,
-                  background: token.colorWarningText,
-                }}
-              >
-                Update & Send SMS
-              </Button>
-            )}
-            <Button
-              type="default"
-              onClick={() => {
-                updateBookingStatus(newStatusCode, appointment, false);
-                modalInstance.destroy();
-              }}
-              style={{
-                marginLeft: 8,
-                background: token.colorSuccessText,
-                color: token.colorWhite,
-                borderColor: "transparent",
-              }}
-            >
-              {!showSMSOption ? "Update" : "Only Update"}
-            </Button>
-          </div>
-        </div>
-      ),
-    });
+    setStatusChangeAppointment(appointment);
+    setStatusChangeNewCode(newStatusCode);
+    setStatusChangeModalVisible(true);
   };
 
-  const updateBookingStatus = (
-    newStatusCode,
-    appointment,
-    sendSmsToCustomer
-  ) => {
+  const handleStatusChangeConfirm = async ({ statusCode, subStatusCode, sendSmsToCustomer, appointment }) => {
     const requestData = {
       ...appointment,
       date: dayjs(appointment.bookingDate).format("MMM,DD YYYY"),
@@ -493,13 +490,15 @@ const DayViewBookings = (props) => {
       vehicleModel: appointment.vehicleModelCode.toString(),
       vehicleModelYear: appointment.vehicleModelYear.toString(),
       vehicleRegNo: appointment.vehicleRegNumber.toString(),
-      statusCode: newStatusCode,
+      statusCode,
+      subStatusCode,
       sendSmsToCustomer,
       actionType: "updateStatus",
       brandCode: appointment?.appCode,
     };
     dispatch(updateBooking(navigate, requestData));
   };
+
 
   const initialColumns = [
     {
@@ -813,8 +812,47 @@ const DayViewBookings = (props) => {
       title: "Remarks/Notes",
       dataIndex: "remarks",
       key: "remarks",
+      width: 200,
       fixed: "right",
-      render: (value) => (value ? value : "---"),
+      render: (value, row) => {
+        const hasContent = value && value.trim();
+        return (
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <Popover
+              content={hasContent ? value : null}
+              title="Remarks/Notes"
+              trigger="hover"
+              placement="left"
+              overlayStyle={{ maxWidth: "350px" }}
+            >
+              <span
+                style={{
+                  maxWidth: "140px",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  display: "inline-block",
+                  cursor: hasContent ? "pointer" : "default",
+                }}
+              >
+                {value ? value : "---"}
+              </span>
+            </Popover>
+            <Tooltip title="Edit remarks">
+              <Button
+                type="text"
+                size="small"
+                icon={<FormOutlined />}
+                onClick={() => handleOpenRemarksModal(row)}
+                style={{
+                  color: token.colorPrimary,
+                  padding: "2px 6px",
+                }}
+              />
+            </Tooltip>
+          </div>
+        );
+      },
     },
     {
       title: "Booking Status",
@@ -837,6 +875,11 @@ const DayViewBookings = (props) => {
             {profile && profile.roleCode === VIEW_ONLY ? (
               <div>
                 <div>{value}</div>
+                {row.subStatusName && (
+                  <div style={{ fontSize: "12px", color: token.colorPrimary }}>
+                    Reason: {row.subStatusName}
+                  </div>
+                )}
                 <div style={{ fontSize: "12px", color: "#888" }}>
                   Last Updated: {statusDate}
                 </div>
@@ -853,6 +896,11 @@ const DayViewBookings = (props) => {
                     <Select.Option value={item.code}>{item.name}</Select.Option>
                   ))}
                 </Select>
+                {row.subStatusName && (
+                  <div style={{ fontSize: "12px", color: token.colorPrimary, marginTop: "4px" }}>
+                    Reason: {row.subStatusName}
+                  </div>
+                )}
                 <div
                   style={{ fontSize: "12px", color: "#888", marginTop: "4px" }}
                 >
@@ -913,10 +961,24 @@ const DayViewBookings = (props) => {
                 type="default"
                 iconPosition="start"
                 onClick={() => handlePrintBooking(row)}
-                style={{ width: "140px" }}
+                style={{ width: "140px", marginBottom: "8px" }}
               >
                 Details
               </Button>
+              {selectedBrand?.isRecoveryEnabled && (
+                <Button
+                  type="default"
+                  icon={<CarOutlined />}
+                  iconPosition="start"
+                  onClick={() => {
+                    setSelectedBookingForRecovery(row);
+                    setRecoveryModalVisible(true);
+                  }}
+                  style={{ width: "140px" }}
+                >
+                  Recovery
+                </Button>
+              )}
             </div>
           </>
         );
@@ -1244,6 +1306,45 @@ const DayViewBookings = (props) => {
         initialNotes={selectedBookingForNotes?.internalNotes}
         loading={internalNotesLoading}
         themeToken={token}
+      />
+
+      {/* Remarks Modal */}
+      <RemarksModal
+        open={remarksModalVisible}
+        onCancel={() => {
+          setRemarksModalVisible(false);
+          setSelectedBookingForRemarks(null);
+          dispatch(resetRemarksState());
+        }}
+        onSave={handleSaveRemarks}
+        bookingId={selectedBookingForRemarks?.id}
+        initialRemarks={selectedBookingForRemarks?.remarks}
+        loading={remarksLoading}
+      />
+
+      {/* Status Change Modal */}
+      <StatusChangeModal
+        visible={statusChangeModalVisible}
+        onClose={() => {
+          setStatusChangeModalVisible(false);
+          setStatusChangeAppointment(null);
+          setStatusChangeNewCode(null);
+        }}
+        appointment={statusChangeAppointment}
+        newStatusCode={statusChangeNewCode}
+        bookingStatuses={bookingStatuses}
+        onConfirm={handleStatusChangeConfirm}
+      />
+
+      {/* Recovery Request Modal */}
+      <RecoveryRequestModal
+        open={recoveryModalVisible}
+        onCancel={() => {
+          setRecoveryModalVisible(false);
+          setSelectedBookingForRecovery(null);
+        }}
+        booking={selectedBookingForRecovery}
+        brandCode={selectedBrand?.brandCode}
       />
     </>
   );

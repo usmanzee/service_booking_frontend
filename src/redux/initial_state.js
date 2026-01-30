@@ -89,6 +89,16 @@ const bookingStatusesState = {
   list: [],
 };
 
+const bookingSubStatusesState = {
+  loading: false,
+  list: [],
+  byStatus: {
+    loading: false,
+    statusCode: null,
+    list: [],
+  },
+};
+
 const availableTimeSlotsState = {
   loading: false,
   list: [],
@@ -205,6 +215,44 @@ const internalNotesState = {
   data: null,
 };
 
+const remarksState = {
+  loading: false,
+  success: false,
+  error: false,
+  data: null,
+};
+
+const recoveryState = {
+  companies: {
+    loading: false,
+    list: [],
+  },
+  statuses: {
+    loading: false,
+    list: [],
+  },
+  requestsByBooking: {
+    loading: false,
+    list: [],
+  },
+  searchRequests: {
+    loading: false,
+    list: [],
+  },
+  createRequest: {
+    loading: false,
+    success: false,
+    error: false,
+    data: null,
+  },
+  updateRequest: {
+    loading: false,
+    success: false,
+    error: false,
+    data: null,
+  },
+};
+
 const initialState = {
   auth: authState,
   screenLoader: screenLoaderState,
@@ -219,6 +267,7 @@ const initialState = {
   userServiceCenters: userServiceCentersState,
   vehicleModels: vehicleModelsState,
   bookingStatuses: bookingStatusesState,
+  bookingSubStatuses: bookingSubStatusesState,
   timeSlots: timeSlotsState,
   availableTimeSlots: availableTimeSlotsState,
   bookingTransactions: bookingTransactionsState,
@@ -235,6 +284,8 @@ const initialState = {
   serviceCenterEmployeesLeaves: serviceCenterEmployeesLeavesState,
   ramadanPeriod: ramdanPeriodState,
   internalNotes: internalNotesState,
+  remarks: remarksState,
+  recovery: recoveryState,
 };
 
 export { initialState };

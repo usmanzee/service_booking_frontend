@@ -1,0 +1,328 @@
+.public-recovery-container {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+}
+
+.public-recovery-card {
+  max-width: 500px;
+  width: 100%;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+
+/* Header */
+.page-header {
+  text-align: center;
+  padding: 16px 0 24px;
+  border-bottom: 1px solid #f0f0f0;
+  margin-bottom: 24px;
+}
+
+.header-icon {
+  font-size: 40px;
+  color: #1890ff;
+  margin-bottom: 8px;
+}
+
+.header-title {
+  margin: 0 !important;
+  color: #262626;
+}
+
+/* Loading */
+.loading-container {
+  text-align: center;
+  padding: 60px 20px;
+}
+
+.loading-text {
+  margin-top: 16px;
+  color: #8c8c8c;
+}
+
+/* Error alert */
+.error-alert {
+  margin-bottom: 20px;
+}
+
+/* Step content */
+.step-content {
+  padding: 8px 0;
+}
+
+/* Instruction box */
+.instruction-box {
+  background: #f6f8fa;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  text-align: center;
+}
+
+.instruction-box h5 {
+  margin-bottom: 8px !important;
+  color: #262626;
+}
+
+.instruction-text {
+  margin-bottom: 0 !important;
+  color: #595959;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.mobile-hint {
+  display: block;
+  margin-top: 8px;
+  font-size: 15px;
+}
+
+/* Success box */
+.success-box {
+  background: linear-gradient(135deg, #f6ffed 0%, #e6fffb 100%);
+  border: 1px solid #b7eb8f;
+}
+
+.success-icon {
+  font-size: 32px;
+  color: #52c41a;
+  margin-bottom: 8px;
+}
+
+/* Input groups */
+.input-group {
+  margin-bottom: 20px;
+}
+
+.input-label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 500;
+  color: #434343;
+  font-size: 14px;
+}
+
+.phone-input,
+.otp-input,
+.name-input {
+  width: 100%;
+}
+
+.phone-input .ant-input-group-addon {
+  background: #fafafa;
+  font-weight: 500;
+}
+
+.otp-input input {
+  text-align: center;
+  font-size: 24px;
+  letter-spacing: 8px;
+  font-weight: 600;
+}
+
+/* Buttons */
+.action-button {
+  height: 48px;
+  font-size: 16px;
+  font-weight: 500;
+  border-radius: 8px;
+}
+
+.button-group {
+  width: 100%;
+}
+
+.button-group .ant-btn {
+  border-radius: 8px;
+}
+
+/* Details section */
+.details-section {
+  margin-bottom: 24px;
+}
+
+.recovery-details {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.recovery-details .ant-descriptions-item-label {
+  background: #fafafa;
+  font-weight: 500;
+  width: 140px;
+}
+
+.recovery-details .ant-descriptions-item-content {
+  background: #fff;
+}
+
+/* Signature */
+.signature-wrapper {
+  border: 2px solid #d9d9d9;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.signature-canvas {
+  width: 100% !important;
+  height: 180px !important;
+  cursor: crosshair;
+  display: block;
+}
+
+.clear-button {
+  margin-top: 8px;
+}
+
+/* Success result */
+.success-result {
+  padding: 24px 0;
+}
+
+.success-result .ant-result-icon {
+  margin-bottom: 16px;
+}
+
+.signed-info {
+  text-align: center;
+  padding-bottom: 16px;
+}
+
+/* Footer */
+.footer-text {
+  text-align: center;
+  margin-top: 20px;
+  padding: 0 16px;
+}
+
+.footer-text .ant-typography {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 13px;
+}
+
+/* Responsive - Tablet */
+@media (max-width: 768px) {
+  .public-recovery-container {
+    padding: 12px;
+  }
+
+  .public-recovery-card {
+    border-radius: 12px;
+  }
+
+  .page-header {
+    padding: 12px 0 20px;
+  }
+
+  .header-icon {
+    font-size: 32px;
+  }
+
+  .instruction-box {
+    padding: 16px;
+  }
+}
+
+/* Responsive - Mobile */
+@media (max-width: 480px) {
+  .public-recovery-container {
+    padding: 8px;
+    min-height: 100dvh;
+  }
+
+  .public-recovery-card {
+    border-radius: 12px;
+  }
+
+  .public-recovery-card .ant-card-body {
+    padding: 16px;
+  }
+
+  .page-header {
+    padding: 8px 0 16px;
+    margin-bottom: 16px;
+  }
+
+  .header-icon {
+    font-size: 28px;
+  }
+
+  .header-title {
+    font-size: 18px !important;
+  }
+
+  .instruction-box {
+    padding: 14px;
+    margin-bottom: 20px;
+  }
+
+  .instruction-box h5 {
+    font-size: 16px !important;
+  }
+
+  .instruction-text {
+    font-size: 13px;
+  }
+
+  .input-label {
+    font-size: 13px;
+  }
+
+  .recovery-details .ant-descriptions-item-label {
+    width: 110px;
+    font-size: 12px;
+    padding: 8px 12px !important;
+  }
+
+  .recovery-details .ant-descriptions-item-content {
+    font-size: 13px;
+    padding: 8px 12px !important;
+  }
+
+  .signature-canvas {
+    height: 150px !important;
+  }
+
+  .action-button {
+    height: 44px;
+    font-size: 15px;
+  }
+
+  .success-result .ant-result-title {
+    font-size: 20px;
+  }
+
+  .success-result .ant-result-subtitle {
+    font-size: 13px;
+  }
+
+  .footer-text .ant-typography {
+    font-size: 12px;
+  }
+}
+
+/* Very small screens */
+@media (max-width: 360px) {
+  .public-recovery-card .ant-card-body {
+    padding: 12px;
+  }
+
+  .recovery-details .ant-descriptions-item-label {
+    width: 90px;
+  }
+}
+
+/* Dark mode support for system preference */
+@media (prefers-color-scheme: dark) {
+  .public-recovery-container {
+    background: linear-gradient(135deg, #0d1117 0%, #161b22 50%, #21262d 100%);
+  }
+}

@@ -544,6 +544,73 @@ const bookingStatusesReducer = (
       return state;
   }
 };
+
+const bookingSubStatusesReducer = (
+  state = initialState.bookingSubStatuses,
+  action
+) => {
+  switch (action.type) {
+    case types.BOOKING_SUB_STATUSES_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.BOOKING_SUB_STATUSES_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+      };
+    case types.BOOKING_SUB_STATUSES_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    case types.BOOKING_SUB_STATUSES_RESET:
+      return {
+        ...state,
+        list: [],
+      };
+    case types.BOOKING_SUB_STATUSES_BY_STATUS_FETCH:
+      return {
+        ...state,
+        byStatus: {
+          ...state.byStatus,
+          loading: true,
+        },
+      };
+    case types.BOOKING_SUB_STATUSES_BY_STATUS_DATA:
+      return {
+        ...state,
+        byStatus: {
+          ...state.byStatus,
+          loading: false,
+          statusCode: action.payload.statusCode,
+          list: action.payload.list,
+        },
+      };
+    case types.BOOKING_SUB_STATUSES_BY_STATUS_ERROR:
+      return {
+        ...state,
+        byStatus: {
+          ...state.byStatus,
+          loading: false,
+        },
+      };
+    case types.BOOKING_SUB_STATUSES_BY_STATUS_RESET:
+      return {
+        ...state,
+        byStatus: {
+          loading: false,
+          statusCode: null,
+          list: [],
+        },
+      };
+    default:
+      return state;
+  }
+};
+
 const availableSlotsReducer = (
   state = initialState.availableTimeSlots,
   action
@@ -1320,6 +1387,227 @@ const internalNotesReducer = (state = initialState.internalNotes, action) => {
   }
 };
 
+const remarksReducer = (state = initialState.remarks, action) => {
+  switch (action.type) {
+    case types.UPDATE_REMARKS_FETCH:
+      return {
+        ...state,
+        loading: true,
+        success: false,
+        error: false,
+      };
+    case types.UPDATE_REMARKS_SUCCESS:
+      return {
+        ...state,
+        loading: false,
+        success: true,
+        data: action.payload,
+      };
+    case types.UPDATE_REMARKS_ERROR:
+      return {
+        ...state,
+        loading: false,
+        error: true,
+      };
+    case types.UPDATE_REMARKS_RESET:
+      return initialState.remarks;
+    default:
+      return state;
+  }
+};
+
+const recoveryReducer = (state = initialState.recovery, action) => {
+  switch (action.type) {
+    // Companies
+    case types.RECOVERY_COMPANIES_FETCH:
+      return {
+        ...state,
+        companies: {
+          ...state.companies,
+          loading: true,
+        },
+      };
+    case types.RECOVERY_COMPANIES_DATA:
+      return {
+        ...state,
+        companies: {
+          ...state.companies,
+          loading: false,
+          list: action.payload,
+        },
+      };
+    case types.RECOVERY_COMPANIES_ERROR:
+      return {
+        ...state,
+        companies: {
+          ...state.companies,
+          loading: false,
+        },
+      };
+
+    // Statuses
+    case types.RECOVERY_STATUSES_FETCH:
+      return {
+        ...state,
+        statuses: {
+          ...state.statuses,
+          loading: true,
+        },
+      };
+    case types.RECOVERY_STATUSES_DATA:
+      return {
+        ...state,
+        statuses: {
+          ...state.statuses,
+          loading: false,
+          list: action.payload,
+        },
+      };
+    case types.RECOVERY_STATUSES_ERROR:
+      return {
+        ...state,
+        statuses: {
+          ...state.statuses,
+          loading: false,
+        },
+      };
+
+    // Requests by Booking (list)
+    case types.RECOVERY_REQUESTS_BY_BOOKING_FETCH:
+      return {
+        ...state,
+        requestsByBooking: {
+          ...state.requestsByBooking,
+          loading: true,
+        },
+      };
+    case types.RECOVERY_REQUESTS_BY_BOOKING_DATA:
+      return {
+        ...state,
+        requestsByBooking: {
+          ...state.requestsByBooking,
+          loading: false,
+          list: action.payload,
+        },
+      };
+    case types.RECOVERY_REQUESTS_BY_BOOKING_ERROR:
+      return {
+        ...state,
+        requestsByBooking: {
+          ...state.requestsByBooking,
+          loading: false,
+        },
+      };
+    case types.RECOVERY_REQUESTS_BY_BOOKING_RESET:
+      return {
+        ...state,
+        requestsByBooking: initialState.recovery.requestsByBooking,
+      };
+
+    // Search Requests
+    case types.SEARCH_RECOVERY_REQUESTS_FETCH:
+      return {
+        ...state,
+        searchRequests: {
+          ...state.searchRequests,
+          loading: true,
+        },
+      };
+    case types.SEARCH_RECOVERY_REQUESTS_DATA:
+      return {
+        ...state,
+        searchRequests: {
+          ...state.searchRequests,
+          loading: false,
+          list: action.payload,
+        },
+      };
+    case types.SEARCH_RECOVERY_REQUESTS_ERROR:
+      return {
+        ...state,
+        searchRequests: {
+          ...state.searchRequests,
+          loading: false,
+        },
+      };
+
+    // Create Request
+    case types.CREATE_RECOVERY_REQUEST_FETCH:
+      return {
+        ...state,
+        createRequest: {
+          ...state.createRequest,
+          loading: true,
+          success: false,
+          error: false,
+        },
+      };
+    case types.CREATE_RECOVERY_REQUEST_SUCCESS:
+      return {
+        ...state,
+        createRequest: {
+          ...state.createRequest,
+          loading: false,
+          success: true,
+          data: action.payload,
+        },
+      };
+    case types.CREATE_RECOVERY_REQUEST_ERROR:
+      return {
+        ...state,
+        createRequest: {
+          ...state.createRequest,
+          loading: false,
+          error: true,
+        },
+      };
+    case types.CREATE_RECOVERY_REQUEST_RESET:
+      return {
+        ...state,
+        createRequest: initialState.recovery.createRequest,
+      };
+
+    // Update Request
+    case types.UPDATE_RECOVERY_REQUEST_FETCH:
+      return {
+        ...state,
+        updateRequest: {
+          ...state.updateRequest,
+          loading: true,
+          success: false,
+          error: false,
+        },
+      };
+    case types.UPDATE_RECOVERY_REQUEST_SUCCESS:
+      return {
+        ...state,
+        updateRequest: {
+          ...state.updateRequest,
+          loading: false,
+          success: true,
+          data: action.payload,
+        },
+      };
+    case types.UPDATE_RECOVERY_REQUEST_ERROR:
+      return {
+        ...state,
+        updateRequest: {
+          ...state.updateRequest,
+          loading: false,
+          error: true,
+        },
+      };
+    case types.UPDATE_RECOVERY_REQUEST_RESET:
+      return {
+        ...state,
+        updateRequest: initialState.recovery.updateRequest,
+      };
+
+    default:
+      return state;
+  }
+};
+
 const rootReducer = combineReducers({
   auth: authReducer,
   login: loginReducer,
@@ -1334,6 +1622,7 @@ const rootReducer = combineReducers({
   vehicleModels: vehicleModelsReducer,
   timeSlots: slotsReducer,
   bookingStatuses: bookingStatusesReducer,
+  bookingSubStatuses: bookingSubStatusesReducer,
   availableTimeSlots: availableSlotsReducer,
   bookingTransactions: bookingTransactionsReducer,
   screenLoader: screenLoaderReducer,
@@ -1351,6 +1640,8 @@ const rootReducer = combineReducers({
   serviceCenterEmployeesLeaves: serviceCenterEmployeesLeavesReducer,
   ramadanPeriod: ramadanPeriodReducer,
   internalNotes: internalNotesReducer,
+  remarks: remarksReducer,
+  recovery: recoveryReducer,
 });
 
 export default rootReducer;

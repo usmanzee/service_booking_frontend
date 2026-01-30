@@ -60,18 +60,18 @@ const AddUser = () => {
     deleteUserLoading,
   } = useSelector((state) => state.users);
   const { loading: rolesLoading, list: roles } = useSelector(
-    (state) => state.roles
+    (state) => state.roles,
   );
 
   const { loading: employeesLoading, list: employees } = useSelector(
-    (state) => state.employees
+    (state) => state.employees,
   );
 
   const { loading: serviceCentersLoading, list: serviceCenters } = useSelector(
-    (state) => state.serviceCenters
+    (state) => state.serviceCenters,
   );
   const { loading: brandsLoading, list: brands } = useSelector(
-    (state) => state.brands
+    (state) => state.brands,
   );
 
   const [filterEmployees, setFilterEmployees] = useState([]);
@@ -91,7 +91,7 @@ const AddUser = () => {
       setCurrentFetchingBrand(brandCode);
       dispatch(getServiceCentersFetch(navigate, brandCode));
     },
-    [dispatch, navigate, serviceCentersLoading, brandServiceCenters]
+    [dispatch, navigate, serviceCentersLoading, brandServiceCenters],
   );
 
   useEffect(() => {
@@ -149,7 +149,7 @@ const AddUser = () => {
 
   const onFormSubmit = (values) => {
     const selectedEmployee = users.find(
-      (user) => user.employeeId === values.employeeId
+      (user) => user.employeeId === values.employeeId,
     );
     if (selectedEmployee)
       return message.error("This Employee has already been added.");
@@ -159,7 +159,7 @@ const AddUser = () => {
     }
 
     const isServiceRole = [SERVICE_ADVISOR, SERVICE_TECHNICIAN].includes(
-      values.role_code
+      values.role_code,
     );
 
     const obj = {
@@ -245,7 +245,7 @@ const AddUser = () => {
                 >
                   {sc.code}
                   {[SERVICE_ADVISOR, SERVICE_TECHNICIAN].includes(
-                    row.roleCode
+                    row.roleCode,
                   ) && (
                     <div style={{ fontSize: 10, color: "#888" }}>
                       {sc.fromDate
@@ -278,7 +278,7 @@ const AddUser = () => {
               window.open(
                 `/users/edit/${row.id}?brandCode=${selectedGlobalBrand?.brandCode}`,
                 "_blank",
-                "noopener,noreferrer"
+                "noopener,noreferrer",
               );
             }}
           >
@@ -322,7 +322,7 @@ const AddUser = () => {
   // Handle form submit in drawer
   const onAssignmentFormSubmit = (values) => {
     const isServiceRole = [SERVICE_ADVISOR, SERVICE_TECHNICIAN].includes(
-      selectedRoleCode
+      selectedRoleCode,
     );
     const brand = brands.find((b) => b.brandCode === values.brandCode);
 
@@ -330,8 +330,8 @@ const AddUser = () => {
     const serviceCenterCodes = isServiceRole
       ? [values.serviceCenterCodes] // Single service center for service roles
       : Array.isArray(values.serviceCenterCodes)
-      ? values.serviceCenterCodes
-      : [values.serviceCenterCodes];
+        ? values.serviceCenterCodes
+        : [values.serviceCenterCodes];
 
     const newAssignment = {
       key: Date.now() + Math.random(),
@@ -515,7 +515,7 @@ const AddUser = () => {
                         >
                           <h3>
                             {[SERVICE_ADVISOR, SERVICE_TECHNICIAN].includes(
-                              selectedRoleCode
+                              selectedRoleCode,
                             )
                               ? "Service Assignments"
                               : "Brand Assignments"}
@@ -527,7 +527,7 @@ const AddUser = () => {
                               icon={<PlusOutlined />}
                             >
                               {[SERVICE_ADVISOR, SERVICE_TECHNICIAN].includes(
-                                selectedRoleCode
+                                selectedRoleCode,
                               )
                                 ? "Add Assignment"
                                 : "Add Brand Assignment"}
@@ -667,7 +667,7 @@ const AddUser = () => {
                 >
                   {brands.map((brand) => {
                     const alreadyAssigned = selectedAssignments.some(
-                      (a) => a.brandCode === brand.brandCode
+                      (a) => a.brandCode === brand.brandCode,
                     );
                     return (
                       <Select.Option
@@ -723,9 +723,9 @@ const AddUser = () => {
                         key={serviceCenter.code}
                         value={serviceCenter.code}
                       >
-                        {serviceCenter.name}
+                        {`${serviceCenter.code} - ${serviceCenter.name}`}
                       </Select.Option>
-                    )
+                    ),
                   )}
                 </Select>
               </Form.Item>

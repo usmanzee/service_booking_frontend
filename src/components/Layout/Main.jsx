@@ -25,6 +25,8 @@ import UpdateServiceCenter from "../../Pages/service_centers/update";
 import AddBooking from "../../Pages/add_booking";
 import UpdateBooking from "../../Pages/update_booking";
 import BookingsUpdated from "../../Pages/bookings_updated";
+import Recoveries from "../../Pages/recoveries";
+import PublicRecoveryPage from "../../Pages/public-recovery";
 
 export const Main = ({ children }) => {
   const navigate = useNavigate();
@@ -78,8 +80,10 @@ export const Main = ({ children }) => {
         <Route path="update-booking/:id" element={<UpdateBooking />} />
         <Route path="services" element={<Services />} />
         <Route path="day-view-bookings" element={<DayViewBookings />} />
+        <Route path="recoveries" element={<Recoveries />} />
       </Route>
       <Route path="/book-service" element={<UserBooking />} />
+      <Route path="/recovery-authorization" element={<PublicRecoveryPage />} />
     </Routes>
   );
 };

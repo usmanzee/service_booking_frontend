@@ -8,6 +8,7 @@ import {
   UserSwitchOutlined,
   FundProjectionScreenOutlined,
   CalendarOutlined,
+  TruckOutlined,
 } from "@ant-design/icons";
 
 export const storageConstants = {
@@ -78,6 +79,11 @@ const routesBase = {
     path: "/day-view-bookings",
     icon: <LayoutOutlined />,
   },
+  recoveries: {
+    name: "Recoveries",
+    path: "/recoveries",
+    icon: <TruckOutlined />,
+  },
 };
 
 // 🔹 Routes per role (base keys)
@@ -124,12 +130,25 @@ const routesByRole = {
   ],
 };
 
+// 🔹 Roles that can access recoveries
+const recoveryAllowedRoles = [
+  rolesConstants.SUPER_ADMIN,
+  rolesConstants.ADMIN,
+  rolesConstants.RECEPTIONIST,
+];
+
 // 🔹 Final function
 export const pgRoutes = (roleCode, selectedBrand) => {
   const brandCode = selectedBrand?.brandCode || "";
+  const isRecoveryEnabled = selectedBrand?.isRecoveryEnabled || false;
 
-  const baseRoutes =
+  let baseRoutes =
     routesByRole[roleCode] || routesByRole[rolesConstants.RECEPTIONIST];
+
+  // Add recoveries route if brand has recovery enabled and user has permission
+  if (isRecoveryEnabled && recoveryAllowedRoles.includes(roleCode)) {
+    baseRoutes = [...baseRoutes, "recoveries"];
+  }
 
   return baseRoutes.map((key) => {
     const route = routesBase[key];

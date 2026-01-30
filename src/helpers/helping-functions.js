@@ -296,3 +296,22 @@ export const getTransactionsByServiceAdvisor = (
       String(item.serviceAdvisorId) === String(serviceAdvisorUserId)
   );
 };
+
+/**
+ * Copies text to clipboard
+ * @param {string} text - The text to copy
+ * @param {function} onSuccess - Callback on successful copy (optional)
+ * @param {function} onError - Callback on error (optional)
+ * @returns {Promise<boolean>} - Returns true if copy was successful
+ */
+export const handleCopyLink = async (text, onSuccess, onError) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    if (onSuccess) onSuccess();
+    return true;
+  } catch (error) {
+    console.error("Copy to clipboard error:", error);
+    if (onError) onError(error);
+    return false;
+  }
+};

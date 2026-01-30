@@ -71,6 +71,14 @@ export const BookingPrintComponent = React.forwardRef(
               </Text>
             </div>
           </div>
+          {bookingData.subStatusName && (
+            <div className="info-row">
+              <div className="info-item">
+                <Text strong>Status Reason:</Text>
+                <Text> {bookingData.subStatusName}</Text>
+              </div>
+            </div>
+          )}
           {!printOnly && (
             <div className="info-row">
               <div className="info-item">
@@ -235,17 +243,29 @@ export const BookingPrintComponent = React.forwardRef(
           )}
 
         {/* Remarks */}
-        {bookingData.remarks && (
-          <>
-            <Divider />
-            <div className="print-section">
-              <Title level={4} className="section-title">
-                Remarks/Notes
-              </Title>
-              <Text>{bookingData.remarks}</Text>
-            </div>
-          </>
-        )}
+        <Divider />
+        <div className="print-section">
+          <Title level={4} className="section-title">
+            Remarks/Notes
+          </Title>
+          <Text>{bookingData.remarks || "---"}</Text>
+        </div>
+
+        {/* Internal Notes */}
+        <Divider />
+        <div className="print-section">
+          <Title level={4} className="section-title">
+            Internal Notes
+          </Title>
+          {bookingData.internalNotes ? (
+            <div
+              className="internal-notes-content"
+              dangerouslySetInnerHTML={{ __html: bookingData.internalNotes }}
+            />
+          ) : (
+            <Text>---</Text>
+          )}
+        </div>
 
         {/* Booking History - Only show in modal view */}
         {!printOnly && (

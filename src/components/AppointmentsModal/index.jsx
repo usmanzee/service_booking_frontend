@@ -23,6 +23,7 @@ import {
   EditOutlined,
   UserSwitchOutlined,
 } from "@ant-design/icons";
+import { StatusChangeModal } from "../StatusChangeModal";
 
 const { Text } = Typography;
 
@@ -49,6 +50,11 @@ export const AppointmentsModal = (props) => {
   const [appointmentToUpdate, setAppointmentToUpdate] = React.useState(null);
   const [updatedStatusCode, setUpdatedStatusCode] = React.useState(null);
 
+  // Status change modal state
+  const [statusChangeModalVisible, setStatusChangeModalVisible] = React.useState(false);
+  const [statusChangeAppointment, setStatusChangeAppointment] = React.useState(null);
+  const [statusChangeNewCode, setStatusChangeNewCode] = React.useState(null);
+
   React.useEffect(() => {
     if (updateBookingSuccess && appointmentToUpdate && updatedStatusCode) {
       const newList = appointments.map((item) =>
@@ -67,85 +73,14 @@ export const AppointmentsModal = (props) => {
     if (newStatusCode === appointment.statusCode) {
       return;
     }
-    // Find the new status object to check if SMS should be sent
-    const newStatus = bookingStatuses.find(
-      (status) => status.code === newStatusCode
-    );
-    const showSMSOption = newStatus?.sendSms || false;
-
-    const modalInstance = Modal.confirm({
-      width: showSMSOption ? "30%" : "25%",
-      title: !showSMSOption
-        ? `Update Status`
-        : `Update Status & Send SMS Confirmation"`,
-      content: !showSMSOption
-        ? `Are you sure you want to update the status to  "${newStatusCode}"?`
-        : `Are you sure you want to update the status & notify customer via SMS alert about the new "${newStatusCode}" status?`,
-      closable: true,
-      footer: (
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            marginTop: 16,
-          }}
-        >
-          <Button
-            danger
-            type="primary"
-            onClick={() => modalInstance.destroy()}
-            disabled={updateBookingLoading}
-          >
-            Cancel
-          </Button>
-
-          <div>
-            {showSMSOption && (
-              <Button
-                type="primary"
-                onClick={() => {
-                  updateBookingStatus(newStatusCode, appointment, true);
-                  modalInstance.destroy();
-                }}
-                style={{
-                  marginLeft: 8,
-                  background: themeToken.colorWarningText,
-                }}
-                disabled={updateBookingLoading}
-              >
-                Update & Send SMS
-              </Button>
-            )}
-
-            <Button
-              type="default"
-              onClick={() => {
-                updateBookingStatus(newStatusCode, appointment, false);
-                modalInstance.destroy();
-              }}
-              style={{
-                marginLeft: 8,
-                background: themeToken.colorSuccessText,
-                color: themeToken.colorWhite,
-                borderColor: "transparent",
-              }}
-              disabled={updateBookingLoading}
-            >
-              {!showSMSOption ? "Update" : "Only Update"}
-            </Button>
-          </div>
-        </div>
-      ),
-    });
+    setStatusChangeAppointment(appointment);
+    setStatusChangeNewCode(newStatusCode);
+    setStatusChangeModalVisible(true);
   };
 
-  const updateBookingStatus = async (
-    newStatusCode,
-    appointment,
-    sendSmsToCustomer
-  ) => {
+  const handleStatusChangeConfirm = async ({ statusCode, subStatusCode, sendSmsToCustomer, appointment }) => {
     setAppointmentToUpdate(appointment);
-    setUpdatedStatusCode(newStatusCode);
+    setUpdatedStatusCode(statusCode);
     const requestData = {
       ...appointment,
       date: moment(appointment.bookingDate).format("MMM,DD YYYY"),
@@ -154,7 +89,8 @@ export const AppointmentsModal = (props) => {
       vehicleModel: appointment.vehicleModelCode.toString(),
       vehicleModelYear: appointment.vehicleModelYear.toString(),
       vehicleRegNo: appointment.vehicleRegNumber.toString(),
-      statusCode: newStatusCode,
+      statusCode,
+      subStatusCode,
       sendSmsToCustomer,
       actionType: "updateStatus",
       brandCode: appointment?.appCode,
@@ -465,6 +401,19 @@ export const AppointmentsModal = (props) => {
           loading={bookingStatusesLoading || updateBookingLoading}
         />
       </Modal>
+
+      <StatusChangeModal
+        visible={statusChangeModalVisible}
+        onClose={() => {
+          setStatusChangeModalVisible(false);
+          setStatusChangeAppointment(null);
+          setStatusChangeNewCode(null);
+        }}
+        appointment={statusChangeAppointment}
+        newStatusCode={statusChangeNewCode}
+        bookingStatuses={bookingStatuses}
+        onConfirm={handleStatusChangeConfirm}
+      />
     </>
   );
 };

@@ -138,7 +138,7 @@ export const getBookingSourceAction = (navigate) => async (dispatch) => {
       headers: { Authorization: "Bearer " + getToken() },
     };
     const response = await API.get(config)(
-      "/api/bookingtransaction/booking-sources"
+      "/api/bookingtransaction/booking-sources",
     );
     const data = response.data;
     dispatch({
@@ -215,7 +215,7 @@ export const updateServiceCenter =
       };
       const response = await API.post(config)(
         "/api/servicecenter/create-update",
-        requestData
+        requestData,
       );
       dispatch({
         type: types.UPDATE_SERVICE_CENTER_SUCCESS,
@@ -247,7 +247,7 @@ export const addDeleteServiceCenterHoliday =
       };
       const response = await API.post(config)(
         "/api/servicecenter/add-delete-holiday",
-        requestData
+        requestData,
       );
       const payload = {
         brandCode,
@@ -277,7 +277,7 @@ export const getUserServiceCentersAction = (navigate) => async (dispatch) => {
       headers: { Authorization: "Bearer " + getToken() },
     };
     const response = await API.get(config)(
-      "/api/servicecenter/user_service_centers"
+      "/api/servicecenter/user_service_centers",
     );
     const data = response.data;
     dispatch({
@@ -330,7 +330,7 @@ export const updateVehicleModel =
       };
       const response = await API.post(config)(
         "/api/vehiclemodel/create-update",
-        requestData
+        requestData,
       );
       dispatch({
         type: types.UPDATE_VEHICLE_MODEL_SUCCESS,
@@ -357,7 +357,7 @@ export const getSlotsFetch =
       };
       const response = await API.get(config)(
         "/api/timeslot/all?serviceCenterCode=" +
-          (serviceCenterCode ? serviceCenterCode : "")
+          (serviceCenterCode ? serviceCenterCode : ""),
       );
       const data = response.data;
       dispatch({
@@ -394,6 +394,63 @@ export const getBookingStatusesFetch =
       });
     }
   };
+
+export const getBookingSubStatusesFetch =
+  (navigate, brandCode) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.BOOKING_SUB_STATUSES_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
+      };
+      const response = await API.get(config)("/api/bookingstatus/sub-statuses");
+      const data = response.data;
+      dispatch({
+        type: types.BOOKING_SUB_STATUSES_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.BOOKING_SUB_STATUSES_ERROR,
+      });
+    }
+  };
+
+export const getBookingSubStatusesByStatusCodeFetch =
+  (navigate, statusCode, brandCode) => async (dispatch) => {
+    try {
+      dispatch({
+        type: types.BOOKING_SUB_STATUSES_BY_STATUS_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
+      };
+      const response = await API.get(config)(
+        `/api/bookingstatus/sub-statuses/${statusCode}`,
+      );
+      const data = response.data;
+      dispatch({
+        type: types.BOOKING_SUB_STATUSES_BY_STATUS_DATA,
+        payload: { statusCode, list: data },
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.BOOKING_SUB_STATUSES_BY_STATUS_ERROR,
+      });
+    }
+  };
+
+export const resetBookingSubStatusesByStatusCode = () => (dispatch) => {
+  dispatch({
+    type: types.BOOKING_SUB_STATUSES_BY_STATUS_RESET,
+  });
+};
+
 export const getAvailableSlotsFetch =
   (navigate, date, serviceCenterCode, brandCode) => async (dispatch) => {
     try {
@@ -405,7 +462,7 @@ export const getAvailableSlotsFetch =
         headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       const response = await API.get(config)(
-        `/api/timeslot/available?date=${date}&location=${serviceCenterCode}`
+        `/api/timeslot/available?date=${date}&location=${serviceCenterCode}`,
       );
       const data = response.data;
       dispatch({
@@ -430,7 +487,7 @@ export const getServiceStaff =
         headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       const response = await API.get(config)(
-        `/api/servicecenter/staff?serviceCenterCode=${serviceCenterCode}`
+        `/api/servicecenter/staff?serviceCenterCode=${serviceCenterCode}`,
       );
       const data = response.data;
       dispatch({
@@ -480,7 +537,7 @@ export const getVehicleOprationsByMillageAction =
         headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       const response = await API.get(config)(
-        "/api/vehicleoperation/operations-by-millage"
+        "/api/vehicleoperation/operations-by-millage",
       );
       const data = response.data;
       dispatch({
@@ -577,7 +634,7 @@ export const getServiceCentersNextAvailableDateFetch =
       };
 
       const response = await API.get(config)(
-        "/api/common/service-centers-next-available-dates"
+        "/api/common/service-centers-next-available-dates",
       );
       const data = response.data;
       dispatch({
@@ -603,7 +660,7 @@ export const getMasterHolidaysByMonth =
         headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
       };
       const response = await API.get(config)(
-        `/api/common/holidays-by-month?date=${date}&actionType=${actionType}`
+        `/api/common/holidays-by-month?date=${date}&actionType=${actionType}`,
       );
       const data = response.data;
       dispatch({
@@ -636,7 +693,7 @@ export const getServiceCenterEmployeeLeaves =
       };
       const response = await API.post(config)(
         "/api/employee/leaves-by-month",
-        bodyData
+        bodyData,
       );
       const data = response.data;
       dispatch({

@@ -5,6 +5,7 @@ import {
   Card,
   Col,
   DatePicker,
+  Modal,
   Row,
   Select,
   Typography,
@@ -14,6 +15,8 @@ import {
   Space,
   Tooltip,
   Progress,
+  Empty,
+  Spin,
 } from "antd";
 import {
   CalendarOutlined,
@@ -31,6 +34,7 @@ import {
   getBookingSourceAction,
   getBookingStatusesFetch,
   getServiceCentersNextAvailableDateFetch,
+  getBookingSubStatusesByStatusCodeFetch,
 } from "../../redux/actions";
 import {
   CustomIcon,
@@ -64,6 +68,9 @@ const Dashboard = () => {
   );
   const { loading: bookingStatusesLoading, list: bookingStatuses } =
     useSelector((state) => state.bookingStatuses);
+  const { byStatus: subStatusState } = useSelector(
+    (state) => state.bookingSubStatuses
+  );
 
   const [filterBookingTransactions, setFilterBookingTransactions] =
     React.useState([]);
@@ -84,6 +91,11 @@ const Dashboard = () => {
 
   // Service hours breakdown modal state
   const [serviceHoursModalOpen, setServiceHoursModalOpen] = React.useState(false);
+
+  // Sub-status breakdown modal state
+  const [subStatusModalOpen, setSubStatusModalOpen] = React.useState(false);
+  const [selectedStatusForSubStatus, setSelectedStatusForSubStatus] = React.useState(null);
+  const [subStatusBookings, setSubStatusBookings] = React.useState([]);
 
   React.useEffect(() => {
     dispatch(getBookingSourceAction(navigate));
@@ -177,6 +189,16 @@ const Dashboard = () => {
     setDrilldownModalOpen(true);
   };
 
+  // Sub-status drilldown handler
+  const handleSubStatusDrilldown = (statusCode, statusName, bookings) => {
+    setSelectedStatusForSubStatus({ code: statusCode, name: statusName });
+    setSubStatusBookings(bookings);
+    setSubStatusModalOpen(true);
+    if (selectedBrand) {
+      dispatch(getBookingSubStatusesByStatusCodeFetch(navigate, statusCode, selectedBrand.brandCode));
+    }
+  };
+
   // Chart configuration for booking status distribution
   const statusChartOptions = {
     chart: {
@@ -226,7 +248,77 @@ const Dashboard = () => {
               const filteredBookings = filterBookingTransactions.filter(
                 (t) => t.statusCode === statusCode
               );
-              handleDrilldown(filteredBookings, `Bookings - ${statusName}`);
+              handleSubStatusDrilldown(statusCode, statusName, filteredBookings);
+            },
+          },
+        },
+      },
+    },
+  };
+
+  // Chart configuration for sub-status breakdown (bar chart)
+  const subStatusChartOptions = {
+    chart: {
+      type: "bar",
+      height: 300,
+      backgroundColor: "transparent",
+    },
+    title: {
+      text: selectedStatusForSubStatus
+        ? `Sub-Status Breakdown for ${selectedStatusForSubStatus.name}`
+        : "Sub-Status Breakdown",
+      style: { fontSize: "14px", color: token.colorText },
+    },
+    credits: {
+      enabled: false,
+    },
+    xAxis: {
+      categories: subStatusState.list.map((subStatus) => subStatus.name),
+      title: { text: null },
+    },
+    yAxis: {
+      min: 0,
+      title: { text: "Number of Bookings" },
+    },
+    tooltip: {
+      pointFormat: "<b>{point.y}</b> bookings",
+    },
+    legend: {
+      enabled: false,
+    },
+    series: [
+      {
+        name: "Bookings",
+        data: subStatusState.list.map((subStatus) => ({
+          y: subStatusBookings.filter(
+            (b) => b.subStatusCode === subStatus.code
+          ).length,
+          code: subStatus.code,
+          name: subStatus.name,
+          color: token.colorPrimary,
+        })),
+      },
+    ],
+    plotOptions: {
+      bar: {
+        dataLabels: {
+          enabled: true,
+          style: { color: token.colorText, fontSize: "10px" },
+        },
+        cursor: "pointer",
+        point: {
+          events: {
+            click: function () {
+              const subStatusCode = this.options.code;
+              const subStatusName = this.options.name;
+              const filteredBookings = subStatusBookings.filter(
+                (b) => b.subStatusCode === subStatusCode
+              );
+              setSubStatusModalOpen(false);
+              handleDrilldown(
+                filteredBookings,
+                `Bookings - ${selectedStatusForSubStatus?.name} / ${subStatusName}`
+              );
             },
           },
         },
@@ -740,6 +832,45 @@ const Dashboard = () => {
         title={`Service Hours Breakdown (Avg: ${avgServiceHours} hrs)`}
         themeToken={token}
       />
+
+      {/* Sub-Status Breakdown Modal */}
+      <Modal
+        title={`Sub-Status Breakdown - ${selectedStatusForSubStatus?.name || ""}`}
+        open={subStatusModalOpen}
+        onOk={() => {
+          setSubStatusModalOpen(false);
+          setSelectedStatusForSubStatus(null);
+          setSubStatusBookings([]);
+        }}
+        onCancel={() => {
+          setSubStatusModalOpen(false);
+          setSelectedStatusForSubStatus(null);
+          setSubStatusBookings([]);
+        }}
+        width={700}
+        footer={null}
+      >
+        {subStatusState.loading ? (
+          <div style={{ textAlign: "center", padding: "40px" }}>
+            <Spin size="large" />
+          </div>
+        ) : subStatusState.list.length > 0 ? (
+          <HighchartsReact
+            highcharts={Highcharts}
+            options={subStatusChartOptions}
+          />
+        ) : (
+          <Empty
+            description={`No sub-statuses defined for ${selectedStatusForSubStatus?.name || "this status"}`}
+            style={{ padding: "40px" }}
+          />
+        )}
+        <div style={{ marginTop: "16px", textAlign: "center" }}>
+          <Text type="secondary">
+            Total: {subStatusBookings.length} bookings | Click on a bar to view details
+          </Text>
+        </div>
+      </Modal>
     </div>
   );
 };
