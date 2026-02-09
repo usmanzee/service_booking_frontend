@@ -193,6 +193,16 @@ const customersByRegNumberState = {
   list: [],
 };
 
+const customersByMobileOrVinState = {
+  loading: false,
+  list: [],
+};
+
+const existingBookingsState = {
+  loading: false,
+  list: [],
+};
+
 const masterHolidaysState = {
   loading: false,
   list: [],
@@ -253,6 +263,50 @@ const recoveryState = {
   },
 };
 
+const recoveryInvoiceState = {
+  batches: {
+    loading: false,
+    list: [],
+  },
+  recoveriesForInvoicing: {
+    loading: false,
+    list: [],
+  },
+  createBatch: {
+    loading: false,
+    success: false,
+    error: false,
+    data: null,
+  },
+  batchDetail: {
+    loading: false,
+    data: null,
+  },
+};
+
+const invoicePortalState = {
+  validation: {
+    loading: false,
+    isValid: null,
+    companyName: null,
+    error: null,
+  },
+  access: {
+    loading: false,
+    isAuthenticated: false,
+    accessCode: null,
+  },
+  batch: {
+    loading: false,
+    data: null,
+  },
+  upload: {
+    loading: false,
+    success: false,
+    error: false,
+  },
+};
+
 const initialState = {
   auth: authState,
   screenLoader: screenLoaderState,
@@ -280,12 +334,16 @@ const initialState = {
   publicUserBooking: publicUserBookingState,
   serviceCentersNextAvailableDates: serviceCentersNextAvailableDatesState,
   customersByRegNumber: customersByRegNumberState,
+  customersByMobileOrVin: customersByMobileOrVinState,
+  existingBookings: existingBookingsState,
   masterHolidays: masterHolidaysState,
   serviceCenterEmployeesLeaves: serviceCenterEmployeesLeavesState,
   ramadanPeriod: ramdanPeriodState,
   internalNotes: internalNotesState,
   remarks: remarksState,
   recovery: recoveryState,
+  recoveryInvoice: recoveryInvoiceState,
+  invoicePortal: invoicePortalState,
 };
 
 export { initialState };

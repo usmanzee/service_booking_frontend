@@ -6,6 +6,7 @@ export const CustomersByRegNumberModal = ({
   onClose,
   data,
   onSelectCustomer,
+  title = "Customers By Registration Number",
 }) => {
   const columns = [
     {
@@ -17,6 +18,11 @@ export const CustomersByRegNumberModal = ({
       title: "Customer Name",
       dataIndex: "customerName",
       key: "customerName",
+    },
+    {
+      title: "Mobile",
+      dataIndex: "customerMobile",
+      key: "customerMobile",
     },
     {
       title: "VIN Number",
@@ -34,7 +40,7 @@ export const CustomersByRegNumberModal = ({
 
   return (
     <Modal
-      title="Customers By Registration Number"
+      title={title}
       open={open}
       onCancel={onClose}
       footer={null}

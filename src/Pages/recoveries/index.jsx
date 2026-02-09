@@ -420,7 +420,7 @@ const Recoveries = () => {
           >
             {text || record.statusCode}
           </Tag>
-          {canEdit && (
+          {canEdit && record.statusCode !== "completed" && (
             <Button
               type="link"
               size="small"
@@ -465,7 +465,7 @@ const Recoveries = () => {
       render: (text, record) => (
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span>{text ? dayjs(text).format("MMM DD, YYYY") : "-"}</span>
-          {canEdit && (
+          {canEdit && record.statusCode !== "completed" && (
             <Button
               type="link"
               size="small"
@@ -494,7 +494,7 @@ const Recoveries = () => {
           >
             {text || "-"}
           </span>
-          {canEdit && (
+          {canEdit && record.statusCode !== "completed" && (
             <Button
               type="link"
               size="small"
@@ -523,7 +523,7 @@ const Recoveries = () => {
           >
             {text || "-"}
           </span>
-          {canEdit && (
+          {canEdit && record.statusCode !== "completed" && (
             <Button
               type="link"
               size="small"
@@ -554,7 +554,7 @@ const Recoveries = () => {
           >
             {text || "-"}
           </span>
-          {canEdit && (
+          {canEdit && record.statusCode !== "completed" && (
             <Button
               type="link"
               size="small"
@@ -597,7 +597,7 @@ const Recoveries = () => {
           >
             {getTextFromHtml(text)}
           </span>
-          {canEdit && (
+          {canEdit && record.statusCode !== "completed" && (
             <Button
               type="link"
               size="small"
@@ -626,7 +626,7 @@ const Recoveries = () => {
           >
             {getTextFromHtml(text)}
           </span>
-          {canEdit && (
+          {canEdit && record.statusCode !== "completed" && (
             <Button
               type="link"
               size="small"

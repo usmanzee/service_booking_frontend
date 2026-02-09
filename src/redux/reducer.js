@@ -1280,6 +1280,62 @@ const customersByRegNumberReducer = (
   }
 };
 
+const customersByMobileOrVinReducer = (
+  state = initialState.customersByMobileOrVin,
+  action
+) => {
+  switch (action.type) {
+    case types.CUSTOMERS_BY_MOBILE_OR_VIN_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.CUSTOMERS_BY_MOBILE_OR_VIN_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+      };
+    case types.CUSTOMERS_BY_MOBILE_OR_VIN_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    case types.CUSTOMERS_BY_MOBILE_OR_VIN_RESET:
+      return initialState.customersByMobileOrVin;
+    default:
+      return state;
+  }
+};
+
+const existingBookingsReducer = (
+  state = initialState.existingBookings,
+  action
+) => {
+  switch (action.type) {
+    case types.EXISTING_BOOKINGS_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.EXISTING_BOOKINGS_DATA:
+      return {
+        ...state,
+        loading: false,
+        list: action.payload,
+      };
+    case types.EXISTING_BOOKINGS_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    case types.EXISTING_BOOKINGS_RESET:
+      return initialState.existingBookings;
+    default:
+      return state;
+  }
+};
+
 const masterHolidaysReducer = (state = initialState.masterHolidays, action) => {
   switch (action.type) {
     case types.MASTER_HOLIDAYS_FETCH:
@@ -1608,6 +1664,286 @@ const recoveryReducer = (state = initialState.recovery, action) => {
   }
 };
 
+const recoveryInvoiceReducer = (state = initialState.recoveryInvoice, action) => {
+  switch (action.type) {
+    // Batches List
+    case types.RECOVERY_INVOICE_BATCHES_FETCH:
+      return {
+        ...state,
+        batches: {
+          ...state.batches,
+          loading: true,
+        },
+      };
+    case types.RECOVERY_INVOICE_BATCHES_DATA:
+      return {
+        ...state,
+        batches: {
+          ...state.batches,
+          loading: false,
+          list: action.payload,
+        },
+      };
+    case types.RECOVERY_INVOICE_BATCHES_ERROR:
+      return {
+        ...state,
+        batches: {
+          ...state.batches,
+          loading: false,
+        },
+      };
+
+    // Recoveries for Invoicing
+    case types.RECOVERIES_FOR_INVOICING_FETCH:
+      return {
+        ...state,
+        recoveriesForInvoicing: {
+          ...state.recoveriesForInvoicing,
+          loading: true,
+        },
+      };
+    case types.RECOVERIES_FOR_INVOICING_DATA:
+      return {
+        ...state,
+        recoveriesForInvoicing: {
+          ...state.recoveriesForInvoicing,
+          loading: false,
+          list: action.payload,
+        },
+      };
+    case types.RECOVERIES_FOR_INVOICING_ERROR:
+      return {
+        ...state,
+        recoveriesForInvoicing: {
+          ...state.recoveriesForInvoicing,
+          loading: false,
+        },
+      };
+    case types.RECOVERIES_FOR_INVOICING_RESET:
+      return {
+        ...state,
+        recoveriesForInvoicing: initialState.recoveryInvoice.recoveriesForInvoicing,
+      };
+
+    // Create Batch
+    case types.CREATE_INVOICE_BATCH_FETCH:
+      return {
+        ...state,
+        createBatch: {
+          ...state.createBatch,
+          loading: true,
+          success: false,
+          error: false,
+        },
+      };
+    case types.CREATE_INVOICE_BATCH_SUCCESS:
+      return {
+        ...state,
+        createBatch: {
+          ...state.createBatch,
+          loading: false,
+          success: true,
+          data: action.payload,
+        },
+      };
+    case types.CREATE_INVOICE_BATCH_ERROR:
+      return {
+        ...state,
+        createBatch: {
+          ...state.createBatch,
+          loading: false,
+          error: true,
+        },
+      };
+    case types.CREATE_INVOICE_BATCH_RESET:
+      return {
+        ...state,
+        createBatch: initialState.recoveryInvoice.createBatch,
+      };
+
+    // Batch Detail
+    case types.INVOICE_BATCH_DETAIL_FETCH:
+      return {
+        ...state,
+        batchDetail: {
+          ...state.batchDetail,
+          loading: true,
+        },
+      };
+    case types.INVOICE_BATCH_DETAIL_DATA:
+      return {
+        ...state,
+        batchDetail: {
+          ...state.batchDetail,
+          loading: false,
+          data: action.payload,
+        },
+      };
+    case types.INVOICE_BATCH_DETAIL_ERROR:
+      return {
+        ...state,
+        batchDetail: {
+          ...state.batchDetail,
+          loading: false,
+        },
+      };
+    case types.INVOICE_BATCH_DETAIL_RESET:
+      return {
+        ...state,
+        batchDetail: initialState.recoveryInvoice.batchDetail,
+      };
+
+    default:
+      return state;
+  }
+};
+
+const invoicePortalReducer = (state = initialState.invoicePortal, action) => {
+  switch (action.type) {
+    // Validate Token
+    case types.INVOICE_PORTAL_VALIDATE_FETCH:
+      return {
+        ...state,
+        validation: {
+          ...state.validation,
+          loading: true,
+          isValid: null,
+          error: null,
+        },
+      };
+    case types.INVOICE_PORTAL_VALIDATE_SUCCESS:
+      return {
+        ...state,
+        validation: {
+          ...state.validation,
+          loading: false,
+          isValid: action.payload?.isValid,
+          companyName: action.payload?.companyName,
+          error: action.payload?.isValid ? null : action.payload?.reason,
+        },
+      };
+    case types.INVOICE_PORTAL_VALIDATE_ERROR:
+      return {
+        ...state,
+        validation: {
+          ...state.validation,
+          loading: false,
+          isValid: false,
+          error: "error",
+        },
+      };
+    case types.INVOICE_PORTAL_VALIDATE_RESET:
+      return {
+        ...state,
+        validation: initialState.invoicePortal.validation,
+      };
+
+    // Verify Access
+    case types.INVOICE_PORTAL_VERIFY_ACCESS_FETCH:
+      return {
+        ...state,
+        access: {
+          ...state.access,
+          loading: true,
+        },
+      };
+    case types.INVOICE_PORTAL_VERIFY_ACCESS_SUCCESS:
+      return {
+        ...state,
+        access: {
+          ...state.access,
+          loading: false,
+          isAuthenticated: true,
+          accessCode: action.payload?.accessCode,
+        },
+      };
+    case types.INVOICE_PORTAL_VERIFY_ACCESS_ERROR:
+      return {
+        ...state,
+        access: {
+          ...state.access,
+          loading: false,
+          isAuthenticated: false,
+        },
+      };
+    case types.INVOICE_PORTAL_VERIFY_ACCESS_RESET:
+      return {
+        ...state,
+        access: initialState.invoicePortal.access,
+      };
+
+    // Batch Details
+    case types.INVOICE_PORTAL_BATCH_FETCH:
+      return {
+        ...state,
+        batch: {
+          ...state.batch,
+          loading: true,
+        },
+      };
+    case types.INVOICE_PORTAL_BATCH_DATA:
+      return {
+        ...state,
+        batch: {
+          ...state.batch,
+          loading: false,
+          data: action.payload,
+        },
+      };
+    case types.INVOICE_PORTAL_BATCH_ERROR:
+      return {
+        ...state,
+        batch: {
+          ...state.batch,
+          loading: false,
+        },
+      };
+    case types.INVOICE_PORTAL_BATCH_RESET:
+      return {
+        ...state,
+        batch: initialState.invoicePortal.batch,
+      };
+
+    // Upload Invoice
+    case types.INVOICE_PORTAL_UPLOAD_FETCH:
+      return {
+        ...state,
+        upload: {
+          ...state.upload,
+          loading: true,
+          success: false,
+          error: false,
+        },
+      };
+    case types.INVOICE_PORTAL_UPLOAD_SUCCESS:
+      return {
+        ...state,
+        upload: {
+          ...state.upload,
+          loading: false,
+          success: true,
+        },
+      };
+    case types.INVOICE_PORTAL_UPLOAD_ERROR:
+      return {
+        ...state,
+        upload: {
+          ...state.upload,
+          loading: false,
+          error: true,
+        },
+      };
+    case types.INVOICE_PORTAL_UPLOAD_RESET:
+      return {
+        ...state,
+        upload: initialState.invoicePortal.upload,
+      };
+
+    default:
+      return state;
+  }
+};
+
 const rootReducer = combineReducers({
   auth: authReducer,
   login: loginReducer,
@@ -1636,12 +1972,16 @@ const rootReducer = combineReducers({
   // searchAppointments: searchAppointmentsReducer,
   serviceCentersNextAvailableDates: serviceCentersNextAvailableDatesReducer,
   customersByRegNumber: customersByRegNumberReducer,
+  customersByMobileOrVin: customersByMobileOrVinReducer,
+  existingBookings: existingBookingsReducer,
   masterHolidays: masterHolidaysReducer,
   serviceCenterEmployeesLeaves: serviceCenterEmployeesLeavesReducer,
   ramadanPeriod: ramadanPeriodReducer,
   internalNotes: internalNotesReducer,
   remarks: remarksReducer,
   recovery: recoveryReducer,
+  recoveryInvoice: recoveryInvoiceReducer,
+  invoicePortal: invoicePortalReducer,
 });
 
 export default rootReducer;

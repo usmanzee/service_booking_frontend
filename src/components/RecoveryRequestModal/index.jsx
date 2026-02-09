@@ -384,13 +384,15 @@ export const RecoveryRequestModal = ({
       key: "actions",
       render: (_, record) => (
         <Space size="small">
-          <Button
-            type="link"
-            icon={<EditOutlined />}
-            onClick={() => handleUpdate(record)}
-          >
-            Update
-          </Button>
+          {record.statusCode !== "completed" && (
+            <Button
+              type="link"
+              icon={<EditOutlined />}
+              onClick={() => handleUpdate(record)}
+            >
+              Update
+            </Button>
+          )}
           <Button
             type="link"
             icon={<DownloadOutlined />}
@@ -725,7 +727,11 @@ export const RecoveryRequestModal = ({
               label="Status"
               rules={[{ required: true, message: "Please select a status" }]}
             >
-              <Select placeholder="Select status" loading={statusesLoading}>
+              <Select
+                placeholder="Select status"
+                loading={statusesLoading}
+                disabled={selectedRecovery?.statusCode === "completed"}
+              >
                 {statuses.map((status) => (
                   <Select.Option key={status.code} value={status.code}>
                     {status.title}
@@ -742,7 +748,11 @@ export const RecoveryRequestModal = ({
                 { required: true, message: "Please select a scheduled date" },
               ]}
             >
-              <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
+              <DatePicker
+                style={{ width: "100%" }}
+                format="YYYY-MM-DD"
+                disabled={selectedRecovery?.statusCode === "completed"}
+              />
             </Form.Item>
           </Col>
         </Row>
@@ -885,7 +895,7 @@ export const RecoveryRequestModal = ({
                 type="primary"
                 onClick={handleSubmit}
                 loading={isSaving}
-                disabled={isLoading}
+                disabled={isLoading || (viewMode === "update" && selectedRecovery?.statusCode === "completed")}
               >
                 {viewMode === "update" ? "Update Request" : "Create Request"}
               </Button>,

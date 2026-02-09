@@ -16,7 +16,11 @@ import {
   Modal,
   Tooltip,
 } from "antd";
-import { StatusChangeModal, RemarksModal, RecoveryRequestModal } from "../../components";
+import {
+  StatusChangeModal,
+  RemarksModal,
+  RecoveryRequestModal,
+} from "../../components";
 import dayjs from "dayjs";
 import {
   convertFloatToHoursMinutes,
@@ -71,7 +75,7 @@ const {
   VIEW_ONLY,
 } = rolesConstants;
 
-const DayViewBookings = (props) => {
+const SearchBookings = (props) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { token } = theme.useToken();
@@ -86,7 +90,7 @@ const DayViewBookings = (props) => {
   const { loading: serviceCenterStaffLoading, list: serviceCenterStaff } =
     useSelector((state) => state.serviceCenterStaff);
   const { searchAppointments: searchAppointmentsBookings } = useSelector(
-    (state) => state.bookingTransactions
+    (state) => state.bookingTransactions,
   );
   const {
     loading: searchAppointmentsLoading,
@@ -136,13 +140,16 @@ const DayViewBookings = (props) => {
   const printRef = React.useRef(null);
 
   // Status change modal state
-  const [statusChangeModalVisible, setStatusChangeModalVisible] = React.useState(false);
-  const [statusChangeAppointment, setStatusChangeAppointment] = React.useState(null);
+  const [statusChangeModalVisible, setStatusChangeModalVisible] =
+    React.useState(false);
+  const [statusChangeAppointment, setStatusChangeAppointment] =
+    React.useState(null);
   const [statusChangeNewCode, setStatusChangeNewCode] = React.useState(null);
 
   // Recovery modal state
   const [recoveryModalVisible, setRecoveryModalVisible] = React.useState(false);
-  const [selectedBookingForRecovery, setSelectedBookingForRecovery] = React.useState(null);
+  const [selectedBookingForRecovery, setSelectedBookingForRecovery] =
+    React.useState(null);
 
   const serviceCenterChangedByBrand = React.useRef(false);
   const staffFetchedForBrandChange = React.useRef(false);
@@ -164,7 +171,7 @@ const DayViewBookings = (props) => {
         {
           brandCode: selectedBrand.brandCode,
           serviceCenterCode: selectedBrand.serviceCenters[0].code,
-        }
+        },
       );
 
       const newServiceCenter = selectedBrand.serviceCenters[0];
@@ -187,8 +194,8 @@ const DayViewBookings = (props) => {
         getServiceStaff(
           navigate,
           newServiceCenter.code,
-          selectedBrand.brandCode
-        )
+          selectedBrand.brandCode,
+        ),
       );
 
       // Make auto API call with new brand and service center
@@ -226,7 +233,12 @@ const DayViewBookings = (props) => {
       dispatch(getRecoveryCompanies(navigate, selectedBrand.brandCode));
       dispatch(getRecoveryStatuses(navigate, selectedBrand.brandCode));
     }
-  }, [dispatch, navigate, selectedBrand?.brandCode, selectedBrand?.isRecoveryEnabled]);
+  }, [
+    dispatch,
+    navigate,
+    selectedBrand?.brandCode,
+    selectedBrand?.isRecoveryEnabled,
+  ]);
 
   // Effect for fetching service staff (manual service center changes only)
   React.useEffect(() => {
@@ -248,8 +260,8 @@ const DayViewBookings = (props) => {
       getServiceStaff(
         navigate,
         selectedServiceCenter.code,
-        selectedBrand.brandCode
-      )
+        selectedBrand.brandCode,
+      ),
     );
   }, [
     dispatch,
@@ -271,7 +283,7 @@ const DayViewBookings = (props) => {
     // Skip API call if service center change was due to brand change
     if (serviceCenterChangedByBrand.current) {
       console.log(
-        "Skipping API call - service center changed due to brand change"
+        "Skipping API call - service center changed due to brand change",
       );
       serviceCenterChangedByBrand.current = false;
       return;
@@ -332,7 +344,7 @@ const DayViewBookings = (props) => {
         // Skip if searchAppointments is already loading
         if (searchAppointmentsLoading) {
           console.log(
-            "Skipping auto-refresh - search appointments already loading"
+            "Skipping auto-refresh - search appointments already loading",
           );
           return;
         }
@@ -391,7 +403,7 @@ const DayViewBookings = (props) => {
   React.useEffect(() => {
     if (serviceCenterStaff.length) {
       const advisors = serviceCenterStaff.filter(
-        (item) => item.roleCode === SERVICE_ADVISOR
+        (item) => item.roleCode === SERVICE_ADVISOR,
       );
       setSelectedServiceAdvisor(null);
       setServiceAdvisors(advisors);
@@ -481,7 +493,12 @@ const DayViewBookings = (props) => {
     setStatusChangeModalVisible(true);
   };
 
-  const handleStatusChangeConfirm = async ({ statusCode, subStatusCode, sendSmsToCustomer, appointment }) => {
+  const handleStatusChangeConfirm = async ({
+    statusCode,
+    subStatusCode,
+    sendSmsToCustomer,
+    appointment,
+  }) => {
     const requestData = {
       ...appointment,
       date: dayjs(appointment.bookingDate).format("MMM,DD YYYY"),
@@ -498,7 +515,6 @@ const DayViewBookings = (props) => {
     };
     dispatch(updateBooking(navigate, requestData));
   };
-
 
   const initialColumns = [
     {
@@ -556,7 +572,7 @@ const DayViewBookings = (props) => {
                             {`${item.name} (${convertFloatToHoursMinutes(
                               item.isExtraService
                                 ? item.extraServiceHours
-                                : item.timeHours
+                                : item.timeHours,
                             )})`}
                             <br />
                           </li>
@@ -732,8 +748,8 @@ const DayViewBookings = (props) => {
         const dateRaw = row.lastUpdatedAt
           ? row.lastUpdatedAt
           : row.bookingDateTime
-          ? row.bookingDateTime
-          : value;
+            ? row.bookingDateTime
+            : value;
         const dateFormated = dateRaw
           ? dayjs(dateRaw).format(dateTimeFormat)
           : "---";
@@ -897,7 +913,13 @@ const DayViewBookings = (props) => {
                   ))}
                 </Select>
                 {row.subStatusName && (
-                  <div style={{ fontSize: "12px", color: token.colorPrimary, marginTop: "4px" }}>
+                  <div
+                    style={{
+                      fontSize: "12px",
+                      color: token.colorPrimary,
+                      marginTop: "4px",
+                    }}
+                  >
                     Reason: {row.subStatusName}
                   </div>
                 )}
@@ -1019,7 +1041,7 @@ const DayViewBookings = (props) => {
                 }
                 onChange={(value) => {
                   const selected = selectedBrand.serviceCenters.find(
-                    (item) => item.code === value
+                    (item) => item.code === value,
                   );
                   // This is a manual change, so clear both flags
                   serviceCenterChangedByBrand.current = false;
@@ -1052,7 +1074,7 @@ const DayViewBookings = (props) => {
               style={{ width: "100%" }}
               onChange={(value) => {
                 const selected = serviceAdvisors.find(
-                  (item) => item.userId === value
+                  (item) => item.userId === value,
                 );
                 if (selected) {
                   setSelectedServiceAdvisor(selected);
@@ -1213,7 +1235,7 @@ const DayViewBookings = (props) => {
 
               {profile &&
                 [SUPER_ADMIN, ADMIN, RECEPTIONIST].includes(
-                  profile.roleCode
+                  profile.roleCode,
                 ) && (
                   <Link
                     to={`/add-booking?brandCode=${selectedBrand?.brandCode}${
@@ -1350,4 +1372,4 @@ const DayViewBookings = (props) => {
   );
 };
 
-export default DayViewBookings;
+export default SearchBookings;

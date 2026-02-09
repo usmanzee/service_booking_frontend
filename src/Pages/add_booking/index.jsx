@@ -16,7 +16,6 @@ import {
   Row,
   Select,
   Skeleton,
-  Space,
   Steps,
   Tag,
   Tooltip,
@@ -49,9 +48,6 @@ import {
   getVehicleOprationsAction,
   getVehicleOprationsByMillageAction,
   createNewBooking,
-  searchCustomersByMobileRegOrVinNumber,
-  getCustomerHistory,
-  getCustomersByRegNumber,
   getMasterHolidaysByMonth,
   getServiceCenterEmployeeLeaves,
   getStaffHolidaysByServiceCenter,
@@ -70,7 +66,10 @@ import {
   PageLoader,
   CustomersByRegNumberModal,
   CustomerBookingHistory,
+  ExistingVehicleBookings,
+  SearchableFormInput,
 } from "../../components";
+import { useCustomerSearch } from "../../hooks";
 import { rolesConstants } from "../../constants";
 
 var isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
@@ -188,16 +187,35 @@ const AddBooking = () => {
     loading: vehicleOperationsByMillageLoading,
     list: vehicleOperationsByMillage,
   } = useSelector((state) => state.vehicleOperationsByMillage);
-  const { loading: customerLoading, data: customer } = useSelector(
-    (state) => state.customerDetail,
-  );
-  const { loading: customersByRegNumberLoading, list: customersByRegNumber } =
-    useSelector((state) => state.customersByRegNumber);
-  const { loading: customerHistoryLoading, list: customerHistory } =
-    useSelector((state) => state.customerHistory);
   const { byStatus: subStatusState } = useSelector(
     (state) => state.bookingSubStatuses,
   );
+
+  // Customer search hook
+  const {
+    customer,
+    customerLoading,
+    searchBy,
+    setSearchBy,
+    customersByRegNumberLoading,
+    filteredCustomersByRegNumber,
+    regNumberCustomersModalOpen,
+    setRegNumberCustomersModalOpen,
+    customersByMobileOrVinLoading,
+    filteredCustomersByMobileOrVin,
+    mobileOrVinCustomersModalOpen,
+    setMobileOrVinCustomersModalOpen,
+    customerHistoryLoading,
+    customerHistory,
+    existingBookingsLoading,
+    existingBookings,
+    resetAllSearchStates,
+    searchByMobileNumber,
+    searchByVinNumber,
+    searchByRegNumber,
+    onRegNumberCustomerSelect,
+    onMobileOrVinCustomerSelect,
+  } = useCustomerSearch({ selectedBrand, bookingForm });
 
   const [selectedServiceCenter, setSelectedServiceCenter] =
     React.useState(null);
@@ -225,13 +243,8 @@ const AddBooking = () => {
   const [selectedHours, setSelectedHours] = React.useState(0);
   const [initialDateAvailableHours, setInitialDateAvailableHours] =
     React.useState(0);
-  const [searchBy, setSearchBy] = React.useState("");
   const [whatsappChanged, setWhatsappChanged] = React.useState(false);
   const [kmReading, setkmReading] = React.useState("");
-  const [filteredCustomersByRegNumber, setFilteredCustomersByRegNumber] =
-    React.useState([]);
-  const [regNumberCustomersModalOpen, setRegNumberCustomersModalOpen] =
-    React.useState(false);
   const [serviceCenterEmployeeIds, setServiceCenterEmployeeIds] =
     React.useState([]);
   const [selectedServiceAdvisor, setSelectedServiceAdvisor] =
@@ -245,21 +258,15 @@ const AddBooking = () => {
     setSelectedTimeSlot(null);
     setSelectedVehicleModel(null);
     setWhatsappChanged(false);
-    setFilteredCustomersByRegNumber([]);
     setSelectedVehicleOperations([]);
     setShowExtraHoursField(false);
     setSelectedHours(false);
     setSelectedServiceAdvisor(null);
     setSelectedSubStatusCode(null);
     dispatch({
-      type: types.CUSTOMER_HISTORY_RESET,
-    });
-    dispatch({
       type: types.GET_CUSTOMER_RESET,
     });
-    dispatch({
-      type: types.CUSTOMERS_BY_REG_NUMBER_RESET,
-    });
+    resetAllSearchStates();
     dispatch(resetBookingSubStatusesByStatusCode());
     if (bookingStatuses.length) {
       setSelectedBookingStatus(bookingStatuses[0]);
@@ -267,7 +274,7 @@ const AddBooking = () => {
     setCurrentStep(0);
     setBookingFormValues(formInitialState);
     bookingForm.resetFields();
-  }, [dispatch, bookingStatuses, bookingForm]);
+  }, [dispatch, bookingStatuses, bookingForm, resetAllSearchStates]);
 
   // Dynamically generate excludeStatusCodes based on affectsCapacity
   const excludeStatusCodes = React.useMemo(() => {
@@ -753,26 +760,6 @@ const AddBooking = () => {
   ]);
 
   React.useEffect(() => {
-    if (customersByRegNumber.length) {
-      const result = Object.values(
-        customersByRegNumber.reduce(
-          (acc, obj) => ({ ...acc, [obj.vehicleRegNo]: obj }),
-          {},
-        ),
-      );
-      setFilteredCustomersByRegNumber([...result]);
-    } else {
-      setFilteredCustomersByRegNumber([]);
-    }
-  }, [customersByRegNumber]);
-
-  React.useEffect(() => {
-    if (filteredCustomersByRegNumber.length) {
-      setRegNumberCustomersModalOpen(true);
-    }
-  }, [filteredCustomersByRegNumber]);
-
-  React.useEffect(() => {
     if (urlSlotCode && availableSlots.length) {
       const urlSlot = availableSlots.find((item) => item.code === urlSlotCode);
       setSelectedTimeSlot(urlSlot);
@@ -854,82 +841,8 @@ const AddBooking = () => {
     }
   };
 
-  const searchByMobileNumber = (value) => {
-    setSearchBy("MOBILE_NUMBER");
-    if (
-      bookingForm.getFieldError("customerMobile")?.length === 0 &&
-      value !== ""
-    ) {
-      dispatch(
-        searchCustomersByMobileRegOrVinNumber(navigate, {
-          mobileNumber: value,
-          brandCode: selectedBrand?.brandCode,
-        }),
-      );
-      dispatch(
-        getCustomerHistory(navigate, {
-          mobileNumber: value,
-          brandCode: selectedBrand?.brandCode,
-        }),
-      );
-    }
-  };
-
-  const searchByVinNumber = (value) => {
-    setSearchBy("VIN_NUMBER");
-    if (bookingForm.getFieldError("vinNumber")?.length === 0 && value !== "") {
-      dispatch(
-        searchCustomersByMobileRegOrVinNumber(navigate, {
-          vinNumber: value,
-          brandCode: selectedBrand?.brandCode,
-        }),
-      );
-      dispatch(
-        getCustomerHistory(navigate, {
-          vinNumber: value,
-          brandCode: selectedBrand?.brandCode,
-        }),
-      );
-    }
-  };
-
-  const searchCustomersByRegNumber = (value) => {
-    dispatch({
-      type: types.CUSTOMERS_BY_REG_NUMBER_RESET,
-    });
-    setFilteredCustomersByRegNumber([]);
-    setRegNumberCustomersModalOpen(false);
-
-    setSearchBy("REG_NUMBER");
-    if (
-      bookingForm.getFieldError("vehicleRegNo")?.length === 0 &&
-      value !== ""
-    ) {
-      dispatch(
-        getCustomersByRegNumber(navigate, {
-          regNumber: value,
-          brandCode: selectedBrand?.brandCode,
-        }),
-      );
-    }
-  };
-
   const handleSlotClick = (slot) => {
     setSelectedTimeSlot(slot);
-  };
-
-  const onVehicleRegNumberTagClick = (customerDetails) => {
-    dispatch({
-      type: types.GET_CUSTOMER_DATA,
-      payload: customerDetails,
-    });
-    dispatch(
-      getCustomerHistory(navigate, {
-        regNumber: customerDetails.vehicleRegNo,
-        brandCode: selectedBrand?.brandCode,
-      }),
-    );
-    setRegNumberCustomersModalOpen(false);
   };
 
   const submitCustomerForm = async () => {
@@ -1109,156 +1022,202 @@ const AddBooking = () => {
   };
 
   const renderStepOneContent = () => {
+    const isDateDisabled = (date) => {
+      const today = dayjs().startOf("day");
+      const checkDate = dayjs(date);
+
+      // Disable past dates
+      if (checkDate.isBefore(today)) {
+        return true;
+      }
+
+      // Check master holidays
+      const isHoliday = masterHolidays.some((holiday) => {
+        return dayjs(holiday.date).isSame(checkDate, "day");
+      });
+
+      if (isHoliday) {
+        return true;
+      }
+
+      // Check disabled days of week from service center
+      if (selectedServiceCenter?.disabledDays) {
+        const dayOfWeek = checkDate.day();
+        const disabledDays = selectedServiceCenter.disabledDays
+          .split(",")
+          .map((d) => parseInt(d.trim()));
+        if (disabledDays.includes(dayOfWeek)) {
+          return true;
+        }
+      }
+
+      return false;
+    };
+
     return (
-      <>
-        <Row gutter={16} style={{ marginTop: "16px" }}>
-          <Col span={10}>
-            <Card>
-              <Text strong>Service Center:</Text>
-              <div style={{ marginBottom: "16px" }}>
-                {selectedBrand && selectedServiceCenter && (
-                  <>
-                    <Select
-                      disabled={carryForwardId}
-                      style={{ width: "100%" }}
-                      value={
-                        selectedServiceCenter
-                          ? selectedServiceCenter.code
-                          : undefined
-                      }
-                      onChange={(value) => {
-                        const selected = selectedBrand.serviceCenters.find(
-                          (item) => item.code === value,
-                        );
-                        setSelectedServiceCenter(selected);
-                        const newSearchParams = new URLSearchParams(
-                          location.search,
-                        );
-                        setSelectedTimeSlot(null);
-                        newSearchParams.set("serviceCenterCode", selected.code);
-                        navigate(
-                          `${location.pathname}?${newSearchParams.toString()}`,
-                          { replace: true },
-                        );
-                      }}
-                      options={selectedBrand.serviceCenters.map(
-                        (serviceCenter) => ({
-                          value: serviceCenter.code,
-                          label: serviceCenter.name,
-                        }),
-                      )}
-                      placeholder="Select Service Center"
-                    />
-                    {carryForwardId && (
-                      <>
-                        <Text type="warning">
-                          You can not switch service center when carry forward
-                        </Text>
-                        <Button
-                          type="link"
-                          onClick={() => {
-                            const searchParams = new URLSearchParams(
-                              location.search,
-                            );
-                            searchParams.delete("carryForward");
-                            const newUrl = `${
-                              location.pathname
-                            }?${searchParams.toString()}`;
-                            navigate(newUrl, { replace: true });
-                            window.location.reload();
-                          }}
-                        >
-                          (Click Here To Book Normal)
-                        </Button>
-                      </>
-                    )}
-                  </>
-                )}
+      <Row gutter={24} style={{ marginTop: "16px" }}>
+        <Col span={8}>
+          <Card title="Service Center" size="small">
+            {carryForwardId && (
+              <div style={{ marginBottom: "8px" }}>
+                <Text type="warning" style={{ fontSize: "12px" }}>
+                  Service center is locked for carry forward booking.{" "}
+                  <Button
+                    type="link"
+                    size="small"
+                    style={{ padding: 0 }}
+                    onClick={() => {
+                      const searchParams = new URLSearchParams(location.search);
+                      searchParams.delete("carryForward");
+                      navigate(
+                        `${location.pathname}?${searchParams.toString()}`,
+                        { replace: true }
+                      );
+                      window.location.reload();
+                    }}
+                  >
+                    Book Normal Instead
+                  </Button>
+                </Text>
               </div>
-              <Text strong>Date:</Text>
+            )}
+            <Select
+              style={{ width: "100%" }}
+              placeholder="Select Service Center"
+              value={selectedServiceCenter?.code}
+              disabled={carryForwardId}
+              onChange={(value) => {
+                const serviceCenter = selectedBrand?.serviceCenters.find(
+                  (sc) => sc.code === value
+                );
+                if (serviceCenter) {
+                  setSelectedServiceCenter(serviceCenter);
+                  setSelectedTimeSlot(null);
+                  const searchParams = new URLSearchParams(location.search);
+                  searchParams.set("serviceCenterCode", serviceCenter.code);
+                  navigate(
+                    `${location.pathname}?${searchParams.toString()}`,
+                    { replace: true }
+                  );
+                }
+              }}
+            >
+              {selectedBrand?.serviceCenters.map((serviceCenter) => (
+                <Select.Option
+                  key={serviceCenter.code}
+                  value={serviceCenter.code}
+                >
+                  {serviceCenter.name}
+                </Select.Option>
+              ))}
+            </Select>
+          </Card>
+
+          {selectedServiceCenter && (
+            <Card title="Select Date" size="small" style={{ marginTop: "16px" }}>
               <ReactDatePicker
-                selected={selectedDate ? new Date(selectedDate) : new Date()}
-                inline
-                minDate={moment().toDate()}
-                filterDate={() => !(timeSlotsLoading || availableSlotsLoading)}
-                calendarContainer={DatePickerContainer}
-                dateFormat="YYYY-MM-DD"
+                selected={selectedDate ? new Date(selectedDate) : null}
                 onChange={(date) => {
-                  const formatDate = moment(date).format("YYYY-MM-DD");
-                  setSelectedDate(formatDate);
+                  const formattedDate = dayjs(date).format("YYYY-MM-DD");
+                  setSelectedDate(formattedDate);
+                  setSelectedTimeSlot(null);
                   const searchParams = new URLSearchParams(location.search);
                   searchParams.delete("slotCode");
                   searchParams.delete("date");
-                  const newUrl = `${
-                    location.pathname
-                  }?${searchParams.toString()}`;
-                  navigate(newUrl, { replace: true });
-                  setSelectedTimeSlot(null);
+                  navigate(
+                    `${location.pathname}?${searchParams.toString()}`,
+                    { replace: true }
+                  );
                 }}
+                filterDate={(date) => !isDateDisabled(date)}
+                inline
+                calendarContainer={DatePickerContainer}
               />
             </Card>
-          </Col>
-          <Col span={14}>
-            <Card>
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  marginBottom: "8px",
-                }}
-              >
-                <Text strong>Morning Slots:</Text>
-                <Text type="secondary">
-                  {timeSlotsLoading || availableSlotsLoading
-                    ? "-- -- -- --"
-                    : `${
-                        morningSlots.length &&
-                        twenty4HourTo12Hour(morningSlots[0].startTime)
-                      } - ${
-                        morningSlots.length &&
-                        twenty4HourTo12Hour(
-                          morningSlots[morningSlots.length - 1].startTime,
-                        )
-                      }`}
-                </Text>
-              </div>
-              <div>
-                {availableSlotsLoading
-                  ? renderSlotsLoading()
-                  : renderSlots(morningSlots)}
-              </div>
-              <Divider style={{ margin: "6px 0px 8px 0px" }} />
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  marginBottom: "8px",
-                }}
-              >
-                <Text strong>Afternoon Slots:</Text>
-                <Text type="secondary">
+          )}
+        </Col>
+
+        <Col span={16}>
+          {selectedServiceCenter && selectedDate && (
+            <Card title="Select Time Slot" size="small">
+              {selectedDate && (
+                <div style={{ marginBottom: "12px" }}>
+                  <Tag color="blue">
+                    {dayjs(selectedDate).format("dddd, MMM DD, YYYY")}
+                  </Tag>
+                  {selectedTimeSlot && (
+                    <Tag color="green" style={{ marginLeft: "8px" }}>
+                      {twenty4HourTo12Hour(selectedTimeSlot.startTime)}
+                    </Tag>
+                  )}
+                </div>
+              )}
+
+              {/* Morning Slots */}
+              <div style={{ marginBottom: "16px" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    marginBottom: "8px",
+                  }}
+                >
+                  <Text type="secondary" style={{ fontSize: "12px" }}>
+                    Morning Slots
+                  </Text>
+                  <Text
+                    type="secondary"
+                    style={{ marginLeft: "8px", fontSize: "11px" }}
+                  >
+                    {timeSlotsLoading || availableSlotsLoading
+                      ? "Loading..."
+                      : morningSlots.length > 0
+                        ? `${twenty4HourTo12Hour(morningSlots[0].startTime)} - ${twenty4HourTo12Hour(morningSlots[morningSlots.length - 1].startTime)}`
+                        : "No slots"}
+                  </Text>
+                </div>
+                <div>
                   {availableSlotsLoading
-                    ? "-- -- -- --"
-                    : `${
-                        afternoonSlots.length &&
-                        twenty4HourTo12Hour(afternoonSlots[0].startTime)
-                      } - ${
-                        afternoonSlots.length &&
-                        twenty4HourTo12Hour(
-                          afternoonSlots[afternoonSlots.length - 1].startTime,
-                        )
-                      }`}
-                </Text>
+                    ? renderSlotsLoading()
+                    : renderSlots(morningSlots)}
+                </div>
               </div>
+
+              <Divider style={{ margin: "8px 0" }} />
+
+              {/* Afternoon Slots */}
               <div>
-                {availableSlotsLoading
-                  ? renderSlotsLoading()
-                  : renderSlots(afternoonSlots)}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    marginBottom: "8px",
+                  }}
+                >
+                  <Text type="secondary" style={{ fontSize: "12px" }}>
+                    Afternoon Slots
+                  </Text>
+                  <Text
+                    type="secondary"
+                    style={{ marginLeft: "8px", fontSize: "11px" }}
+                  >
+                    {availableSlotsLoading
+                      ? "Loading..."
+                      : afternoonSlots.length > 0
+                        ? `${twenty4HourTo12Hour(afternoonSlots[0].startTime)} - ${twenty4HourTo12Hour(afternoonSlots[afternoonSlots.length - 1].startTime)}`
+                        : "No slots"}
+                  </Text>
+                </div>
+                <div>
+                  {availableSlotsLoading
+                    ? renderSlotsLoading()
+                    : renderSlots(afternoonSlots)}
+                </div>
               </div>
             </Card>
-          </Col>
-        </Row>
-      </>
+          )}
+        </Col>
+      </Row>
     );
   };
 
@@ -1281,6 +1240,10 @@ const AddBooking = () => {
         <CustomerBookingHistory
           loading={customerHistoryLoading}
           data={customerHistory}
+        />
+        <ExistingVehicleBookings
+          loading={existingBookingsLoading}
+          data={existingBookings}
         />
         <Form
           form={bookingForm}
@@ -1384,41 +1347,30 @@ const AddBooking = () => {
               </Row>
               <Row>
                 <Col span={24}>
-                  <Form.Item
-                    label="Customer Mobile"
+                  <SearchableFormInput
                     name="customerMobile"
-                    rules={[
-                      {
-                        required: true,
-                        message: "Please input Customer Mobile!",
-                      },
-                    ]}
+                    label="Customer Mobile"
+                    placeholder="Customer Mobile(9 Digits) e.g; 503817063"
                     extra="Enter mobile number and press enter KEY to auto-fill the details"
-                  >
-                    <Input.Search
-                      addonBefore="+971"
-                      type="number"
-                      placeholder="Customer Mobile(9 Digits) e.g; 503817063"
-                      count={{
-                        show: true,
-                        len: 9,
-                      }}
-                      disabled={customerLoading}
-                      onChange={(e) => {
-                        if (!whatsappChanged) {
-                          bookingForm.setFieldsValue({
-                            customerWhatsappNumber: e.target.value,
-                          });
-                        }
-                      }}
-                      onSearch={(value) => {
-                        searchByMobileNumber(value);
-                      }}
-                      onPressEnter={(e) => {
-                        searchByMobileNumber(e.target.value);
-                      }}
-                    />
-                  </Form.Item>
+                    required={true}
+                    loading={customersByMobileOrVinLoading}
+                    disabled={customersByMobileOrVinLoading || customersByRegNumberLoading}
+                    resultsCount={filteredCustomersByMobileOrVin.length}
+                    searchType={searchBy}
+                    expectedSearchType="MOBILE_NUMBER"
+                    onSearch={searchByMobileNumber}
+                    onViewResults={() => setMobileOrVinCustomersModalOpen(true)}
+                    onChange={(e) => {
+                      if (!whatsappChanged) {
+                        bookingForm.setFieldsValue({
+                          customerWhatsappNumber: e.target.value,
+                        });
+                      }
+                    }}
+                    addonBefore="+971"
+                    type="number"
+                    count={{ show: true, len: 9 }}
+                  />
                 </Col>
               </Row>
               <Row>
@@ -1547,89 +1499,38 @@ const AddBooking = () => {
               <Divider>Vehicle Details</Divider>
               <Row>
                 <Col span={24}>
-                  <Form.Item
-                    label="Vehicle Identification Number(VIN NUMBER)"
+                  <SearchableFormInput
                     name="vinNumber"
-                    type="text"
-                    rules={[
-                      {
-                        required: true,
-                        message: "Please input Vehicle Identification Number!",
-                      },
-                    ]}
+                    label="Vehicle Identification Number(VIN NUMBER)"
+                    placeholder="Vehicle Identification Number"
                     extra="Enter VIN number and press enter KEY to auto-fill the details"
-                  >
-                    <Input.Search
-                      placeholder="Vehicle Identification Number"
-                      disabled={customerLoading}
-                      onPressEnter={(e) => {
-                        searchByVinNumber(e.target.value);
-                      }}
-                      onSearch={(value) => {
-                        searchByVinNumber(value);
-                      }}
-                    />
-                  </Form.Item>
+                    required={true}
+                    loading={customersByMobileOrVinLoading}
+                    disabled={customersByMobileOrVinLoading || customersByRegNumberLoading}
+                    resultsCount={filteredCustomersByMobileOrVin.length}
+                    searchType={searchBy}
+                    expectedSearchType="VIN_NUMBER"
+                    onSearch={searchByVinNumber}
+                    onViewResults={() => setMobileOrVinCustomersModalOpen(true)}
+                  />
                 </Col>
               </Row>
               <Row>
                 <Col span={24}>
-                  <Form.Item
-                    label={
-                      <div
-                        style={{
-                          display: "flex",
-                          flexDirection: "row",
-                          alignItems: "center",
-                        }}
-                      >
-                        <Text>Vehicle Registeration Number</Text>
-                        <div style={{ marginLeft: "8px" }}>
-                          {customersByRegNumberLoading ? (
-                            [1, 2, 3].map(() => (
-                              <Skeleton.Button
-                                active={true}
-                                size="small"
-                                style={{ marginLeft: "4px" }}
-                              />
-                            ))
-                          ) : filteredCustomersByRegNumber.length ? (
-                            <Button
-                              style={{ padding: "0px" }}
-                              type="link"
-                              onClick={() =>
-                                setRegNumberCustomersModalOpen(true)
-                              }
-                            >
-                              View Customers
-                            </Button>
-                          ) : (
-                            ""
-                          )}
-                        </div>
-                      </div>
-                    }
+                  <SearchableFormInput
                     name="vehicleRegNo"
-                    type="text"
-                    rules={[
-                      {
-                        required: true,
-                        message: "Please input Vehicle Registeration Number!",
-                      },
-                    ]}
+                    label="Vehicle Registeration Number"
+                    placeholder="Vehicle Registeration Number"
                     extra="Enter registeration number and press enter KEY to auto-fill the details"
-                  >
-                    <Input.Search
-                      placeholder="Vehicle Registeration Number"
-                      disabled={customerLoading || customersByRegNumberLoading}
-                      onPressEnter={(e) => {
-                        searchCustomersByRegNumber(e.target.value);
-                      }}
-                      onSearch={(value) => {
-                        searchCustomersByRegNumber(value);
-                      }}
-                    />
-                  </Form.Item>
+                    required={true}
+                    loading={customersByRegNumberLoading}
+                    disabled={customersByMobileOrVinLoading || customersByRegNumberLoading}
+                    resultsCount={filteredCustomersByRegNumber.length}
+                    searchType={searchBy}
+                    expectedSearchType="REG_NUMBER"
+                    onSearch={searchByRegNumber}
+                    onViewResults={() => setRegNumberCustomersModalOpen(true)}
+                  />
                 </Col>
               </Row>
               <Row>
@@ -2290,7 +2191,14 @@ const AddBooking = () => {
         open={regNumberCustomersModalOpen}
         onClose={() => setRegNumberCustomersModalOpen(false)}
         data={filteredCustomersByRegNumber}
-        onSelectCustomer={onVehicleRegNumberTagClick}
+        onSelectCustomer={onRegNumberCustomerSelect}
+      />
+      <CustomersByRegNumberModal
+        open={mobileOrVinCustomersModalOpen}
+        onClose={() => setMobileOrVinCustomersModalOpen(false)}
+        data={filteredCustomersByMobileOrVin}
+        onSelectCustomer={onMobileOrVinCustomerSelect}
+        title={searchBy === "VIN_NUMBER" ? "Customers By VIN Number" : "Customers By Mobile Number"}
       />
     </>
   );

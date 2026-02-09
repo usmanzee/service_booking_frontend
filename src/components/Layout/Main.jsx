@@ -19,14 +19,16 @@ import VehicleModels from "../../Pages/vehicle_models";
 import StaffManagement from "../../Pages/saff_management";
 import Services from "../../Pages/services";
 import UserBooking from "../../Pages/user_booking";
-import DayViewBookings from "../../Pages/bookings(day-view)";
+import SearchBookings from "../../Pages/search-bookings";
 import CalendarViewBookings from "../../Pages/calendar-view";
 import UpdateServiceCenter from "../../Pages/service_centers/update";
 import AddBooking from "../../Pages/add_booking";
 import UpdateBooking from "../../Pages/update_booking";
 import BookingsUpdated from "../../Pages/bookings_updated";
 import Recoveries from "../../Pages/recoveries";
+import RecoveryInvoices from "../../Pages/recovery-invoices";
 import PublicRecoveryPage from "../../Pages/public-recovery";
+import InvoicePortal from "../../Pages/invoice-portal";
 
 export const Main = ({ children }) => {
   const navigate = useNavigate();
@@ -79,11 +81,13 @@ export const Main = ({ children }) => {
         <Route path="add-booking" element={<AddBooking />} />
         <Route path="update-booking/:id" element={<UpdateBooking />} />
         <Route path="services" element={<Services />} />
-        <Route path="day-view-bookings" element={<DayViewBookings />} />
+        <Route path="search-bookings" element={<SearchBookings />} />
         <Route path="recoveries" element={<Recoveries />} />
+        <Route path="recovery-invoices" element={<RecoveryInvoices />} />
       </Route>
       <Route path="/book-service" element={<UserBooking />} />
       <Route path="/recovery-authorization" element={<PublicRecoveryPage />} />
+      <Route path="/invoice-portal/:token" element={<InvoicePortal />} />
     </Routes>
   );
 };

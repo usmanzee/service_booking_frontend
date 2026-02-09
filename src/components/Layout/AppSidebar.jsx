@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { pgRoutes } from "../../constants";
 
 const { Text } = Typography;
+const { SubMenu } = Menu;
 
 export const AppSidebar = (props) => {
   const location = useLocation();
@@ -13,6 +14,56 @@ export const AppSidebar = (props) => {
   const brandColor = selectedBrand?.primaryColor || "#1890ff";
 
   const renderNavItems = () => (data, index) => {
+    // Check if this item has children (submenu)
+    if (data.children && data.children.length > 0) {
+      const isAnyChildActive = data.children.some(
+        (child) => location.pathname === child.path
+      );
+      return (
+        <SubMenu
+          key={data.path}
+          icon={data.icon}
+          title={data.name}
+          style={{
+            borderRadius: "8px",
+            margin: "4px 8px",
+          }}
+          className={isAnyChildActive ? "submenu-active" : ""}
+        >
+          {data.children.map((child) => {
+            const isChildActive = location.pathname === child.path;
+            return (
+              <Menu.Item
+                key={child.path}
+                icon={child.icon}
+                className={`sidebar-menu-item ${isChildActive ? "active" : ""}`}
+                style={{
+                  borderRadius: "8px",
+                  margin: "4px 8px",
+                  transition: "all 0.3s ease",
+                  background: isChildActive ? brandColor : "transparent",
+                  color: isChildActive ? "#fff" : "#666",
+                  border: "none",
+                }}
+              >
+                <Link
+                  to={child.path}
+                  onClick={onClose}
+                  style={{
+                    color: isChildActive ? "#fff" : "#666",
+                    textDecoration: "none",
+                    fontWeight: isChildActive ? 500 : 400,
+                  }}
+                >
+                  {child.name}
+                </Link>
+              </Menu.Item>
+            );
+          })}
+        </SubMenu>
+      );
+    }
+
     const isActive = location.pathname === data.path;
     return (
       <React.Fragment key={"f-" + data.path}>

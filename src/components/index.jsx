@@ -10,6 +10,8 @@ export * from "./AppointmentsModal";
 export * from "./AppointmentsSearchModal";
 export * from "./CustomersByRegNumberModal";
 export * from "./CustomerBookingHistory";
+export * from "./ExistingVehicleBookings";
+export * from "./SearchableFormInput";
 
 export * from "./BookingSteps";
 export * from "./TimeSlotSelector";

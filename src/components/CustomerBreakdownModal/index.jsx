@@ -9,7 +9,7 @@ export const CustomerBreakdownModal = ({
   onOk,
   onCancel,
   bookings,
-  title = "Repeat Customers",
+  title = "Repeat Vehicles",
   themeToken,
   showOnlyRepeat = true,
 }) => {
@@ -18,40 +18,31 @@ export const CustomerBreakdownModal = ({
     const customerMap = {};
 
     bookings.forEach((booking) => {
-      const customerKey = booking.customerMobile;
-      if (!customerKey) return;
+      const vehicleKey = booking.vinNumber;
+      if (!vehicleKey) return;
 
-      if (!customerMap[customerKey]) {
-        customerMap[customerKey] = {
-          customerKey,
+      if (!customerMap[vehicleKey]) {
+        customerMap[vehicleKey] = {
+          vehicleKey,
+          vinNumber: booking.vinNumber,
+          vehicleRegNumber: booking.vehicleRegNumber,
           customerName: booking.customerName,
           customerEmail: booking.customerEmail,
           customerMobile: booking.customerMobile,
           bookingCount: 0,
           bookings: [],
-          vehicles: new Set(),
         };
       }
-      customerMap[customerKey].bookingCount += 1;
-      customerMap[customerKey].bookings.push(booking);
-      if (booking.vehicleRegNumber) {
-        customerMap[customerKey].vehicles.add(booking.vehicleRegNumber);
-      }
+      customerMap[vehicleKey].bookingCount += 1;
+      customerMap[vehicleKey].bookings.push(booking);
     });
 
     let data = Object.values(customerMap);
 
-    // Filter to show only repeat customers if specified
+    // Filter to show only repeat vehicles if specified
     if (showOnlyRepeat) {
-      data = data.filter((customer) => customer.bookingCount > 1);
+      data = data.filter((vehicle) => vehicle.bookingCount > 1);
     }
-
-    // Convert vehicles Set to array and count
-    data = data.map((customer) => ({
-      ...customer,
-      vehicleCount: customer.vehicles.size,
-      vehicles: Array.from(customer.vehicles),
-    }));
 
     // Sort by booking count descending
     return data.sort((a, b) => b.bookingCount - a.bookingCount);
@@ -71,32 +62,41 @@ export const CustomerBreakdownModal = ({
       render: (_, __, index) => index + 1,
     },
     {
-      title: "Customer Name",
-      dataIndex: "customerName",
-      key: "customerName",
+      title: "VIN Number",
+      dataIndex: "vinNumber",
+      key: "vinNumber",
       width: 180,
       render: (value, row) => (
         <div>
           <Text strong>{value}</Text>
           {row.bookingCount >= 5 && (
             <Tag color="gold" style={{ marginLeft: "8px" }}>
-              VIP
+              Frequent
             </Tag>
           )}
         </div>
       ),
     },
     {
-      title: "Contact",
-      dataIndex: "customerMobile",
-      key: "customerMobile",
+      title: "Vehicle Reg. Number",
+      dataIndex: "vehicleRegNumber",
+      key: "vehicleRegNumber",
+      width: 150,
+      render: (value) => (
+        <Tag color="blue">{value || "N/A"}</Tag>
+      ),
+    },
+    {
+      title: "Customer",
+      dataIndex: "customerName",
+      key: "customerName",
       width: 150,
       render: (value, row) => (
         <div>
           <div>{value}</div>
-          {row.customerEmail && (
+          {row.customerMobile && (
             <Text type="secondary" style={{ fontSize: "12px" }}>
-              {row.customerEmail}
+              {row.customerMobile}
             </Text>
           )}
         </div>
@@ -123,31 +123,6 @@ export const CustomerBreakdownModal = ({
         />
       ),
     },
-    {
-      title: "Vehicles",
-      dataIndex: "vehicleCount",
-      key: "vehicleCount",
-      width: 100,
-      render: (value) => <Text>{value} vehicle(s)</Text>,
-    },
-    {
-      title: "Vehicle Reg. Numbers",
-      dataIndex: "vehicles",
-      key: "vehicles",
-      width: 200,
-      render: (vehicles) => (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
-          {vehicles.slice(0, 3).map((regNo) => (
-            <Tag key={regNo} color="blue">
-              {regNo}
-            </Tag>
-          ))}
-          {vehicles.length > 3 && (
-            <Tag color="default">+{vehicles.length - 3} more</Tag>
-          )}
-        </div>
-      ),
-    },
   ];
 
   return (
@@ -161,17 +136,17 @@ export const CustomerBreakdownModal = ({
                 <strong>How is this calculated?</strong>
                 <br />
                 <br />
-                The Repeat Customer Rate is calculated by:
+                The Repeat Vehicle Rate is calculated by:
                 <br />
-                1. Grouping customers by their mobile number
+                1. Grouping vehicles by their VIN number
                 <br />
-                2. Counting customers who have more than 1 booking
+                2. Counting vehicles that have more than 1 booking
                 <br />
-                3. Dividing repeat customers by total unique customers
+                3. Dividing repeat vehicles by total unique vehicles
                 <br />
                 <br />
-                This table shows customers who have visited more than once.
-                Customers with 5+ bookings are marked as VIP.
+                This table shows vehicles that have been serviced more than once.
+                Vehicles with 5+ bookings are marked as Frequent.
               </div>
             }
             placement="right"
@@ -198,13 +173,13 @@ export const CustomerBreakdownModal = ({
       <div style={{ marginBottom: "16px" }}>
         <Text type="secondary">
           {showOnlyRepeat
-            ? `${customerData.length} repeat customers with ${totalRepeatBookings} total bookings`
-            : `${customerData.length} customers with ${totalRepeatBookings} total bookings`}
+            ? `${customerData.length} repeat vehicles with ${totalRepeatBookings} total bookings`
+            : `${customerData.length} vehicles with ${totalRepeatBookings} total bookings`}
         </Text>
       </div>
       <Table
         bordered
-        rowKey="customerKey"
+        rowKey="vehicleKey"
         size="middle"
         columns={columns}
         dataSource={customerData}

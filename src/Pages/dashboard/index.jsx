@@ -163,23 +163,23 @@ const Dashboard = () => {
   const avgBookingsPerAdvisor =
     uniqueAdvisors > 0 ? Math.round(totalBookings / uniqueAdvisors) : 0;
 
-  const customerBookingCounts = filterBookingTransactions.reduce(
+  const vehicleBookingCounts = filterBookingTransactions.reduce(
     (acc, booking) => {
-      const mobile = booking.customerMobile;
-      if (mobile) {
-        acc[mobile] = (acc[mobile] || 0) + 1;
+      const vinNumber = booking.vinNumber;
+      if (vinNumber) {
+        acc[vinNumber] = (acc[vinNumber] || 0) + 1;
       }
       return acc;
     },
     {}
   );
-  const uniqueCustomers = Object.keys(customerBookingCounts).length;
-  const repeatCustomers = Object.values(customerBookingCounts).filter(
+  const uniqueVehicles = Object.keys(vehicleBookingCounts).length;
+  const repeatVehicles = Object.values(vehicleBookingCounts).filter(
     (count) => count > 1
   ).length;
-  const repeatCustomerRate =
-    uniqueCustomers > 0
-      ? ((repeatCustomers / uniqueCustomers) * 100).toFixed(1)
+  const repeatVehicleRate =
+    uniqueVehicles > 0
+      ? ((repeatVehicles / uniqueVehicles) * 100).toFixed(1)
       : 0;
 
   // Drilldown handler
@@ -627,7 +627,7 @@ const Dashboard = () => {
             onClick={() => setCustomerModalOpen(true)}
           >
             <Tooltip
-              title={`Click to view ${repeatCustomers} repeat customers`}
+              title={`Click to view ${repeatVehicles} repeat vehicles`}
             >
               <div
                 style={{
@@ -646,10 +646,10 @@ const Dashboard = () => {
                 level={4}
                 style={{ marginBottom: "2px", marginTop: "2px" }}
               >
-                {repeatCustomerRate}%
+                {repeatVehicleRate}%
               </Title>
               <Text strong style={{ fontSize: "16px" }}>
-                Repeat Customer Rate
+                Repeat Vehicle Rate
               </Text>
             </Tooltip>
           </Card>
@@ -817,7 +817,7 @@ const Dashboard = () => {
         onOk={() => setCustomerModalOpen(false)}
         onCancel={() => setCustomerModalOpen(false)}
         bookings={filterBookingTransactions}
-        title={`Repeat Customers (${repeatCustomerRate}% - ${repeatCustomers} of ${uniqueCustomers})`}
+        title={`Repeat Vehicles (${repeatVehicleRate}% - ${repeatVehicles} of ${uniqueVehicles})`}
         themeToken={token}
         showOnlyRepeat={true}
       />

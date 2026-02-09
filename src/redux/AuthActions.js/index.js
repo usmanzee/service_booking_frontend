@@ -30,7 +30,7 @@ export const authAction = (authToken, navigate) => async (dispatch) => {
     });
     const redirectUrl = response.data.redirecturl
       ? response.data.redirecturl
-      : "/day-view-bookings";
+      : "/search-bookings";
     navigate(decodeURIComponent(redirectUrl));
     message.success("Logged In.");
   } catch (error) {
@@ -56,7 +56,7 @@ export const loginAction = (requestData, navigate) => async (dispatch) => {
     });
     const redirectUrl = response.data.redirecturl
       ? response.data.redirecturl
-      : "/day-view-bookings";
+      : "/search-bookings";
     navigate(decodeURIComponent(redirectUrl));
     message.success("Logged In.");
   } catch (error) {

@@ -10,7 +10,6 @@ export const searchCustomersByMobileRegOrVinNumber =
     navigate,
     {
       mobileNumber = null,
-      regNumber = null,
       vinNumber = null,
       brandCode = null,
     }
@@ -18,7 +17,7 @@ export const searchCustomersByMobileRegOrVinNumber =
   async (dispatch) => {
     try {
       dispatch({
-        type: types.GET_CUSTOMER_FETCH,
+        type: types.CUSTOMERS_BY_MOBILE_OR_VIN_FETCH,
       });
       const config = {
         apiVersion: "baseUrl",
@@ -27,23 +26,21 @@ export const searchCustomersByMobileRegOrVinNumber =
       let queryPrams = "";
       if (mobileNumber) {
         queryPrams = `?mobileNumber=${mobileNumber}`;
-      } else if (regNumber) {
-        queryPrams = `?regNumber=${regNumber}`;
       } else if (vinNumber) {
         queryPrams = `?vinNumber=${vinNumber}`;
       }
-      const url = `/api/customer/search${queryPrams}`;
+      const url = `/api/customer/search-by-mobile-or-vin${queryPrams}`;
 
       const response = await API.get(config)(url);
       const data = response.data;
       dispatch({
-        type: types.GET_CUSTOMER_DATA,
+        type: types.CUSTOMERS_BY_MOBILE_OR_VIN_DATA,
         payload: data,
       });
     } catch (error) {
       handleError(error, navigate, dispatch);
       dispatch({
-        type: types.GET_CUSTOMER_ERROR,
+        type: types.CUSTOMERS_BY_MOBILE_OR_VIN_ERROR,
       });
     }
   };
@@ -114,6 +111,33 @@ export const getCustomersByRegNumber =
       handleError(error, navigate, dispatch);
       dispatch({
         type: types.CUSTOMERS_BY_REG_NUMBER_ERROR,
+      });
+    }
+  };
+
+export const getExistingBookings =
+  (navigate, { vinNumber = null, brandCode = null }) =>
+  async (dispatch) => {
+    try {
+      dispatch({
+        type: types.EXISTING_BOOKINGS_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
+      };
+      const url = `/api/customer/existing-bookings?vinNumber=${vinNumber}`;
+
+      const response = await API.get(config)(url);
+      const data = response.data;
+      dispatch({
+        type: types.EXISTING_BOOKINGS_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.EXISTING_BOOKINGS_ERROR,
       });
     }
   };

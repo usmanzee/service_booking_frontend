@@ -9,6 +9,7 @@ import {
   FundProjectionScreenOutlined,
   CalendarOutlined,
   TruckOutlined,
+  FileTextOutlined,
 } from "@ant-design/icons";
 
 export const storageConstants = {
@@ -76,13 +77,26 @@ const routesBase = {
   // },
   bookingSearch: {
     name: "Bookings(Search)",
-    path: "/day-view-bookings",
+    path: "/search-bookings",
     icon: <LayoutOutlined />,
   },
   recoveries: {
     name: "Recoveries",
     path: "/recoveries",
     icon: <TruckOutlined />,
+    children: [
+      {
+        key: "recovery-requests",
+        name: "Requests",
+        path: "/recoveries",
+      },
+      {
+        key: "recovery-invoices",
+        name: "Invoices",
+        path: "/recovery-invoices",
+        icon: <FileTextOutlined />,
+      },
+    ],
   },
 };
 
@@ -152,6 +166,19 @@ export const pgRoutes = (roleCode, selectedBrand) => {
 
   return baseRoutes.map((key) => {
     const route = routesBase[key];
+
+    // Handle routes with children (submenus)
+    if (route.children && route.children.length > 0) {
+      return {
+        ...route,
+        path: withBrand(route.path, brandCode),
+        children: route.children.map((child) => ({
+          ...child,
+          path: withBrand(child.path, brandCode),
+        })),
+      };
+    }
+
     return {
       ...route,
       path: withBrand(route.path, brandCode),
