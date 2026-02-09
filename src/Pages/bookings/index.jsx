@@ -32,6 +32,7 @@ import {
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
 import {
+  AddBookingModal,
   AppointmentsModal,
   AppointmentsSearchModal,
   PageLoader,
@@ -48,7 +49,7 @@ import {
   getStaffHolidaysByServiceCenter,
   getRamadanPeriod,
 } from "../../redux/actions";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   bookingStatusConstants,
   rolesConstants,
@@ -132,6 +133,12 @@ const Bookings = () => {
   const [availableAdvisorsModalOpen, setAvailableAdvisorsModalOpen] =
     React.useState(false);
   const [autoRefresh, setAutoRefresh] = React.useState(false);
+  const [addBookingModalOpen, setAddBookingModalOpen] = React.useState(false);
+  const [addBookingModalParams, setAddBookingModalParams] = React.useState({
+    initialDate: null,
+    initialSlotCode: null,
+    initialServiceCenterCode: null,
+  });
 
   // Dynamically generate excludeStatusCodes based on affectsCapacity
   const excludeStatusCodes = React.useMemo(() => {
@@ -698,26 +705,24 @@ const Bookings = () => {
                       ></Badge>
                     </div>
                     {!value.disabled && value.isAvailable && (
-                      <Link
-                        to={`/add-booking?brandCode=${selectedBrand?.brandCode}&serviceCenterCode=${selectedServiceCenter.code}&date=${date.key}&slotCode=${value.slot.code}`}
-                        style={{ color: "inherit" }}
-                        target="_blank"
-                      >
-                        <PlusOutlined
-                          style={{
-                            fontSize: "12px",
-                            color: token.colorIcon,
-                            position: "absolute",
-                            bottom: 0,
-                            right: 0,
-                            padding: "8px",
-                            cursor:
-                              !value.disabled && value.isAvailable
-                                ? "pointer"
-                                : "not-allowed",
-                          }}
-                        />
-                      </Link>
+                      <PlusOutlined
+                        style={{
+                          fontSize: "12px",
+                          color: token.colorIcon,
+                          position: "absolute",
+                          bottom: 0,
+                          right: 0,
+                          padding: "8px",
+                          cursor:
+                            !value.disabled && value.isAvailable
+                              ? "pointer"
+                              : "not-allowed",
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenAddBookingModal(date.key, value.slot.code);
+                        }}
+                      />
                     )}
                   </>
                 </Popover>
@@ -797,6 +802,56 @@ const Bookings = () => {
 
   const handleSearchCancel = () => {
     setSearchModalOpen(false);
+  };
+
+  const handleOpenAddBookingModal = (date = null, slotCode = null) => {
+    setAddBookingModalParams({
+      initialDate: date,
+      initialSlotCode: slotCode,
+      initialServiceCenterCode: selectedServiceCenter?.code || null,
+    });
+    setAddBookingModalOpen(true);
+  };
+
+  const handleCloseAddBookingModal = () => {
+    setAddBookingModalOpen(false);
+    setAddBookingModalParams({
+      initialDate: null,
+      initialSlotCode: null,
+      initialServiceCenterCode: null,
+    });
+  };
+
+  const handleBookingSuccess = () => {
+    // Refresh bookings after successful booking
+    if (
+      selectedMonth &&
+      selectedYear &&
+      selectedServiceCenter &&
+      selectedBrand
+    ) {
+      setAutoRefresh(true);
+      const startDate = dayjs()
+        .year(selectedYear)
+        .month(selectedMonth - 1)
+        .startOf("month")
+        .format(dateFormat);
+      const endDate = dayjs()
+        .year(selectedYear)
+        .month(selectedMonth - 1)
+        .endOf("month")
+        .format(dateFormat);
+      dispatch(
+        getBookingTransactionsByMonthAndServiceCenter(navigate, {
+          startDate,
+          endDate,
+          serviceCenterCode: selectedServiceCenter.code,
+          isRefresh: true,
+          brandCode: selectedBrand?.brandCode,
+          excludeStatusCodes,
+        })
+      );
+    }
   };
 
   const slotAvailableAdvisorsColumns = [
@@ -962,19 +1017,13 @@ const Bookings = () => {
                   span={4}
                   style={{ display: "flex", justifyContent: "flex-end" }}
                 >
-                  <Link
-                    to={`/add-booking?brandCode=${selectedBrand?.brandCode}${
-                      selectedServiceCenter
-                        ? `&serviceCenterCode=${selectedServiceCenter.code}`
-                        : ""
-                    }`}
-                    style={{ color: "inherit" }}
-                    target="_blank"
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => handleOpenAddBookingModal()}
                   >
-                    <Button type="primary" icon={<PlusOutlined />}>
-                      Add Booking
-                    </Button>
-                  </Link>
+                    Add Booking
+                  </Button>
                 </Col>
               </Row>
               <Row>
@@ -1048,6 +1097,14 @@ const Bookings = () => {
           pagination={false}
         />
       </Modal>
+      <AddBookingModal
+        open={addBookingModalOpen}
+        onClose={handleCloseAddBookingModal}
+        initialDate={addBookingModalParams.initialDate}
+        initialSlotCode={addBookingModalParams.initialSlotCode}
+        initialServiceCenterCode={addBookingModalParams.initialServiceCenterCode}
+        onBookingSuccess={handleBookingSuccess}
+      />
     </>
   );
 };
