@@ -245,9 +245,11 @@ export const AddBookingModal = ({
   const [selectedSubStatusCode, setSelectedSubStatusCode] =
     React.useState(null);
   const hasAutoSelectedSlot = React.useRef(false);
+  const lastLoadedServiceCenterCode = React.useRef(null);
 
   const resetBookingModalAndForm = React.useCallback(() => {
     hasAutoSelectedSlot.current = false;
+    lastLoadedServiceCenterCode.current = null;
     setSelectedDate(initialDate || dayjs().format("YYYY-MM-DD"));
     setSelectedTimeSlot(null);
     setSelectedVehicleModel(null);
@@ -300,45 +302,54 @@ export const AddBookingModal = ({
     }
   }, [open, initialDate]);
 
-  // Load required data when modal opens
+  // Load required data when modal opens - only fetch if not already in Redux
   React.useEffect(() => {
     if (open && selectedBrand) {
-      dispatch(getBookingStatusesFetch(navigate, selectedBrand?.brandCode));
-      dispatch(getVehicleModelsFetch(navigate, selectedBrand?.brandCode));
-      dispatch(getVehicleOprationsAction(navigate, selectedBrand?.brandCode));
-      dispatch(
-        getVehicleOprationsByMillageAction(navigate, selectedBrand?.brandCode)
-      );
-      const currentYear = dayjs().year();
-      dispatch(
-        getRamadanPeriod(navigate, currentYear, selectedBrand?.brandCode)
-      );
+      if (!bookingStatuses.length) {
+        dispatch(getBookingStatusesFetch(navigate, selectedBrand?.brandCode));
+      }
+      if (!vehicleModels.length) {
+        dispatch(getVehicleModelsFetch(navigate, selectedBrand?.brandCode));
+      }
+      if (!vehicleOperations.length) {
+        dispatch(getVehicleOprationsAction(navigate, selectedBrand?.brandCode));
+      }
+      if (!vehicleOperationsByMillage.length) {
+        dispatch(
+          getVehicleOprationsByMillageAction(navigate, selectedBrand?.brandCode)
+        );
+      }
+      if (!ramadanPeriod) {
+        const currentYear = dayjs().year();
+        dispatch(
+          getRamadanPeriod(navigate, currentYear, selectedBrand?.brandCode)
+        );
+      }
     }
   }, [dispatch, navigate, selectedBrand, open]);
 
+  // Fetch slots and staff only when service center changes (skip if already loaded for same center)
   React.useEffect(() => {
     if (open && selectedBrand && selectedServiceCenter) {
-      dispatch(
-        getSlotsFetch(
-          navigate,
-          selectedBrand?.brandCode,
-          selectedServiceCenter.code
-        )
-      );
+      if (lastLoadedServiceCenterCode.current !== selectedServiceCenter.code) {
+        dispatch(
+          getSlotsFetch(
+            navigate,
+            selectedBrand?.brandCode,
+            selectedServiceCenter.code
+          )
+        );
+        dispatch(
+          getServiceStaff(
+            navigate,
+            selectedServiceCenter.code,
+            selectedBrand?.brandCode
+          )
+        );
+        lastLoadedServiceCenterCode.current = selectedServiceCenter.code;
+      }
     }
   }, [dispatch, navigate, selectedBrand, selectedServiceCenter, open]);
-
-  React.useEffect(() => {
-    if (open && selectedServiceCenter && selectedBrand) {
-      dispatch(
-        getServiceStaff(
-          navigate,
-          selectedServiceCenter.code,
-          selectedBrand?.brandCode
-        )
-      );
-    }
-  }, [dispatch, navigate, selectedServiceCenter, selectedBrand, open]);
 
   React.useEffect(() => {
     const employeeIds = [];

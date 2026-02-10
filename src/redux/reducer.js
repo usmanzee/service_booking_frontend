@@ -1944,6 +1944,31 @@ const invoicePortalReducer = (state = initialState.invoicePortal, action) => {
   }
 };
 
+const calendarSummaryReducer = (state = initialState.calendarSummary, action) => {
+  switch (action.type) {
+    case types.CALENDAR_SUMMARY_FETCH:
+      return {
+        ...state,
+        loading: true,
+      };
+    case types.CALENDAR_SUMMARY_DATA:
+      return {
+        ...state,
+        loading: false,
+        data: action.payload,
+      };
+    case types.CALENDAR_SUMMARY_ERROR:
+      return {
+        ...state,
+        loading: false,
+      };
+    case types.CALENDAR_SUMMARY_RESET:
+      return initialState.calendarSummary;
+    default:
+      return state;
+  }
+};
+
 const rootReducer = combineReducers({
   auth: authReducer,
   login: loginReducer,
@@ -1982,6 +2007,7 @@ const rootReducer = combineReducers({
   recovery: recoveryReducer,
   recoveryInvoice: recoveryInvoiceReducer,
   invoicePortal: invoicePortalReducer,
+  calendarSummary: calendarSummaryReducer,
 });
 
 export default rootReducer;

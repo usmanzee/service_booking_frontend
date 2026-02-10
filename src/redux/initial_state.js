@@ -307,6 +307,11 @@ const invoicePortalState = {
   },
 };
 
+const calendarSummaryState = {
+  loading: false,
+  data: null,
+};
+
 const initialState = {
   auth: authState,
   screenLoader: screenLoaderState,
@@ -344,6 +349,7 @@ const initialState = {
   recovery: recoveryState,
   recoveryInvoice: recoveryInvoiceState,
   invoicePortal: invoicePortalState,
+  calendarSummary: calendarSummaryState,
 };
 
 export { initialState };

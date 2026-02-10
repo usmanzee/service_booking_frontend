@@ -461,3 +461,39 @@ export const resetRemarksState = () => (dispatch) => {
     type: types.UPDATE_REMARKS_RESET,
   });
 };
+
+export const getCalendarSummary =
+  (navigate, { serviceCenterCode, month, year, brandCode, excludeStatusCodes }) =>
+  async (dispatch) => {
+    try {
+      dispatch({
+        type: types.CALENDAR_SUMMARY_FETCH,
+      });
+      const config = {
+        apiVersion: "baseUrl",
+        headers: { Authorization: "Bearer " + getToken(), app_code: brandCode },
+      };
+      let url = `/api/calendar/summary?serviceCenterCode=${serviceCenterCode}&month=${month}&year=${year}`;
+      if (excludeStatusCodes) {
+        url += `&excludeStatusCodes=${excludeStatusCodes}`;
+      }
+
+      const response = await API.get(config)(url);
+      const data = response.data;
+      dispatch({
+        type: types.CALENDAR_SUMMARY_DATA,
+        payload: data,
+      });
+    } catch (error) {
+      handleError(error, navigate, dispatch);
+      dispatch({
+        type: types.CALENDAR_SUMMARY_ERROR,
+      });
+    }
+  };
+
+export const resetCalendarSummary = () => (dispatch) => {
+  dispatch({
+    type: types.CALENDAR_SUMMARY_RESET,
+  });
+};

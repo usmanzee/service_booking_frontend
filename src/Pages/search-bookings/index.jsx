@@ -17,6 +17,7 @@ import {
   Tooltip,
 } from "antd";
 import {
+  AddBookingModal,
   StatusChangeModal,
   RemarksModal,
   RecoveryRequestModal,
@@ -150,6 +151,12 @@ const SearchBookings = (props) => {
   const [recoveryModalVisible, setRecoveryModalVisible] = React.useState(false);
   const [selectedBookingForRecovery, setSelectedBookingForRecovery] =
     React.useState(null);
+
+  const [addBookingModalOpen, setAddBookingModalOpen] = React.useState(false);
+  const [addBookingModalParams, setAddBookingModalParams] = React.useState({
+    initialServiceCenterCode: null,
+    carryForwardId: null,
+  });
 
   const serviceCenterChangedByBrand = React.useRef(false);
   const staffFetchedForBrandChange = React.useRef(false);
@@ -514,6 +521,48 @@ const SearchBookings = (props) => {
       brandCode: appointment?.appCode,
     };
     dispatch(updateBooking(navigate, requestData));
+  };
+
+  const handleOpenAddBookingModal = (carryForwardId = null) => {
+    setAddBookingModalParams({
+      initialServiceCenterCode: selectedServiceCenter?.code || null,
+      carryForwardId,
+    });
+    setAddBookingModalOpen(true);
+  };
+
+  const handleCloseAddBookingModal = () => {
+    setAddBookingModalOpen(false);
+    setAddBookingModalParams({
+      initialServiceCenterCode: null,
+      carryForwardId: null,
+    });
+  };
+
+  const handleBookingSuccess = () => {
+    // Refresh search results after successful booking
+    if (selectedServiceCenter && selectedBrand && startDateStr && endDateStr) {
+      const requestData = {
+        navigate,
+        startDate: startDateStr,
+        endDate: endDateStr,
+        vehicleRegNumber: vehicleRegNumber || null,
+        vinNumber: vinNumber || null,
+        customerMobileNumber: customerMobileNumber || null,
+        customerName: customerName || null,
+        bookingId: bookingId || null,
+        serviceCenterCode: selectedServiceCenter.code,
+        serviceAdvisorUserId: selectedServiceAdvisor
+          ? selectedServiceAdvisor.userId
+          : null,
+        statusCodes: selectedBookingStatusCodes.length
+          ? selectedBookingStatusCodes
+          : [],
+        isRefresh: true,
+        brandCode: selectedBrand.brandCode,
+      };
+      dispatch(searchAppointments(requestData));
+    }
   };
 
   const initialColumns = [
@@ -961,24 +1010,15 @@ const SearchBookings = (props) => {
                   Update
                 </Button>
               </Link>
-              <Link
-                to={`/add-booking?brandCode=${value?.appCode}&carryForward=${
-                  row.id
-                }&serviceCenterCode=${
-                  selectedServiceCenter ? selectedServiceCenter.code : ""
-                }`}
-                style={{ color: "inherit" }}
-                target="_blank"
+              <Button
+                type="dashed"
+                icon={<ArrowRightOutlined />}
+                iconPosition="start"
+                style={{ marginBottom: "8px" }}
+                onClick={() => handleOpenAddBookingModal(row.id)}
               >
-                <Button
-                  type="dashed"
-                  icon={<ArrowRightOutlined />}
-                  iconPosition="start"
-                  style={{ marginBottom: "8px" }}
-                >
-                  Carry Forward
-                </Button>
-              </Link>
+                Carry Forward
+              </Button>
               <Button
                 type="default"
                 iconPosition="start"
@@ -1237,18 +1277,13 @@ const SearchBookings = (props) => {
                 [SUPER_ADMIN, ADMIN, RECEPTIONIST].includes(
                   profile.roleCode,
                 ) && (
-                  <Link
-                    to={`/add-booking?brandCode=${selectedBrand?.brandCode}${
-                      selectedServiceCenter
-                        ? `&serviceCenterCode=${selectedServiceCenter.code}`
-                        : ""
-                    }`}
-                    target="_blank"
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => handleOpenAddBookingModal()}
                   >
-                    <Button type="primary" icon={<PlusOutlined />}>
-                      Add Booking
-                    </Button>
-                  </Link>
+                    Add Booking
+                  </Button>
                 )}
             </div>
           </Col>
@@ -1367,6 +1402,15 @@ const SearchBookings = (props) => {
         }}
         booking={selectedBookingForRecovery}
         brandCode={selectedBrand?.brandCode}
+      />
+
+      {/* Add Booking Modal */}
+      <AddBookingModal
+        open={addBookingModalOpen}
+        onClose={handleCloseAddBookingModal}
+        initialServiceCenterCode={addBookingModalParams.initialServiceCenterCode}
+        carryForwardId={addBookingModalParams.carryForwardId}
+        onBookingSuccess={handleBookingSuccess}
       />
     </>
   );

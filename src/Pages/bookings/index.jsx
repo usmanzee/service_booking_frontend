@@ -19,16 +19,6 @@ import {
 import { FileSyncOutlined, PlusOutlined } from "@ant-design/icons";
 import {
   convertFloatToHoursMinutes,
-  getAllDaysInMonth,
-  getAvailableTechniciansByDate,
-  getCarryForwardTransactionsByDate,
-  getCarryForwardTransactionsByDateAndSlot,
-  getDaysInWeek,
-  getTechniciansTotalAvailableTime,
-  getTransactionsBookedHoursByDate,
-  getTransactionsByDate,
-  getTransactionsByDateAndSlot,
-  padTo2Digits,
   twenty4HourTo12Hour,
 } from "../../helpers/helping-functions";
 import {
@@ -44,10 +34,7 @@ import {
   getServiceStaff,
   getBookingStatusesFetch,
   getVehicleOprationsAction,
-  getMasterHolidaysByMonth,
-  getServiceCenterEmployeeLeaves,
-  getStaffHolidaysByServiceCenter,
-  getRamadanPeriod,
+  getCalendarSummary,
 } from "../../redux/actions";
 import { useNavigate } from "react-router-dom";
 import {
@@ -55,14 +42,6 @@ import {
   rolesConstants,
   storageConstants,
 } from "../../constants";
-
-var isSameOrBefore = require("dayjs/plugin/isSameOrBefore");
-var isSameOrAfter = require("dayjs/plugin/isSameOrAfter");
-var isBetween = require("dayjs/plugin/isBetween");
-
-dayjs.extend(isSameOrBefore);
-dayjs.extend(isSameOrAfter);
-dayjs.extend(isBetween);
 
 const { Title, Text } = Typography;
 
@@ -79,9 +58,6 @@ const Bookings = () => {
     data: profile,
     selectedBrand,
   } = useSelector((state) => state.profile);
-  const { loading: timeSlotsLoading, list: timeSlots } = useSelector(
-    (state) => state.timeSlots
-  );
   const { loading: bookingStatusesLoading, list: bookingStatuses } =
     useSelector((state) => state.bookingStatuses);
   const {
@@ -94,29 +70,16 @@ const Bookings = () => {
     refreshing: bookingTransactionsRefreshing,
     list: bookingTransactions,
   } = byMonthAndServiceCenterBookings;
-  const { loading: staffHolidaysLoading, list: staffHolidays } = useSelector(
-    (state) => state.staffHolidays.byMonthAndServiceCenter
+  const { list: serviceCenterStaff } = useSelector(
+    (state) => state.serviceCenterStaff
   );
-  const {
-    loading: serviceCenterEmployeesLeavesLoading,
-    list: serviceCenterEmployeesLeaves,
-  } = useSelector((state) => state.serviceCenterEmployeesLeaves);
-  const { loading: masterHolidaysLoading, list: masterHolidays } = useSelector(
-    (state) => state.masterHolidays
-  );
-  const { loading: serviceCenterStaffLoading, list: serviceCenterStaff } =
-    useSelector((state) => state.serviceCenterStaff);
-  const { loading: vehicleOperationsLoading, list: vehicleOperations } =
-    useSelector((state) => state.vehicleOperations);
-  const { loading: ramadanPeriodLoading, data: ramadanPeriod } = useSelector(
-    (state) => state.ramadanPeriod
-  );
+  const { loading: calendarSummaryLoading, data: calendarSummary } =
+    useSelector((state) => state.calendarSummary);
 
   const [selectedYear, setSelectedYear] = React.useState(dayjs().year());
   const [selectedMonth, setSelectedMonth] = React.useState(dayjs().month() + 1);
   const [selectedServiceCenter, setSelectedServiceCenter] =
     React.useState(null);
-  const [monthDates, setMonthDates] = React.useState([]);
   const [monthFormatedDates, setMonthFormatedDates] = React.useState([]);
   const [tableColumns, setTableColumns] = React.useState([]);
   const [tableData, setTableData] = React.useState([]);
@@ -125,10 +88,6 @@ const Bookings = () => {
   const [selectedDateSlotAppointments, setSelectedDateSlotAppointments] =
     React.useState([]);
   const [searchModalOpen, setSearchModalOpen] = React.useState(false);
-  const [serviceAdvisors, setServiceAdvisors] = React.useState([]);
-  const [serviceTechnicians, setServiceTechnicians] = React.useState([]);
-  const [serviceCenterEmployeeIds, setServiceCenterEmployeeIds] =
-    React.useState([]);
   const [slotAvailableAdvisors, setSlotAvailableAdvisors] = React.useState([]);
   const [availableAdvisorsModalOpen, setAvailableAdvisorsModalOpen] =
     React.useState(false);
@@ -140,6 +99,21 @@ const Bookings = () => {
     initialServiceCenterCode: null,
   });
 
+  // Memoize table loading to prevent re-renders when modal opens
+  const tableLoading = React.useMemo(
+    () => ({
+      indicator: (
+        <div>
+          <Spin />
+        </div>
+      ),
+      spinning: profileLoading || calendarSummaryLoading,
+    }),
+    [profileLoading, calendarSummaryLoading]
+  );
+
+  const tableScroll = React.useMemo(() => ({ x: "fit-content" }), []);
+
   // Dynamically generate excludeStatusCodes based on affectsCapacity
   const excludeStatusCodes = React.useMemo(() => {
     return bookingStatuses
@@ -149,13 +123,9 @@ const Bookings = () => {
   }, [bookingStatuses]);
 
   React.useEffect(() => {
-    const currentYear = dayjs().year();
     if (selectedBrand) {
       dispatch(getBookingStatusesFetch(navigate, selectedBrand?.brandCode));
       dispatch(getVehicleOprationsAction(navigate, selectedBrand?.brandCode));
-      dispatch(
-        getRamadanPeriod(navigate, currentYear, selectedBrand?.brandCode)
-      );
     }
   }, [dispatch, navigate, selectedBrand]);
 
@@ -189,25 +159,7 @@ const Bookings = () => {
     }
   }, [dispatch, navigate, selectedServiceCenter, selectedBrand]);
 
-  React.useEffect(() => {
-    const employeeIds = [];
-    const advisors = serviceCenterStaff.filter((item) => {
-      if (!employeeIds.includes(item.employeeId)) {
-        employeeIds.push(item.employeeId);
-      }
-      return item.roleCode === rolesConstants.SERVICE_ADVISOR;
-    });
-    const technicians = serviceCenterStaff.filter((item) => {
-      if (!employeeIds.includes(item.employeeId)) {
-        employeeIds.push(item.employeeId);
-      }
-      return item.roleCode === rolesConstants.SERVICE_TECHNICIAN;
-    });
-    setServiceAdvisors(advisors);
-    setServiceTechnicians(technicians);
-    setServiceCenterEmployeeIds(employeeIds);
-  }, [serviceCenterStaff]);
-
+  // Fetch calendar summary and booking transactions when month/year/service center changes
   React.useEffect(() => {
     if (
       selectedMonth &&
@@ -227,6 +179,15 @@ const Bookings = () => {
         .endOf("month")
         .format(dateFormat);
       dispatch(
+        getCalendarSummary(navigate, {
+          serviceCenterCode: selectedServiceCenter.code,
+          month: selectedMonth,
+          year: selectedYear,
+          brandCode: selectedBrand?.brandCode,
+          excludeStatusCodes,
+        })
+      );
+      dispatch(
         getBookingTransactionsByMonthAndServiceCenter(navigate, {
           startDate,
           endDate,
@@ -235,22 +196,6 @@ const Bookings = () => {
           brandCode: selectedBrand?.brandCode,
           excludeStatusCodes,
         })
-      );
-      dispatch(
-        getStaffHolidaysByServiceCenter(
-          navigate,
-          `${padTo2Digits(selectedMonth)}-${selectedYear}`,
-          selectedServiceCenter.code,
-          selectedBrand?.brandCode,
-          "month"
-        )
-      );
-      dispatch(
-        getMasterHolidaysByMonth(
-          navigate,
-          selectedBrand?.brandCode,
-          `${padTo2Digits(selectedMonth)}-${selectedYear}`
-        )
       );
     }
   }, [
@@ -264,215 +209,48 @@ const Bookings = () => {
     excludeStatusCodes,
   ]);
 
+  // Map calendar summary to monthFormatedDates (replaces heavy client-side computation)
   React.useEffect(() => {
-    if (selectedMonth && selectedYear && serviceCenterEmployeeIds.length) {
-      const date = `${padTo2Digits(selectedMonth)}-${selectedYear}`;
-      const obj = {
-        date: date,
-        employeeIds: serviceCenterEmployeeIds,
-        brandCode: selectedBrand?.brandCode,
-      };
-      dispatch(getServiceCenterEmployeeLeaves(navigate, obj));
+    if (!calendarSummary || !calendarSummary.dates) return;
+
+    if (!calendarSummary.dates.length) {
+      // Clear stale data when API returns empty
+      setMonthFormatedDates([]);
+      setTableData([]);
+      setTableColumns([]);
+      return;
     }
-  }, [
-    dispatch,
-    navigate,
-    serviceCenterEmployeeIds,
-    selectedMonth,
-    selectedYear,
-    selectedBrand,
-  ]);
 
-  React.useEffect(() => {
-    if (selectedMonth && selectedYear) {
-      const allDatesInMonth = getAllDaysInMonth(selectedMonth, selectedYear);
-      // const allDatesInMonth = getDaysInWeek(new Date(2025, 8, 12));
-      setMonthDates(allDatesInMonth);
-    }
-  }, [selectedMonth, selectedYear]);
-
-  React.useEffect(() => {
-    if (
-      selectedServiceCenter &&
-      monthDates.length &&
-      vehicleOperations.length
-    ) {
-      const operationMinHours = Math.min(
-        ...vehicleOperations
-          .filter((item) => !item.isExtraService)
-          .map((item) => item.timeHours)
-      );
-
-      const formatedDatesInMonth = monthDates.map((date) => {
-        const dateKey = `${padTo2Digits(date.getFullYear())}-${padTo2Digits(
-          date.getMonth() + 1
-        )}-${padTo2Digits(date.getDate())}`;
-        const dateValue = date.toLocaleDateString([], {
-          month: "short",
-          day: "numeric",
-        });
-        const todayDate = dayjs().format("YYYY-MM-DD");
-        const dayValue = date.getDay();
-        const dayName = date.toLocaleDateString("en-us", {
-          weekday: "short",
-        });
-        const dayLongName = new Date(dateKey).toLocaleString("en-us", {
-          weekday: "long",
-        });
-        const formattedDateKeyString = dayjs(dateKey).format("YYYY-MM-DD");
-        const formattedDateKey = dayjs(dateKey);
-
-        const isServiceCenterOffDay =
-          selectedServiceCenter &&
-          selectedServiceCenter.holidays &&
-          selectedServiceCenter.holidays.find((holiday) => {
-            return holiday.offWeekDay === dayLongName;
-          });
-
-        const isServiceCenterHoliday =
-          selectedServiceCenter &&
-          selectedServiceCenter.holidays &&
-          selectedServiceCenter.holidays.find((holiday) => {
-            const formattedItemDate = holiday.date
-              ? dayjs(holiday.date).format("YYYY-MM-DD")
-              : "";
-            return (
-              formattedItemDate && formattedItemDate === formattedDateKeyString
-            );
-          });
-
-        const isMasterHolidy = masterHolidays.find((masterHoliday) => {
-          const formattedFromDate = dayjs(masterHoliday.fromDate);
-          const formattedToDate = dayjs(masterHoliday.toDate);
-          return (
-            formattedDateKey.isSameOrAfter(formattedFromDate, "day") &&
-            formattedDateKey.isSameOrBefore(formattedToDate, "day")
-          );
-        });
-        const isSameOrFutureDate = dayjs(todayDate).isSameOrBefore(
-          dayjs(dateKey)
-        );
-
-        let availableAdvisors = serviceAdvisors.filter((advisor) => {
-          return (
-            !staffHolidays.find(
-              (holiday) =>
-                holiday.userId === advisor.userId && holiday.date === dateKey
-            ) &&
-            !serviceCenterEmployeesLeaves.find((leave) => {
-              const formattedFromDate = dayjs(leave.fromDate);
-              const formattedToDate = dayjs(leave.toDate);
-              return (
-                advisor.employeeId === leave.employeeId &&
-                formattedDateKey.isSameOrAfter(formattedFromDate, "day") &&
-                formattedDateKey.isSameOrBefore(formattedToDate, "day")
-              );
-            })
-          );
-        });
-
-        availableAdvisors = availableAdvisors.filter((advisor) => {
-          const availableFromDate = dayjs(advisor.fromDate);
-          const availableToDate = dayjs(advisor.toDate);
-          return advisor.toDate
-            ? formattedDateKey.isSameOrAfter(availableFromDate, "day") &&
-                formattedDateKey.isSameOrBefore(availableToDate, "day")
-            : formattedDateKey.isSameOrAfter(availableFromDate, "day");
-        });
-
-        const dateTransactions = getTransactionsByDate(
-          bookingTransactions,
-          dateKey
-        );
-        const carryForwardDateTransactions = getCarryForwardTransactionsByDate(
-          bookingTransactions,
-          dateKey
-        );
-        const availableTechnicians = getAvailableTechniciansByDate(
-          serviceTechnicians,
-          dateKey,
-          staffHolidays,
-          serviceCenterEmployeesLeaves
-        );
-
-        const isRamadanPeriod = ramadanPeriod
-          ? formattedDateKey.isBetween(
-              dayjs(ramadanPeriod.fromDate),
-              dayjs(ramadanPeriod.toDate),
-              null,
-              "[]"
-            )
-          : false;
-
-        const techniciansTotalAvailableTime = getTechniciansTotalAvailableTime(
-          availableTechnicians.length,
-          100,
-          isRamadanPeriod
-        );
-        const techniciansInitialAvailableTime =
-          getTechniciansTotalAvailableTime(
-            availableTechnicians.length,
-            85,
-            isRamadanPeriod
-          );
-        const allTransactions = dateTransactions.concat(
-          carryForwardDateTransactions
-        );
-
-        const dateBookedHours =
-          getTransactionsBookedHoursByDate(allTransactions);
-        const remainingHours = techniciansTotalAvailableTime - dateBookedHours;
-
-        const dayWorkingTime =
-          selectedServiceCenter.workingTimes &&
-          selectedServiceCenter.workingTimes.find(
-            (item) =>
-              item.dayName.toLocaleLowerCase() ===
-              dayLongName.toLocaleLowerCase()
-          );
-
-        const returnObj = {
-          key: dateKey,
-          value: dateValue,
-          dayValue,
-          dayName,
-          dayLongName,
-          transactionsCount: dateTransactions.length,
-          carryForwardTransactionsCount: carryForwardDateTransactions.length,
-          availableAdvisors: availableAdvisors,
-          availableTechnicians: availableTechnicians,
-          totalAvailableHours: techniciansTotalAvailableTime,
-          remainingHours: remainingHours,
-          bookedHours: dateBookedHours,
-          dayWorkingTime,
-          isDayInitialHoursPassed:
-            techniciansInitialAvailableTime <=
-            dateBookedHours + operationMinHours,
-          isAvailable: remainingHours >= operationMinHours,
-          operationMinHours,
-          disabled:
-            isMasterHolidy ||
-            !isSameOrFutureDate ||
-            isServiceCenterOffDay ||
-            isServiceCenterHoliday,
-        };
-
-        return returnObj;
+    const formatedDatesInMonth = calendarSummary.dates.map((dateSummary) => {
+      const dateObj = new Date(dateSummary.date + "T00:00:00");
+      const dateValue = dateObj.toLocaleDateString([], {
+        month: "short",
+        day: "numeric",
       });
-      setMonthFormatedDates(formatedDatesInMonth);
-    }
-  }, [
-    selectedServiceCenter,
-    monthDates,
-    vehicleOperations,
-    bookingTransactions,
-    serviceTechnicians,
-    serviceAdvisors,
-    staffHolidays,
-    masterHolidays,
-    serviceCenterEmployeesLeaves,
-    ramadanPeriod,
-  ]);
+      const dayValue = dateObj.getDay();
+      const dayName = dateObj.toLocaleDateString("en-us", {
+        weekday: "short",
+      });
+
+      return {
+        key: dateSummary.date,
+        value: dateValue,
+        dayValue,
+        dayName,
+        transactionsCount: dateSummary.transactionsCount,
+        carryForwardTransactionsCount: dateSummary.carryForwardCount,
+        availableAdvisorsCount: dateSummary.availableAdvisorsCount,
+        totalAvailableHours: dateSummary.totalAvailableHours,
+        remainingHours: dateSummary.remainingHours,
+        bookedHours: dateSummary.bookedHours,
+        isDayInitialHoursPassed: dateSummary.isDayInitialHoursPassed,
+        isAvailable: dateSummary.isAvailable,
+        disabled: dateSummary.disabled,
+        slots: dateSummary.slots,
+      };
+    });
+    setMonthFormatedDates(formatedDatesInMonth);
+  }, [calendarSummary]);
 
   React.useEffect(() => {
     if (selectedMonth && selectedYear && monthFormatedDates.length) {
@@ -480,65 +258,47 @@ const Bookings = () => {
     }
   }, [selectedMonth, selectedYear, monthFormatedDates]);
 
+  // Build table data from pre-computed calendar summary slots
   React.useEffect(() => {
-    if (timeSlots.length && monthFormatedDates.length) {
-      const td = timeSlots.map((slot) => {
+    if (
+      monthFormatedDates.length &&
+      monthFormatedDates[0].slots &&
+      monthFormatedDates[0].slots.length
+    ) {
+      const slots = monthFormatedDates[0].slots;
+      const td = slots.map((slot) => {
         let dataObject = {
           time: slot.startTime,
         };
         for (const monthDate of monthFormatedDates) {
-          const slotTransactions = getTransactionsByDateAndSlot(
-            bookingTransactions,
-            monthDate.key,
-            slot.code
+          const slotData = monthDate.slots.find(
+            (s) => s.slotCode === slot.slotCode
           );
-          const slotCarryForwardTransactions =
-            getCarryForwardTransactionsByDateAndSlot(
-              bookingTransactions,
-              monthDate.key,
-              slot.code
-            );
-
-          let slotAvailableAdvisors = monthDate.availableAdvisors.filter(
-            (advisor) => {
-              return !bookingTransactions.find(
-                (transaction) =>
-                  Number(transaction.serviceAdvisorId) === advisor.userId &&
-                  transaction.bookingDate === monthDate.key &&
-                  transaction.slotCode === slot.code
-              );
-            }
-          );
-          const isInWorkingTime = monthDate.dayWorkingTime
-            ? slot.startTime >= monthDate.dayWorkingTime.startTime &&
-              slot.endTime <= monthDate.dayWorkingTime.endTime
-            : true;
-          const isSlotTimePassed =
-            monthDate.key === dayjs().format("YYYY-MM-DD") &&
-            dayjs().isAfter(dayjs(`${monthDate.key} ${slot.startTime}`));
-          dataObject[monthDate.key] = {
-            date: monthDate.key,
-            slot: slot,
-            day: monthDate.dayValue,
-            disabled:
-              monthDate.disabled || !isInWorkingTime || isSlotTimePassed,
-            transactionsCount: slotTransactions.length,
-            carryForwardTransactionsCount: slotCarryForwardTransactions.length,
-            slotAvailableAdvisors: slotAvailableAdvisors,
-            availableSlots:
-              monthDate.availableAdvisors.length - slotTransactions.length,
-            isAvailable:
-              monthDate.availableAdvisors.length > slotTransactions.length &&
-              monthDate.isAvailable,
-            isDayInitialHoursPassed: monthDate.isDayInitialHoursPassed,
-          };
+          if (slotData) {
+            dataObject[monthDate.key] = {
+              date: monthDate.key,
+              slot: {
+                code: slotData.slotCode,
+                startTime: slotData.startTime,
+                endTime: slotData.endTime,
+              },
+              day: monthDate.dayValue,
+              disabled: slotData.disabled,
+              transactionsCount: slotData.transactionsCount,
+              carryForwardTransactionsCount: slotData.carryForwardCount,
+              availableAdvisorsCount: slotData.availableAdvisorsCount,
+              availableSlots: slotData.availableSlots,
+              isAvailable: slotData.isAvailable,
+              isDayInitialHoursPassed: slotData.isDayInitialHoursPassed,
+            };
+          }
         }
         return dataObject;
       });
 
       setTableData(td);
     }
-  }, [timeSlots, monthFormatedDates, bookingTransactions]);
+  }, [monthFormatedDates]);
 
   const renderColumnsCallback = React.useCallback(() => {
     if (selectedMonth && selectedYear && monthFormatedDates.length) {
@@ -642,11 +402,24 @@ const Bookings = () => {
                     color: token.colorPrimary,
                   }}
                   onClick={() => {
-                    setSlotAvailableAdvisors(value.slotAvailableAdvisors);
+                    const advisors = serviceCenterStaff.filter(
+                      (s) => s.roleCode === rolesConstants.SERVICE_ADVISOR
+                    );
+                    const slotBookedAdvisorIds = bookingTransactions
+                      .filter(
+                        (t) =>
+                          t.bookingDate === date.key &&
+                          t.slotCode === value.slot.code
+                      )
+                      .map((t) => Number(t.serviceAdvisorId));
+                    const available = advisors.filter(
+                      (a) => !slotBookedAdvisorIds.includes(a.userId)
+                    );
+                    setSlotAvailableAdvisors(available);
                     setAvailableAdvisorsModalOpen(true);
                   }}
                 >
-                  Available Advisors: {value.slotAvailableAdvisors.length}
+                  Available Advisors: {value.availableAdvisorsCount}
                 </Text>
               </div>
             );
@@ -749,6 +522,8 @@ const Bookings = () => {
     monthFormatedDates,
     selectedServiceCenter,
     token,
+    serviceCenterStaff,
+    bookingTransactions,
   ]);
 
   React.useEffect(() => {
@@ -822,15 +597,14 @@ const Bookings = () => {
     });
   };
 
-  const handleBookingSuccess = () => {
-    // Refresh bookings after successful booking
+  const handleRefreshData = (isRefresh = false) => {
     if (
       selectedMonth &&
       selectedYear &&
       selectedServiceCenter &&
       selectedBrand
     ) {
-      setAutoRefresh(true);
+      if (isRefresh) setAutoRefresh(true);
       const startDate = dayjs()
         .year(selectedYear)
         .month(selectedMonth - 1)
@@ -842,6 +616,15 @@ const Bookings = () => {
         .endOf("month")
         .format(dateFormat);
       dispatch(
+        getCalendarSummary(navigate, {
+          serviceCenterCode: selectedServiceCenter.code,
+          month: selectedMonth,
+          year: selectedYear,
+          brandCode: selectedBrand?.brandCode,
+          excludeStatusCodes,
+        })
+      );
+      dispatch(
         getBookingTransactionsByMonthAndServiceCenter(navigate, {
           startDate,
           endDate,
@@ -852,6 +635,10 @@ const Bookings = () => {
         })
       );
     }
+  };
+
+  const handleBookingSuccess = () => {
+    handleRefreshData(true);
   };
 
   const slotAvailableAdvisorsColumns = [
@@ -904,46 +691,13 @@ const Bookings = () => {
                       <Title level={3} style={{ marginTop: "0.5em" }}>
                         Bookings
                       </Title>
-                      {!bookingTransactionsLoading && (
+                      {!calendarSummaryLoading && (
                         <Button
                           loading={bookingTransactionsRefreshing}
                           size="small"
                           icon={<FileSyncOutlined />}
                           style={{ marginLeft: "8px", marginTop: "8px" }}
-                          onClick={() => {
-                            if (
-                              selectedMonth &&
-                              selectedYear &&
-                              selectedServiceCenter &&
-                              selectedBrand
-                            ) {
-                              setAutoRefresh(true);
-                              const startDate = dayjs()
-                                .year(selectedYear)
-                                .month(selectedMonth - 1)
-                                .startOf("month")
-                                .format(dateFormat);
-                              const endDate = dayjs()
-                                .year(selectedYear)
-                                .month(selectedMonth - 1)
-                                .endOf("month")
-                                .format(dateFormat);
-                              dispatch(
-                                getBookingTransactionsByMonthAndServiceCenter(
-                                  navigate,
-                                  {
-                                    startDate,
-                                    endDate,
-                                    serviceCenterCode:
-                                      selectedServiceCenter.code,
-                                    isRefresh: true,
-                                    brandCode: selectedBrand?.brandCode,
-                                    excludeStatusCodes,
-                                  }
-                                )
-                              );
-                            }
-                          }}
+                          onClick={() => handleRefreshData(true)}
                         >
                           {bookingTransactionsRefreshing
                             ? "Refreshing Appointments"
@@ -1035,24 +789,8 @@ const Bookings = () => {
                     rowKey="id"
                     size="middle"
                     virtual
-                    scroll={{ x: "fit-content" }}
-                    loading={{
-                      indicator: (
-                        <div>
-                          <Spin />
-                        </div>
-                      ),
-                      spinning:
-                        profileLoading ||
-                        timeSlotsLoading ||
-                        bookingTransactionsLoading ||
-                        staffHolidaysLoading ||
-                        serviceCenterEmployeesLeavesLoading ||
-                        serviceCenterStaffLoading ||
-                        vehicleOperationsLoading ||
-                        masterHolidaysLoading ||
-                        ramadanPeriodLoading,
-                    }}
+                    scroll={tableScroll}
+                    loading={tableLoading}
                     pagination={false}
                   />
                 </Col>
